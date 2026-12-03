@@ -430,9 +430,9 @@ if [ -n "${OUT:-}" ] && [ -f "$OUT/methods.csv" ]; then
     fi
     # ラムダの合成メソッドは CSV に出さず、起点にもしない。同じ行の 2 つのラムダの本体の呼び出しは、
     # 作ったメソッド pair の直下に、ソースの並び（ready → make）で出る
-    same_line_roots=$(sed -nE 's/^[^,]*,[^,]*,[^,]*,[0-9]+,(OneLineLambdas\.[A-Za-z$0-9]+),.*/\1/p' \
+    same_line_roots=$(sed -nE 's/^([^,]*,){9}[0-9]+,(OneLineLambdas\.[A-Za-z$0-9]+),.*/\2/p' \
         "$OUT/call-hierarchy.csv" | uniq | paste -sd' ')
-    same_line_callees=$(sed -nE 's/^[^,]*,(OneLineLambdas\.(ready|make)),[^,]*,1,OneLineLambdas\.pair,.*/\1/p' \
+    same_line_callees=$(sed -nE 's/^([^,]*,){6}(OneLineLambdas\.(ready|make)),([^,]*,){2}1,OneLineLambdas\.pair,.*/\2/p' \
         "$OUT/call-hierarchy.csv" | paste -sd' ')
     if [ "$same_line_roots" = 'OneLineLambdas.pair' ] \
             && [ "$same_line_callees" = 'OneLineLambdas.ready OneLineLambdas.make' ]; then
@@ -5728,7 +5728,7 @@ bc_setup_overflow_blame() {
 bc_edit_overflow_blame() { printf '\n// changed\n' >> $1/src/app/A.java; }
 batch_case "どのファイルも返さないうちに溢れたバッチで、別のファイルのスタックの溢れを理由に失敗にしない" \
     bc_setup_overflow_blame bc_edit_overflow_blame src 17 "ran out of stack in a batch" errors-move
-if grep -q "^at app.A.a(A.java:2),C.c," "$IOUT/call-hierarchy.csv" 2>/dev/null \
+if grep -q "^at app.A.a(A.java:2),[^,]*,C.c," "$IOUT/call-hierarchy.csv" 2>/dev/null \
         && ! grep -q -F "Analysis failed (skipped): src/app/A.java" "$IOUT/warnings.txt" 2>/dev/null; then
     echo "  OK   A は解析され、A.a -> C.c が出力に出る（全件解析）"
 else
@@ -5753,7 +5753,7 @@ bc_setup_context_via_jar() {
 bc_edit_context_via_jar() { printf '\n// changed\n' >> $1/src/app/U.java; }
 batch_case "名前でたどれない経路（jar のシグネチャ）で届く、名前の違うファイルで宣言した型" \
     bc_setup_context_via_jar bc_edit_context_via_jar
-if grep -q -F "U.u(U.java:2),S.go" "$IOUT/call-hierarchy.csv" 2>/dev/null; then
+if grep -q "U.u(U.java:2),[^,]*,S\.go," "$IOUT/call-hierarchy.csv" 2>/dev/null; then
     echo "  OK   U.u -> S.go を解決した（全件解析）"
 else
     echo "  NG   U.u -> S.go を解決していません（題材が効いていない）"; fail=1

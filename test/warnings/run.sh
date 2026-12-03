@@ -255,7 +255,7 @@ if [ -n "$OUT" ] && ! grep -q -F "syntax errors" "$OUT/run.log"; then
 else
     ng "varname: var の使い方の誤りが構文エラーとして報告された"
 fi
-grep -q "^at sample.app.var.run(var.java:5),Util.count," "$OUT/call-hierarchy.csv" 2>/dev/null \
+grep -q "^at sample.app.var.run(var.java:5),[^,]*,Util.count," "$OUT/call-hierarchy.csv" 2>/dev/null \
     && ok "varname: そのファイルの本体の呼び出しが出力に出る" \
     || ng "varname: そのファイルの本体の呼び出しが出力に無い"
 
@@ -295,8 +295,8 @@ if [ -n "$OUT" ] && ! grep -q -F "syntax errors" "$OUT/run.log"; then
 else
     ng "switches: 網羅していない switch 式が構文エラーとして報告された"
 fi
-grep -q "^at sample.app.Shapes.area(Shapes.java:12),Util.count," "$OUT/call-hierarchy.csv" 2>/dev/null \
-    && grep -q "^at sample.app.Shapes.code(Shapes.java:19),Util.count," "$OUT/call-hierarchy.csv" 2>/dev/null \
+grep -q "^at sample.app.Shapes.area(Shapes.java:12),[^,]*,Util.count," "$OUT/call-hierarchy.csv" 2>/dev/null \
+    && grep -q "^at sample.app.Shapes.code(Shapes.java:19),[^,]*,Util.count," "$OUT/call-hierarchy.csv" 2>/dev/null \
     && ok "switches: そのファイルの本体の呼び出しが出力に出る" \
     || ng "switches: そのファイルの本体の呼び出しが出力に無い"
 
@@ -619,7 +619,7 @@ check_invariant cand_few
 [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
     && ok "cand_few: 候補をすべて展開した実行では warnings.txt を作らない" \
     || ng "cand_few: 候補をすべて展開したのに warnings.txt がある（または出力が無い）"
-csv_has cand_few "D1.find,CANDIDATE:CHA,1,Main.go,D1.find,[CANDIDATE:CHA] 2 candidates: parameter" "候補の行は CANDIDATE:CHA"
+csv_has cand_few "D1.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter" "候補の行は CANDIDATE:CHA"
 csv_has cand_few ",Main.go,D1.find,Leaf.x" "1 つ目の候補の先へ降りる"
 csv_has cand_few ",Main.go,D2.find,Leaf.x" "2 つ目の候補の先へ降りる"
 
@@ -633,7 +633,7 @@ expect_in_warnings cand_many "p.Svc.run() (4 candidates, 2 call site(s))"
 grep -q -F "p.Dao.find()" "$OUT/warnings.txt" 2>/dev/null \
     && ng "cand_many: 展開した呼び出し（Dao.find）まで warnings.txt に載った" \
     || ok "cand_many: 展開した呼び出しは warnings.txt に載らない"
-csv_has cand_many "S1.run,UNEXPANDED:CHA,1,Main.go,S1.run,[UNEXPANDED:CHA] 4 candidates: parameter" "上限を超えた候補の行は UNEXPANDED:CHA"
+csv_has cand_many "S1.run,UNEXPANDED:CHA,[UNEXPANDED:CHA] 4 candidates: parameter" "上限を超えた候補の行は UNEXPANDED:CHA"
 csv_lacks cand_many ",Main.go,S1.run,Leaf.y" "上限を超えた候補の先へは降りない"
 csv_has cand_many ",Main.go,D2.find,Leaf.x" "同じ実行でも上限以下の呼び出しは展開する"
 
@@ -644,7 +644,7 @@ check_invariant cand_raised
 [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
     && ok "cand_raised: 上限を上げてすべて展開した実行では warnings.txt を作らない" \
     || ng "cand_raised: すべて展開したのに warnings.txt がある（または出力が無い）"
-csv_has cand_raised "S4.run,CANDIDATE:CHA,1,Main.go,S4.run,[CANDIDATE:CHA] 4 candidates: parameter" "候補の行は CANDIDATE:CHA"
+csv_has cand_raised "S4.run,CANDIDATE:CHA,[CANDIDATE:CHA] 4 candidates: parameter" "候補の行は CANDIDATE:CHA"
 csv_has cand_raised ",Main.go,S4.run,Leaf.y" "4 つ目の候補の先へ降りる"
 
 # 1 以下にすると、候補が複数の呼び出しは展開しない（以前の動き）。展開しなかったので warnings.txt に載る
@@ -653,7 +653,7 @@ analyze cand_off
 check_invariant cand_off
 expect_in_warnings cand_off "$CAND_TITLE"
 expect_in_warnings cand_off "p.Dao.find() (2 candidates, 1 call site(s))"
-csv_has cand_off "D1.find,UNEXPANDED:CHA,1,Main.go,D1.find,[UNEXPANDED:CHA] 2 candidates: parameter" "候補の行は UNEXPANDED:CHA"
+csv_has cand_off "D1.find,UNEXPANDED:CHA,[UNEXPANDED:CHA] 2 candidates: parameter" "候補の行は UNEXPANDED:CHA"
 csv_lacks cand_off ",Main.go,D1.find,Leaf.x" "候補の先へは降りない"
 
 # 10. jar のクラス（q.Api）が参照するクラス（q.Missing）が無いとき、事実を集めるときの問い合わせが同じバッチの後ろの
@@ -738,7 +738,7 @@ check_jdt_fail() {   # $1=フォルダ名  $2=失敗するファイル  $3=理�
     others=$(grep -c -E "Analysis failed \(skipped\): src/p/[ABC]\.java" "$OUT/warnings.txt" 2>/dev/null)
     [ "${others:-0}" = 0 ] && ok "$1 ($4): ほかのファイル（A・B・C）は失敗にしない" \
         || ng "$1 ($4): 罪の無いファイルまで失敗にした（$others 件）"
-    grep -q "^at p.A.a(A.java:2),B.b," "$OUT/call-hierarchy.csv" 2>/dev/null \
+    grep -q "^at p.A.a(A.java:2),[^,]*,B.b," "$OUT/call-hierarchy.csv" 2>/dev/null \
         && grep -q ",A.a,B.b,C.c$" "$OUT/call-hierarchy.csv" 2>/dev/null \
         && ok "$1 ($4): A.a -> B.b -> C.c が出力に出る" || ng "$1 ($4): A.a -> B.b -> C.c が出力に無い"
 }
