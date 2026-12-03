@@ -136,7 +136,7 @@ final class CallSiteRecorder {
 
     /**
      * 呼び出しを修飾する型（JLS 13.1 の qualifying class or interface）。呼び出し先を宣言した型と
-     * 同じ・仮想呼び出しでない・求められないときは空文字列。
+     * 同じ・private のメソッド・コンストラクタ・求められないときは空文字列。
      *
      * javac はこの型でメソッドを参照し、実行時に動くのは受け手の実行時のクラスから探した実装である
      * （JLS 15.12.4.4）。受け手の実行時のクラスはこの型の部分型なので、宣言した型の部分型のうち
@@ -146,8 +146,11 @@ final class CallSiteRecorder {
      * <ul>
      *   <li>{@code 式.m()} / {@code 式::m} … 式のコンパイル時の型の消去（交差型なら最初の型）</li>
      *   <li>{@code 型名::m} … その型の消去</li>
-     *   <li>{@code m()}（単純名）… m をメンバに持つ、最も内側の囲む型（{@code enclosingForSimpleName}）</li>
+     *   <li>{@code m()}（単純名）… m をメンバに持つ、最も内側の囲む型（{@code enclosingForSimpleName}）。
+     *       static インポートした m なら、インポート宣言に書いた型</li>
      * </ul>
+     * static のメソッドにも付ける（{@code Sub.util()} で親 {@code Base} の util を呼ぶと、javac の invokestatic の
+     * 所有型は {@code Sub}）。動くメソッドは変わらないが、出力の invoked-method 列を書いたとおりにするため。
      * 宣言した型が {@code java.lang.Object} のときは JLS 13.1 の通り Object なので空。
      *
      * @param qualifying JLS 13.1 の規則で選んだ型（消去前でよい）。null なら空
@@ -157,8 +160,7 @@ final class CallSiteRecorder {
             return "";
         }
         IMethodBinding decl = b.getMethodDeclaration();
-        if (decl == null || decl.isConstructor() || Modifier.isStatic(decl.getModifiers())
-                || Modifier.isPrivate(decl.getModifiers())) {
+        if (decl == null || decl.isConstructor() || Modifier.isPrivate(decl.getModifiers())) {
             return "";
         }
         ITypeBinding declaring = decl.getDeclaringClass();
@@ -199,7 +201,39 @@ final class CallSiteRecorder {
                 return t;
             }
         }
-        return null;
+        return Modifier.isStatic(decl.getModifiers()) ? staticImportTypeOf(node, decl, declaring) : null;
+    }
+
+    /**
+     * static インポートした static メソッドの単純名の呼び出しを修飾する型: インポート宣言に書いた型。
+     * {@code import static p.Sub.m;} / {@code import static p.Sub.*;} で親 {@code Base} の {@code m} を呼ぶと、
+     * javac は {@code Sub.m} を参照する（JLS 13.1 は囲む型のメンバでない単純名を定めていない）。
+     * 名指しのインポート（JLS 7.5.3）がオンデマンド（JLS 7.5.4）を隠すので先に見る。見つからなければ null
+     * （呼び出し先を宣言した型で書く）
+     */
+    private static ITypeBinding staticImportTypeOf(ASTNode node, IMethodBinding decl, ITypeBinding declaring) {
+        if (!(node.getRoot() instanceof CompilationUnit cu)) {
+            return null;
+        }
+        ITypeBinding onDemand = null;
+        for (Object o : cu.imports()) {
+            ImportDeclaration imp = (ImportDeclaration) o;
+            if (!imp.isStatic()) {
+                continue;
+            }
+            if (imp.isOnDemand()) {
+                if (onDemand == null && imp.getName().resolveBinding() instanceof ITypeBinding t
+                        && isSubtype(t, declaring.getErasure())) {
+                    onDemand = t;
+                }
+            } else if (imp.getName() instanceof QualifiedName qn
+                    && qn.getName().getIdentifier().equals(decl.getName())
+                    && qn.getQualifier().resolveBinding() instanceof ITypeBinding t
+                    && isSubtype(t, declaring.getErasure())) {
+                return t;
+            }
+        }
+        return onDemand;
     }
 
     /**

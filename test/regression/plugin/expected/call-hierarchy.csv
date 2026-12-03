@@ -20,10 +20,10 @@ at fxp.UserDaoImpl.find(UserDaoImpl.java:6),src,UserDaoImpl.loadUser,()V,invokev
 at fxp.App.classKey(App.java:44),src,DaoFactory.get,(Ljava/lang/Class;)Lfxp/Dao;,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,App.classKey,DaoFactory.get
 at fxp.App.classKey(App.java:45),src,Dao.find,()V,invokeinterface,DIRECT,AbstractDao.find,RESOLVED:MAPPING,,1,App.classKey,AbstractDao.find
 at fxp.AbstractDao.find(AbstractDao.java:7),src,AbstractDao.loadCommon,()V,invokevirtual,DIRECT,AbstractDao.loadCommon,RESOLVED:NO_OVERRIDE,,2,App.classKey,AbstractDao.find,AbstractDao.loadCommon
-at fxp.App.inheritedFactory(App.java:49),src,BaseDaoFactory.pick,(Ljava/lang/String;)Lfxp/Dao;,invokestatic,DIRECT,BaseDaoFactory.pick,RESOLVED:STATIC_BOUND:STATIC,,1,App.inheritedFactory,BaseDaoFactory.pick
+at fxp.App.inheritedFactory(App.java:49),src,ChildDaoFactory.pick,(Ljava/lang/String;)Lfxp/Dao;,invokestatic,DIRECT,BaseDaoFactory.pick,RESOLVED:STATIC_BOUND:STATIC,,1,App.inheritedFactory,BaseDaoFactory.pick
 at fxp.App.inheritedFactory(App.java:50),src,Dao.find,()V,invokeinterface,DIRECT,OrderDaoImpl.find,RESOLVED:MAPPING,,1,App.inheritedFactory,OrderDaoImpl.find
 at fxp.OrderDaoImpl.find(OrderDaoImpl.java:6),src,OrderDaoImpl.loadOrder,()V,invokevirtual,DIRECT,OrderDaoImpl.loadOrder,RESOLVED:NO_OVERRIDE,,2,App.inheritedFactory,OrderDaoImpl.find,OrderDaoImpl.loadOrder
-at fxp.App.otherFactory(App.java:54),src,BaseDaoFactory.pick,(Ljava/lang/String;)Lfxp/Dao;,invokestatic,DIRECT,BaseDaoFactory.pick,RESOLVED:STATIC_BOUND:STATIC,,1,App.otherFactory,BaseDaoFactory.pick
+at fxp.App.otherFactory(App.java:54),src,OtherDaoFactory.pick,(Ljava/lang/String;)Lfxp/Dao;,invokestatic,DIRECT,BaseDaoFactory.pick,RESOLVED:STATIC_BOUND:STATIC,,1,App.otherFactory,BaseDaoFactory.pick
 at fxp.App.otherFactory(App.java:55),src,Dao.find,()V,invokeinterface,DIRECT,OrderDaoImpl.find,RESOLVED:MAPPING,,1,App.otherFactory,OrderDaoImpl.find
 at fxp.OrderDaoImpl.find(OrderDaoImpl.java:6),src,OrderDaoImpl.loadOrder,()V,invokevirtual,DIRECT,OrderDaoImpl.loadOrder,RESOLVED:NO_OVERRIDE,,2,App.otherFactory,OrderDaoImpl.find,OrderDaoImpl.loadOrder
 at fxp.App.viaParam(App.java:59),src,App.byKey,(Ljava/lang/String;)V,invokevirtual,DIRECT,App.byKey,RESOLVED:STATIC_BOUND:PRIVATE,,1,App.viaParam,App.byKey

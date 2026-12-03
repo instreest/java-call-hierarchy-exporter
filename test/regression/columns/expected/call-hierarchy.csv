@@ -1,30 +1,31 @@
 caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at col.Modes.all(Modes.java:65),src/main/java,Modes.secret,([I[Ljava/lang/String;)I,invokevirtual,DIRECT,Modes.secret,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.secret
-at col.Modes.all(Modes.java:66),src/main/java,Modes.twice,(J)J,invokestatic,DIRECT,Modes.twice,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.twice
-at col.Modes.all(Modes.java:67),src/main/java,Modes.hidden,()V,invokestatic,DIRECT,Modes.hidden,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.hidden
-at col.Modes.all(Modes.java:68),src/main/java,Modes.Shape.area,()D,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),1,Modes.all,Modes.Square.area
-at col.Modes.all(Modes.java:69),src/main/java,Modes.Shape.describe,()Ljava/lang/String;,invokeinterface,DIRECT,Modes.Shape.describe,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Shape.describe
+at col.Modes.all(Modes.java:73),src/main/java,Modes.secret,([I[Ljava/lang/String;)I,invokevirtual,DIRECT,Modes.secret,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.secret
+at col.Modes.all(Modes.java:74),src/main/java,Modes.twice,(J)J,invokestatic,DIRECT,Modes.twice,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.twice
+at col.Modes.all(Modes.java:75),src/main/java,Modes.hidden,()V,invokestatic,DIRECT,Modes.hidden,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.hidden
+at col.Modes.all(Modes.java:76),src/main/java,Modes.SubKit.util,()V,invokestatic,DIRECT,Modes.Kit.util,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Kit.util
+at col.Modes.all(Modes.java:77),src/main/java,Modes.Shape.area,()D,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),1,Modes.all,Modes.Square.area
+at col.Modes.all(Modes.java:78),src/main/java,Modes.Shape.describe,()Ljava/lang/String;,invokeinterface,DIRECT,Modes.Shape.describe,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Shape.describe
 at col.Modes$Shape.describe(Modes.java:15),src/main/java,Modes.Shape.name,()Ljava/lang/String;,invokeinterface,DIRECT,Modes.Shape.name,RESOLVED:STATIC_BOUND:PRIVATE,,2,Modes.all,Modes.Shape.describe,Modes.Shape.name
 at col.Modes$Shape.describe(Modes.java:15),src/main/java,Modes.Shape.area,()D,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),2,Modes.all,Modes.Shape.describe,Modes.Square.area
-at col.Modes.all(Modes.java:70),src/main/java,Modes.Shape.unit,()Lcol/Modes$Shape;,invokestatic,DIRECT,Modes.Shape.unit,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Shape.unit
-at col.Modes.all(Modes.java:71),src/main/java,Modes.Square.area,()D,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
-at col.Modes.all(Modes.java:72),src/main/java,Object.toString,()Ljava/lang/String;,invokevirtual,DIRECT,Object.toString,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Object.toString
-at col.Modes.all(Modes.java:73),src/main/java,Modes.Square.toString,()Ljava/lang/String;,invokevirtual,DIRECT,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
-at col.Modes.all(Modes.java:74),src/main/java,Comparable.compareTo,(Ljava/lang/Object;)I,invokeinterface,DIRECT,Comparable.compareTo,CANDIDATE:CHA,[EXTERNAL] no source to follow / [CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Comparable.compareTo
-at col.Modes.all(Modes.java:74),src/main/java,Comparable.compareTo,(Ljava/lang/Object;)I,invokeinterface,DIRECT,Modes.compareTo,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:75),src/main/java,Modes.compareTo,(Lcol/Modes;)I,invokevirtual,DIRECT,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:76),src/main/java,List.iterator,()Ljava/util/Iterator;,invokeinterface,DIRECT,List.iterator,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.iterator
-at col.Modes.all(Modes.java:76),src/main/java,Iterator.hasNext,()Z,invokeinterface,DIRECT,Iterator.hasNext,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.hasNext
-at col.Modes.all(Modes.java:76),src/main/java,Iterator.next,()Ljava/lang/Object;,invokeinterface,DIRECT,Iterator.next,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.next
-at col.Modes.all(Modes.java:77),src/main/java,Modes.Square.copy,()Lcol/Modes$Square;,invokevirtual,DIRECT,Modes.Square.copy,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.copy
+at col.Modes.all(Modes.java:79),src/main/java,Modes.Shape.unit,()Lcol/Modes$Shape;,invokestatic,DIRECT,Modes.Shape.unit,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Shape.unit
 at col.Modes.all(Modes.java:80),src/main/java,Modes.Square.area,()D,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
-at col.Modes.all(Modes.java:79),src/main/java,Modes.Square.close,()V,invokevirtual,DIRECT,Modes.Square.close,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.close
-at col.Modes.all(Modes.java:82),src/main/java,Modes.Square.toString,()Ljava/lang/String;,invokedynamic,LAMBDA,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
-at col.Modes.all(Modes.java:83),src/main/java,Supplier.get,()Ljava/lang/Object;,invokeinterface,LAMBDA,Modes.Square.toString,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.Square.toString
-at col.Modes.all(Modes.java:84),src/main/java,Modes.compareTo,(Lcol/Modes;)I,invokedynamic,LAMBDA,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:85),src/main/java,Comparator.compare,(Ljava/lang/Object;Ljava/lang/Object;)I,invokeinterface,LAMBDA,Modes.compareTo,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:87),src/main/java,List.add,(Ljava/lang/Object;)Z,invokeinterface,DIRECT,List.add,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.add
-at col.Modes.all(Modes.java:88),src/main/java,Object.hashCode,()I,invokespecial,DIRECT,Object.hashCode,RESOLVED:STATIC_BOUND:SUPER,[EXTERNAL] no source to follow,1,Modes.all,Object.hashCode
+at col.Modes.all(Modes.java:81),src/main/java,Object.toString,()Ljava/lang/String;,invokevirtual,DIRECT,Object.toString,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Object.toString
+at col.Modes.all(Modes.java:82),src/main/java,Modes.Square.toString,()Ljava/lang/String;,invokevirtual,DIRECT,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
+at col.Modes.all(Modes.java:83),src/main/java,Comparable.compareTo,(Ljava/lang/Object;)I,invokeinterface,DIRECT,Comparable.compareTo,CANDIDATE:CHA,[EXTERNAL] no source to follow / [CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Comparable.compareTo
+at col.Modes.all(Modes.java:83),src/main/java,Comparable.compareTo,(Ljava/lang/Object;)I,invokeinterface,DIRECT,Modes.compareTo,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:84),src/main/java,Modes.compareTo,(Lcol/Modes;)I,invokevirtual,DIRECT,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:85),src/main/java,List.iterator,()Ljava/util/Iterator;,invokeinterface,DIRECT,List.iterator,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.iterator
+at col.Modes.all(Modes.java:85),src/main/java,Iterator.hasNext,()Z,invokeinterface,DIRECT,Iterator.hasNext,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.hasNext
+at col.Modes.all(Modes.java:85),src/main/java,Iterator.next,()Ljava/lang/Object;,invokeinterface,DIRECT,Iterator.next,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.next
+at col.Modes.all(Modes.java:86),src/main/java,Modes.Square.copy,()Lcol/Modes$Square;,invokevirtual,DIRECT,Modes.Square.copy,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.copy
+at col.Modes.all(Modes.java:89),src/main/java,Modes.Square.area,()D,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
+at col.Modes.all(Modes.java:88),src/main/java,Modes.Square.close,()V,invokevirtual,DIRECT,Modes.Square.close,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.close
+at col.Modes.all(Modes.java:91),src/main/java,Modes.Square.toString,()Ljava/lang/String;,invokedynamic,LAMBDA,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
+at col.Modes.all(Modes.java:92),src/main/java,Supplier.get,()Ljava/lang/Object;,invokeinterface,LAMBDA,Modes.Square.toString,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.Square.toString
+at col.Modes.all(Modes.java:93),src/main/java,Modes.compareTo,(Lcol/Modes;)I,invokedynamic,LAMBDA,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:94),src/main/java,Comparator.compare,(Ljava/lang/Object;Ljava/lang/Object;)I,invokeinterface,LAMBDA,Modes.compareTo,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:96),src/main/java,List.add,(Ljava/lang/Object;)Z,invokeinterface,DIRECT,List.add,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.add
+at col.Modes.all(Modes.java:97),src/main/java,Object.hashCode,()I,invokespecial,DIRECT,Object.hashCode,RESOLVED:STATIC_BOUND:SUPER,[EXTERNAL] no source to follow,1,Modes.all,Object.hashCode
 at col.ThisType.direct(ThisType.java:8),src/main/java,A.run,()V,invokevirtual,DIRECT,Base.run,RESOLVED:NO_OVERRIDE,,1,ThisType.direct,Base.run
 at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
 at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step

@@ -526,9 +526,13 @@ public final class CacheFormat {
      *       {@code this(...)} / {@code super(...)}（{@code ctorinvocation}）の語を足した。出力の {@code descriptor} /
      *       {@code invocation-mode} 列と、経路上の this の実行時クラスの持ち回りが読む
      *       （{@code docs/call-hierarchy-semantic-columns-qa.md}）</li>
+     *   <li>v49 C 行の qualifier（修飾する型）を static のメソッドの呼び出しにも書く。{@code Sub.util()} で親の
+     *       {@code Base.util} を呼ぶと {@code Sub}、static インポートした呼び出しはインポート宣言に書いた型。
+     *       出力の {@code invoked-method} 列が javac の invokestatic の所有型と同じになる（解決は変わらない。
+     *       {@code docs/call-hierarchy-semantic-columns-qa.md} の Q2）</li>
      * </ul>
      */
-    public static final String VERSION = "jche-cache-v48";
+    public static final String VERSION = "jche-cache-v49";
 
     // 行の種別（各行の先頭1文字）
     public static final char ROW_SOURCES = 'T';

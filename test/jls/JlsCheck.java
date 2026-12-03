@@ -69,7 +69,7 @@ import java.util.stream.Stream;
  *   <li>ラムダ本体の合成メソッドの番号は javac の版で違い、JLS も決めていないので、ラムダの中の呼び出しは
  *       それを囲む本物のメソッドの呼び出しとして照合する（ラムダを生成した側へ辿る）。
  *       ラムダそのものは（囲む本物のメソッド・行）で照合する</li>
- *   <li>呼び出しを修飾する型（JLS 13.1）: invokevirtual / invokeinterface の所有型が、C 行の qualifier
+ *   <li>呼び出しを修飾する型（JLS 13.1）: invokevirtual / invokeinterface / invokestatic の所有型が、C 行の qualifier
  *       （空なら呼び出し先を宣言した型）と同じであること。CHA の候補はこの型の部分型から引く</li>
  *   <li>呼び出し命令とディスクリプタ: javac が書いた命令（invokestatic / invokespecial / invokevirtual /
  *       invokeinterface、メソッド参照は invokedynamic）とメソッドディスクリプタ（JVMS 4.3.3）が、C 行から導いたもの
@@ -383,7 +383,7 @@ public final class JlsCheck {
         }
 
         // --- 呼び出しを修飾する型（JLS 13.1） ---
-        // javac の invokevirtual / invokeinterface の所有型は、JLS 13.1 の「修飾する型」そのもの。
+        // javac の invokevirtual / invokeinterface / invokestatic の所有型は、JLS 13.1 の「修飾する型」そのもの。
         // ツールは C 行の qualifier（空なら呼び出し先を宣言した型）に持つ。両方にある呼び出しで突き合わせる
         Map<Edge, Set<String>> toolQualifiers = tool.qualifiers(javacTypes);
         for (Map.Entry<Edge, Set<String>> e : javac.qualifiers().entrySet()) {
@@ -393,7 +393,7 @@ public final class JlsCheck {
             }
             String s = sectionOf(javac.packageOfKey(e.getKey().caller));
             counts.get(s)[4]++;
-            if (!mine.equals(e.getValue())) {
+            if (!mine.equals(e.getValue()) && !outerStaticBySimpleName(e.getKey(), e.getValue(), mine)) {
                 problems.get(s).add("修飾する型が違う（javac は " + e.getValue() + "、ツールは " + mine + "）: "
                         + e.getKey());
             }
@@ -519,6 +519,25 @@ public final class JlsCheck {
         return String.join(",", others.stream()
                 .filter(o -> o.caller.equals(e.caller) && o.callee.equals(e.callee))
                 .map(o -> String.valueOf(o.line)).sorted().toList());
+    }
+
+    /**
+     * 内部クラスから、外側の型が継承した static メソッドを単純名で呼ぶ形か。JLS 13.1 の修飾する型は「そのメソッドを
+     * メンバに持つ最も内側の囲む型」（ツールはこれを書く）だが、javac は宣言した型を所有型に書く。動くメソッドは同じで、
+     * 仕様の側に合わせているので食い違いに数えない
+     */
+    static boolean outerStaticBySimpleName(Edge e, Set<String> javac, Set<String> tool) {
+        String callerType = e.caller.substring(0, e.caller.indexOf('#'));
+        String calleeType = e.callee.substring(0, e.callee.indexOf('#'));
+        if (!javac.equals(Set.of(calleeType))) {
+            return false;
+        }
+        for (String t : tool) {
+            if (!callerType.startsWith(t + ".")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -1171,8 +1190,8 @@ public final class JlsCheck {
 
         /**
          * 呼び出し 1 件（呼び出し元のメソッド・行・呼び出し先）と、ラムダの生成 1 件。
-         * {@code qualifier} は invokevirtual / invokeinterface の所有型（JLS 13.1 の修飾する型）を
-         * ツールの型名にしたもの。それ以外（static・コンストラクタ・super・private・invokedynamic）は null。
+         * {@code qualifier} は invokevirtual / invokeinterface / invokestatic の所有型（JLS 13.1 の修飾する型）を
+         * ツールの型名にしたもの。それ以外（コンストラクタ・super・private・invokedynamic）は null。
          * {@code invocation} は「命令 ディスクリプタ」（メソッド参照は invokedynamic と参照先のディスクリプタ）。
          * ラムダの生成は null
          */
@@ -1207,7 +1226,8 @@ public final class JlsCheck {
                             Method target = resolve(ii.owner().asInternalName(), ii.name().stringValue(),
                                     ii.typeSymbol().descriptorString());
                             if (target != null && !target.synthetic()) {
-                                boolean virtual = (ii.opcode() == Opcode.INVOKEVIRTUAL
+                                boolean virtual = ii.opcode() == Opcode.INVOKESTATIC
+                                        || (ii.opcode() == Opcode.INVOKEVIRTUAL
                                         || ii.opcode() == Opcode.INVOKEINTERFACE)
                                         && !target.model.flags().has(AccessFlag.PRIVATE);
                                 sites.add(new Site(m, line, target, false,
@@ -1285,7 +1305,7 @@ public final class JlsCheck {
             return out;
         }
 
-        /** invokevirtual / invokeinterface の呼び出しごとの所有型（JLS 13.1 の修飾する型） */
+        /** invokevirtual / invokeinterface / invokestatic の呼び出しごとの所有型（JLS 13.1 の修飾する型） */
         Map<Edge, Set<String>> qualifiers() {
             Map<Method, Set<Method>> parents = lambdaParents();
             Map<Edge, Set<String>> out = new HashMap<>();

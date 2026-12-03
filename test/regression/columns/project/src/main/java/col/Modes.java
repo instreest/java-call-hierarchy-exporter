@@ -56,6 +56,14 @@ public class Modes implements Comparable<Modes> {
     private static void hidden() {
     }
 
+    static class Kit {
+        static void util() {
+        }
+    }
+
+    static class SubKit extends Kit {
+    }
+
     @Override
     public int compareTo(Modes o) {
         return 0;
@@ -65,6 +73,7 @@ public class Modes implements Comparable<Modes> {
         secret(new int[0], "a");            // private のインスタンスメソッド
         twice(1L);                          // static
         hidden();                           // private static
+        SubKit.util();                      // 親の static を子クラス名で（修飾する型は SubKit）
         shape.area();                       // インターフェースの abstract
         shape.describe();                   // インターフェースの default（中で private を呼ぶ）
         Shape.unit();                       // インターフェースの static

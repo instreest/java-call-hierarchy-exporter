@@ -28,7 +28,7 @@ caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementati
   1 つの列に混ざって読めたのを、2 つの列に分けた
 - 注記は `call-hierarchy` の末尾から固定列 `note` に移した。`call-hierarchy` の最後の列は必ずその行のノードになる
 - 実装を絞る読み手に `DATAFLOW_THIS`（this の実行時クラスの持ち回り）を足した。**出力の列には実行時クラスを出さない**
-- キャッシュの形式は `jche-cache-v48`（C 行の末尾にディスクリプタ、修飾子に `viainterface`・`methodref`・`ctorinvocation`）
+- キャッシュの形式は `jche-cache-v48`（C 行の末尾にディスクリプタ、修飾子に `viainterface`・`methodref`・`ctorinvocation`）。v49 で static の呼び出しにも修飾する型を書く（Q2）
 
 ## Q&A — 列
 
@@ -49,9 +49,17 @@ JLS 13.1 の「呼び出しを修飾する型」（qualifying type）で、ク�
 CHA の候補もこの型の部分型から引いている（[resolution-selection-design.md](resolution-selection-design.md)）ので、
 読み手が候補の範囲を確かめる手がかりにもなる。
 
-**例外**: `static`・`private` のメソッドとコンストラクタは、修飾する型をキャッシュに持っていない（C 行の qualifier が空）
-ので、宣言したクラスで書く。`Sub.staticOfBase()` と書いた呼び出しは `Base.staticOfBase` と出る（javac のクラスファイルは
-`Sub`）。静的に束縛されるので、どちらで書いても動くメソッドは同じで、候補の範囲にも関わらない。
+**static のメソッド**も同じに書く。`Sub.util()` で親 `Base` の `util` を呼ぶと `Sub.util`（javac の invokestatic の所有型も
+`Sub`）、インスタンスの式で書いた `leaf.util()` は式の型、単純名の `util()` は `util` をメンバに持つ最も内側の囲む型、
+static インポートした呼び出しはインポート宣言に書いた型（`import static p.Sub.util;` なら `Sub`）になる。
+静的に束縛されるので動くメソッドは変わらず、候補の範囲にも関わらない（キャッシュ形式 v49 で C 行の qualifier に
+static の分も書くようにした。当初は宣言したクラスで出していた）。
+
+1 つだけ javac と違う形がある。内部クラスから、外側のクラスが継承した static メソッドを単純名で呼ぶと、JLS 13.1 の
+修飾する型は外側のクラスだが、javac は宣言したクラスを書く。ツールは仕様の側（外側のクラス）で出す
+（`test/jls` はこの形を食い違いに数えない）。
+
+`private` のメソッドとコンストラクタは継承されないので、修飾する型は宣言したクラスと必ず同じである。
 `Object` で宣言されたメソッドをインターフェースの変数で呼ぶ形（`shape.toString()`）は、javac と同じく `Object.toString`。
 
 クラス名は `implementation` と同じ単純名（入れ子は `Outer.Inner`）。パッケージ違いの同名クラスは `caller` と `location` で見分ける。
@@ -249,7 +257,7 @@ this の実行時クラスは読み手（選択の層）だけの話で、キャ
 | 何 | どこ |
 |---|---|
 | ディスクリプタ・修飾子の記録（書き手） | `BindingNames#descriptorOf`、`CallSiteRecorder#callModsOf`、`FactVisitor`、`ModifierTokens` |
-| C 行の形式（v48） | `CallEdgeFact`、`CacheFormat` |
+| C 行の形式（v48・v49） | `CallEdgeFact`、`CacheFormat` |
 | 辺の印・メソッドごとのディスクリプタ（読み手） | `CallGraph#edgeFlagsOf`、`MethodTable#descriptor` |
 | 書いた呼び出しの 3 列 | `jche.report.InvokedMethod` |
 | `edge-kind` の語彙 | `jche.report.EdgeKind`、`StreamingTreeWalker#edgeKindOf` |

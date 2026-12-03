@@ -393,8 +393,8 @@ public final class CallResolver {
      * {@code super.m()} は必ず同じオブジェクトなので、修飾する型（親の型）は見ない
      */
     public boolean callsOnSameObject(int edgeIndex) {
-        if (graph.recvKindOf(edgeIndex) != RecvKind.THIS) {
-            return false;
+        if (graph.recvKindOf(edgeIndex) != RecvKind.THIS || graph.isStaticCall(edgeIndex)) {
+            return false;   // static の呼び出しに受け手は無い（単純名で書いても this は渡らない）
         }
         if (graph.bindKindOf(edgeIndex) == BindKind.SUPER) {
             return true;
