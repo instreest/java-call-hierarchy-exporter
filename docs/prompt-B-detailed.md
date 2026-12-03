@@ -146,17 +146,23 @@ jp.co.**.dao.*                      途中の ** は任意の 0 階層以上（j
 ### 4.1 `call-hierarchy.csv` — 呼び出し階層
 
 ```csv
-caller,callee,resolved-by,depth,call-hierarchy
-at jp.co.example.action.OrderAction.execute(OrderAction.java:50),OrderService.findOrder,RESOLVED:NO_OVERRIDE,1,OrderAction.execute,OrderService.findOrder
-at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoImpl.selectById,RESOLVED:SPRING_DI,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
+caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at jp.co.example.action.OrderAction.execute(OrderAction.java:50),src/main/java,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
+at jp.co.example.service.OrderService.findOrder(OrderService.java:25),src/main/java,OrderDao.selectById,(J)Ljp/co/example/model/Order;,invokeinterface,DIRECT,OrderDaoImpl.selectById,RESOLVED:SPRING_DI,,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
 ```
 
 | 列 | 内容 | この形にする目的 |
 |---|---|---|
 | `caller` | 呼び出し元。`at バイナリ名.メソッド名(ファイル名:行)` の**Javaスタックトレース形式**。行番号は**呼び出し箇所**の行 | Eclipseの「Javaスタック・トレース・コンソール」に貼ると `(ファイル:行)` がリンクになりソースへ飛べる。内部クラスは `Outer$Inner`、コンストラクタは `<init>` で書く（コンソールが解釈する形式に合わせる） |
-| `callee` | 呼び出し先。**クラス単純名.メソッド名**（引数は付けない）。内部クラスは `Outer.Inner`、コンストラクタはクラス名 | Excelのフィルタで呼び出し先を選ぶための短い表記。引数を付けないのでオーバーロードは同じ表記にまとまる。行番号は混ぜない（フィルタの選択肢が散らばる） |
-| `resolved-by` | 解決方法。`接頭辞 + 段のラベル` で、**全ての行に必ず入れる**（下表） | 「どう特定したか・なぜ絞れなかったか」をフィルタできるようにする。注記は可変長列の末尾にあるためフィルタに使えない。`caller` → `callee` の1本の辺の性質なので `callee` の隣に置く |
-| `depth` | 起点からの深さ。起点が `0`、その呼び出し先が `1`。`call-hierarchy` に並ぶノードのうち先頭の起点を除いた数と必ず一致させる | 深さで絞り込める。可変長列がどこで終わるか（注記がどこから始まるか）も列の数から分かる。`call-hierarchy` と同じ「木のどこにあるか」の列なので並べる |
+| `location` | 呼び出しを書いたファイルの**ソースフォルダ**。`project.root` からの相対パス（`/` 区切り）で、パッケージのフォルダが始まる手前まで（`src/main/java`、ワークスペースの他のプロジェクトは `../app-batch/src`、`project.root` そのものなら `.`）。行番号は持たない | `caller` に無い「どのソースフォルダ・どのプロジェクトのファイルか」を 1 セルで。同じ完全修飾名のクラスが複数のプロジェクトにあっても見分けられる |
+| `invoked-method` | **ソースに書いてある呼び出し先**（コンパイル時に決まる）。`修飾する型（JLS 13.1）の単純名.メソッド名`。`static`・`private` のメソッドは宣言した型。ラムダ式を書いた箇所の辺は空 | 「何を呼ぶと書いてあるか」（事実）を、「何が動くか」（推定。`implementation`）と分ける。クラスファイルのメソッド参照（JVMS 4.4.2）の型と名前に当たる |
+| `descriptor` | `invoked-method` の JVM のメソッドディスクリプタ（JVMS 4.3.3。宣言の消去形）。型が分からない行・コンストラクタ・ラムダ式を書いた箇所の辺は空 | 書いた呼び出しのオーバーロードを見分ける。JVM が実装を探すキー（JVMS 5.4.6）なので `invoked-method` の隣に置く。実装の宣言のディスクリプタとは、総称型のブリッジ・共変の戻り値で食い違う |
+| `invocation-mode` | 呼び出し命令の名前。`invokestatic`（static）/ `invokespecial`（`super.m()`）/ `invokevirtual`（クラスの型を通す。`private` も）/ `invokeinterface`（インターフェースの型を通す。インターフェースの `private` も）/ `invokedynamic`（メソッド参照・ラムダ式を書いた箇所）。型が分からない行は空 | `javap -c` と突き合わせられる語彙。**Java 25 の javac が出す形**に固定する（`private` は Java 11 以降 `invokespecial` ではない。JEP 181）。クラスファイルは読まず、修飾する型がインターフェースかどうかから導く |
+| `edge-kind` | `invoked-method` から `implementation` への届き方。`DIRECT`（書いた呼び出しそのもの。拡張 for の `iterator()` などコンパイラが足す呼び出しも）/ `CALLBACK`（規則の呼び戻し）/ `REFLECTION` / `CLASS_INIT`（`Class.forName` から `<clinit>`）/ `LAMBDA`（渡ってきたラムダ・メソッド参照の先、ラムダ・メソッド参照を書いた箇所の辺） | `DIRECT` 以外は書いた呼び出しと実装が別のメソッドで、名前もディスクリプタも対応しない。確度（`resolved-by`）とは別の軸なので列を分ける |
+| `implementation` | **実際に動くメソッド**（ツールが決めた実装）。**クラス単純名.メソッド名**（引数は付けない）。内部クラスは `Outer.Inner`、コンストラクタはクラス名 | Excelのフィルタで呼び出し先を選ぶための短い表記。引数を付けないのでオーバーロードは同じ表記にまとまる。行番号は混ぜない（フィルタの選択肢が散らばる） |
+| `resolved-by` | 解決方法。`接頭辞 + 段のラベル` で、**全ての行に必ず入れる**（下表） | 「どう特定したか・なぜ絞れなかったか」をフィルタできるようにする。`implementation` をどう決めたかなので、その隣に置く |
+| `note` | 注記（4.1 の後半）。無い行は空 | 列に無い補足（打ち切りの理由・候補の件数・繋いだ規則）。固定列なので Excel でフィルタでき、`call-hierarchy` の最後の列が必ずその行のノードになる |
+| `depth` | 起点からの深さ。起点が `0`、その呼び出し先が `1`。`call-hierarchy` に並ぶノードのうち先頭の起点を除いた数と必ず一致させる | 深さで絞り込める。`call-hierarchy` と同じ「木のどこにあるか」の列なので並べる |
 | `call-hierarchy` | 起点から現ノードまでを**1ノード1列**で展開（可変長・必ず最終列）。先頭の列が起点メソッド（`クラス単純名.メソッド名`）で、起点を別の見出しの列に分けない | 階層をそのまま読む。起点の列はフィルタ用の短い表記。見出しは先頭の 1 列にだけ付き、ヘッダーとデータ行の列数は一致しなくてよい |
 
 - 呼び出し1件につき1行。起点自身の行は出さない
@@ -167,8 +173,8 @@ at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoIm
 - **コンストラクタの呼び出し自体は行にしない**（`new` したことより「その中で何を呼ぶか」が
   知りたい）。経路には積むので、コンストラクタ内からの呼び出しは階層に
   `Sample.Sample` のような形でコンストラクタを含めて出す
-- 注記が付く場合は `call-hierarchy` の**最後の要素**として追加する（独立した列にしない。
-  可変長列の後ろに固定列を置くと階層が途中で切れる）
+- 注記は固定列 `note` に入れる（`depth` の左）。`call-hierarchy` の後ろには何も足さない
+  （可変長列の後ろに固定列を置くと階層が途中で切れる）。`call-hierarchy` の最後の列は必ずその行のノード
 - **降りている行には注記を付けない**。全行に何か書くと、注記が付いた行を目で拾えなくなる
 
 `resolved-by` の値（接頭辞が確度、後半が手法）:
@@ -219,13 +225,16 @@ grep で一括で拾えるようにする。`[EXTERNAL]`（呼び出し先が自
 
 さらに、同じファイルに性質の違う2種類の行を追記する。`call-hierarchy` の先頭の列（起点の列）で区別できる。
 
-- **型解決に失敗した呼び出し**: `caller` はスタックトレース形式、`callee` はソースに
-  書かれたメソッド名、`call-hierarchy` の先頭 = `(unresolved)`、階層列にメソッド名、末尾に理由
+- **型解決に失敗した呼び出し**: `caller` はスタックトレース形式、`location` はファイルのソースフォルダ、
+  `invoked-method` はソースに書かれたメソッド名、`descriptor`・`invocation-mode`・`edge-kind`・`implementation` は空
+  （分からないものを埋めない）、`call-hierarchy` の先頭 = `(unresolved)`、階層列にメソッド名、`note` に理由
   `type resolution failed (missing classpath / dynamic call / etc.)`。**静かに消さないための行**
 - **外部jarからの被参照**（`external.library.folders` 指定時）: `caller` = 参照している側の
-  クラス名、`callee` = 自分のメソッド（callee列と同じ表記）、`call-hierarchy` の先頭 = jar名（FatJar の中の jar なら
+  クラス名、`location` = その jar があるフォルダ（`project.root` からの相対パス）、`invoked-method`・`descriptor`・
+  `invocation-mode` = jar の `.class` に書いてある参照と命令そのもの、`edge-kind` = `DIRECT`（メソッド参照からの参照は `LAMBDA`）、
+  `implementation` = 自分のメソッド（ほかの行と同じ表記）、`call-hierarchy` の先頭 = jar名（FatJar の中の jar なら
   `外側.jar!/BOOT-INF/lib/中.jar` のように jar URL と同じ `!/` 区切りで場所まで）、階層列に短縮表記、
-  末尾に `external-ref:EXACT`（そのクラスで宣言されているメソッド。合成した暗黙のデフォルトコンストラクタを
+  `note` に `external-ref:EXACT`（そのクラスで宣言されているメソッド。合成した暗黙のデフォルトコンストラクタを
   含む）/ `external-ref:INHERITED`（親から継承したメソッド。**JVM がその参照を解決する宣言**（親クラスの連鎖を先に、
   無ければインターフェースの宣言のうち最も特定的なもの。インターフェースの `static`・`private` は除く。2.12）のメソッドとして出す）/
   `external-ref:MISSING_NOARG_CTOR`（引数なしコンストラクタへの参照で、ソース上に一致する宣言が無いもの。
@@ -359,6 +368,7 @@ try-with-resources の `close()`、レコードパターンのアクセサ）も
 | 5 | `SPRING_DI` / `SPRING_DI_QUALIFIER` | レシーバが DI の注入点のとき、候補を Bean だけに絞って 1 つに定まれば確定（下記） |
 | — | `DATAFLOW_PARAM` / `DATAFLOW_FIELD` | 経路上の実引数／コンストラクタ注入フィールドから特定（経路依存。探索中に判定し、CHAで候補が複数のときと、段5で絞ったときに試す） |
 | — | `DATAFLOW_DECLARED_TYPE` | 経路上で渡された値の宣言の型（具象クラスの型で宣言したフィールド・引数。V 行の型とメソッドキーの引数の型）の部分型に候補を絞って 1 つに定まった（経路依存。具象型が決まらないときだけ。複数残れば CHA のまま候補を減らし、上限の型を起点に段 5 を引き直す） |
+| — | `DATAFLOW_THIS` | 経路上で持ち回った this の実行時クラスから特定。経路を歩く側が「いまの段のメソッドを実行しているオブジェクトの実行時クラス」を段ごとに持つ（`new X(...)` のコンストラクタは X、`this(...)`/`super(...)`・レシーバが this の呼び出し・作ったメソッドから降りるラムダの本体は引き継ぐ、レシーバの値を `new` まで追えた呼び出しはその型、それ以外は不明）。レシーバが this で候補が複数の呼び出しは、その型から実装を選ぶ。型の上限・DI・規則からの推定は実行時クラスにしない（部分型の上書きを落とさない） |
 | 6 | `CHA` | 候補が複数のまま |
 
 **DI（段5）は注入点だけに当てる。** コンテナが値を入れるのは注入点だけで、それ以外のフィールド・引数には利用者の
@@ -732,7 +742,7 @@ D行の `delegating` も落として `FieldFacts` の安全弁を無効にして
 | 用途 | 形式 | 例 |
 |---|---|---|
 | 内部ID・型階層の照合 | ソース上の正規名 | `jp.co.xxx.Outer.Inner` |
-| `callee` 列 | 単純名.メソッド名 | `Outer.Inner.method` |
+| `implementation` 列・`invoked-method` 列 | 単純名.メソッド名 | `Outer.Inner.method` |
 | `call-hierarchy` 列 | 単純名.メソッド名 | `Outer.Inner.method` |
 | `caller` 列 | **バイナリ名** | `at jp.co.xxx.Outer$Inner.method(Foo.java:12)` |
 
@@ -1018,7 +1028,7 @@ primitive・void・配列・`String` のメソッドの return は記録しな�
   文字（匿名クラスの内部キーに紛れる記号等）で例外にしない
 - 既定は UTF-8 に BOM（`EF BB BF`）。無いと Excel が文字化けする
 - 区切りはカンマ。タブにすると `.csv` を Excel がカンマ区切りとして開いて壊れる
-- `callee` に引数が2つ以上あるとカンマが入るので、ダブルクォートで囲まれて出る
+- 注記（`note` 列）にカンマが入ると、ダブルクォートで囲まれて出る（`descriptor` はカンマを含まない）
 - 標準出力の文字コードは指定しない（`-Dfile.encoding` も `chcp` も使わない）。
   JDK 19 以降の `System.out` はコンソール自身の文字コードで書く
 - キャッシュの値にタブ・改行が混ざると行の形式が壊れるので、どの列も同じ 1 つの規則で符号化する
@@ -1289,8 +1299,11 @@ D  記号  declLine  hasBody(1/0)  mods  アノテーション  endLine  [return
 O  記号  上書き先のキー（; 区切り）
 V  typeFqn  fieldName  mods  declType  アノテーション
 C  呼び出し元の記号  呼び出し先の記号  callLine  calleeMods  recvKind(M/P/F/L/T/S/O)  lambda  qualifier
-   recv  args  guard  hints
-   calleeMods: 呼び出し先の修飾子。D の語彙に加えて finalclass（宣言クラスが final）、super
+   recv  args  guard  hints  descriptor
+   calleeMods: 呼び出し先の修飾子。D の語彙に加えて finalclass（宣言クラスが final）、super、
+     呼び出しの形の語 viainterface（修飾する型がインターフェース＝invokeinterface）、
+     methodref（メソッド参照から張った辺＝invokedynamic）、ctorinvocation（this(...) / super(...)。new ではない）
+   descriptor: 呼び出し先の宣言の JVM メソッドディスクリプタ（消去形）。コンストラクタ・型を解決できなかったものは空
    lambda: 呼び出し箇所を囲む「合成メソッドにできなかったラムダ」の深さ（合成した本体の中は 0）
    qualifier: 呼び出しを修飾する型（JLS 13.1。CHA の候補を数え始める型）
    recv / args: レシーバ・実引数のノード番号。guard: G 行のガード番号（無ければ -1）
@@ -2316,11 +2329,11 @@ jar --create --file extjars/app-boot.jar --no-compress -C /tmp/boot .   # Spring
 既定（3）では、候補が 3 件以下の呼び出しの `[UNEXPANDED:CHA]` / `UNEXPANDED:` が `[CANDIDATE:CHA]` / `CANDIDATE:` になり、
 その候補の先の行が増える。
 
-以下、各ケースの期待行は `call-hierarchy.csv` の `caller` / `callee` と `call-hierarchy` 以降を書いたもので、
-間の `resolved-by` / `depth` の 2 列（4.1）は紙面の都合で省いている。
+以下、各ケースの期待行は `call-hierarchy.csv` の `caller` / `implementation`（以下の本文では旧名の `callee` と書く）と
+`call-hierarchy` 以降を書いたもので、間の列（4.1 の `location`〜`edge-kind`、`resolved-by`・`note`・`depth`）は紙面の都合で省いている。
 ただし 1 件に確定した行だけは、どの段で決まったかが期待値そのものなので、行末に
 `[RESOLVED:{ラベル}]` を付けて示す（**実際の出力ではこれは注記ではなく `resolved-by` 列に入る**。
-`[UNEXPANDED:*]` や `[EXTERNAL]` の注記は実際の出力どおり行末に出る）。
+`[UNEXPANDED:*]` や `[EXTERNAL]` の注記も、実際の出力では行末ではなく `note` 列に入る）。
 この順・この文言で含まれること。
 起点の並びは 5.4 の順（このフィクスチャでは `Top.go` → `fx.App` のメソッドが宣言順 →
 `fx.Sample` → `fx.Unit` → `fx.UsesLib`）、同じ呼び出しの複数候補の行はFQN順

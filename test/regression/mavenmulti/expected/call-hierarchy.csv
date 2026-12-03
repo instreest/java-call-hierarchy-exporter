@@ -1,8 +1,8 @@
-﻿caller,callee,resolved-by,depth,call-hierarchy
-at sample.multi.app.Main.main(Main.java:13),Core.hello,RESOLVED:STATIC_BOUND:STATIC,1,Main.main,Core.hello
-at sample.multi.core.Core.hello(Core.java:8),Greeter.greet,RESOLVED:NO_OVERRIDE,2,Main.main,Core.hello,Greeter.greet,[EXTERNAL] no source to follow
-at sample.multi.core.Core.hello(Core.java:8),Greeter.of,RESOLVED:STATIC_BOUND:STATIC,2,Main.main,Core.hello,Greeter.of,[EXTERNAL] no source to follow
-at sample.multi.app.Main.main(Main.java:14),Strings.upper,RESOLVED:STATIC_BOUND:STATIC,1,Main.main,Strings.upper,[EXTERNAL] no source to follow
-at sample.multi.app.Main.main(Main.java:15),Formatter.wrap,RESOLVED:NO_OVERRIDE,1,Main.main,Formatter.wrap,[EXTERNAL] no source to follow
-at sample.multi.app.Main.main(Main.java:15),Greeter.formatter,RESOLVED:NO_OVERRIDE,1,Main.main,Greeter.formatter,[EXTERNAL] no source to follow
-at sample.multi.app.Main.main(Main.java:15),Greeter.of,RESOLVED:STATIC_BOUND:STATIC,1,Main.main,Greeter.of,[EXTERNAL] no source to follow
+﻿caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at sample.multi.app.Main.main(Main.java:13),app/src/main/java,Core.hello,(Ljava/lang/String;)Ljava/lang/String;,invokestatic,DIRECT,Core.hello,RESOLVED:STATIC_BOUND:STATIC,,1,Main.main,Core.hello
+at sample.multi.core.Core.hello(Core.java:8),core/src/main/java,Greeter.greet,()Ljava/lang/String;,invokevirtual,DIRECT,Greeter.greet,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,Main.main,Core.hello,Greeter.greet
+at sample.multi.core.Core.hello(Core.java:8),core/src/main/java,Greeter.of,(Ljava/lang/String;)Lsample/deps/Greeter;,invokestatic,DIRECT,Greeter.of,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,2,Main.main,Core.hello,Greeter.of
+at sample.multi.app.Main.main(Main.java:14),app/src/main/java,Strings.upper,(Ljava/lang/String;)Ljava/lang/String;,invokestatic,DIRECT,Strings.upper,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,1,Main.main,Strings.upper
+at sample.multi.app.Main.main(Main.java:15),app/src/main/java,Formatter.wrap,(Ljava/lang/String;)Ljava/lang/String;,invokevirtual,DIRECT,Formatter.wrap,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Main.main,Formatter.wrap
+at sample.multi.app.Main.main(Main.java:15),app/src/main/java,Greeter.formatter,()Lsample/deps/Formatter;,invokevirtual,DIRECT,Greeter.formatter,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Main.main,Greeter.formatter
+at sample.multi.app.Main.main(Main.java:15),app/src/main/java,Greeter.of,(Ljava/lang/String;)Lsample/deps/Greeter;,invokestatic,DIRECT,Greeter.of,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,1,Main.main,Greeter.of

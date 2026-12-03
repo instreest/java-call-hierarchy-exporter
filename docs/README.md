@@ -126,6 +126,7 @@
 | [source-header-qa.md](source-header-qa.md) | #47 | ソースの著作権表示・ライセンス表記の簡略化 |
 | [jbangw-readme-notice-qa.md](jbangw-readme-notice-qa.md) | #50 | 同梱した JBang ラッパーへのライセンス表記と README |
 | [method-decl-range-qa.md](method-decl-range-qa.md) | #115 | メソッドの宣言範囲（終了行）をキャッシュと `MethodTable` に持つ。カーソル位置から囲むメソッドを引く `AT`（近似をやめる判断、`methods.csv` に出さない判断） |
+| [call-hierarchy-semantic-columns-qa.md](call-hierarchy-semantic-columns-qa.md) | — | `call-hierarchy.csv` を意味論の範疇ごとの列に組み替えた（`location`・`invoked-method`・`descriptor`・`invocation-mode`・`edge-kind`・`implementation`・`note`）。命令名を Java 25 の javac の形にする判断、this の実行時クラスを経路で持ち回って実装を絞る（`DATAFLOW_THIS`）。キャッシュ形式 v48 |
 | [callee-label-qa.md](callee-label-qa.md) | — | `call-hierarchy.csv` の `callee` 列を「クラス名.メソッド名」だけにし、`NO_IMPL` の注記を出さなくした |
 | [entrypoint-package-qa.md](entrypoint-package-qa.md) | — | 入口 2 つを既定パッケージから `jche` パッケージへ移した。`//SOURCES` の glob が直下に当たらない理由 |
 

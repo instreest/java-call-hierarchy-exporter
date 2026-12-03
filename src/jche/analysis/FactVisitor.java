@@ -687,7 +687,8 @@ final class FactVisitor extends ASTVisitor {
         // 修飾する型（JLS 13.1）: 式があればその型、単純名なら m をメンバに持つ最も内側の囲む型
         ITypeBinding qualifying = (recv != null) ? recv.resolveTypeBinding()
                 : CallSiteRecorder.enclosingForSimpleName(n, b);
-        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(), CallSiteRecorder.targetModsOf(b),
+        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(),
+                CallSiteRecorder.callModsOf(b, qualifying),
                 CallSiteRecorder.recvKeyOf(recv), CallSiteRecorder.recvKindOf(recv), n,
                 origins.valuesOf(recv, n.arguments()), calls.qualifierOf(b, qualifying));
         return true;
@@ -719,7 +720,8 @@ final class FactVisitor extends ASTVisitor {
     @Override
     public boolean visit(ConstructorInvocation n) {
         IMethodBinding ctor = n.resolveConstructorBinding();
-        calls.record(currentCallers(), lambdaDepth, ctor, n, MethodRef.CONSTRUCTOR, CallSiteRecorder.targetModsOf(ctor), "", RecvKind.TYPE,
+        calls.record(currentCallers(), lambdaDepth, ctor, n, MethodRef.CONSTRUCTOR,
+                ModifierTokens.with(CallSiteRecorder.targetModsOf(ctor), ModifierTokens.CTOR_INVOCATION), "", RecvKind.TYPE,
                 null, origins.valuesOf(null, n.arguments()));
         return true;
     }
@@ -732,7 +734,8 @@ final class FactVisitor extends ASTVisitor {
     @Override
     public boolean visit(SuperConstructorInvocation n) {
         IMethodBinding ctor = n.resolveConstructorBinding();
-        calls.record(currentCallers(), lambdaDepth, ctor, n, MethodRef.CONSTRUCTOR, CallSiteRecorder.targetModsOf(ctor), "", RecvKind.TYPE,
+        calls.record(currentCallers(), lambdaDepth, ctor, n, MethodRef.CONSTRUCTOR,
+                ModifierTokens.with(CallSiteRecorder.targetModsOf(ctor), ModifierTokens.CTOR_INVOCATION), "", RecvKind.TYPE,
                 null, origins.valuesOf(null, n.arguments()));
         return true;
     }
@@ -755,7 +758,8 @@ final class FactVisitor extends ASTVisitor {
         Expression recv = n.getExpression();
         IMethodBinding b = n.resolveMethodBinding();
         recordFunctionalImpl(n.resolveTypeBinding(), n, FunctionalImplFact.METHOD_REF);
-        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(), CallSiteRecorder.targetModsOf(b), CallSiteRecorder.recvKeyOf(recv),
+        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(),
+                methodRefMods(CallSiteRecorder.callModsOf(b, recv.resolveTypeBinding())), CallSiteRecorder.recvKeyOf(recv),
                 CallSiteRecorder.recvKindOf(recv), null, origins.valuesOf(recv, null),
                 calls.qualifierOf(b, recv.resolveTypeBinding()));
         return true;
@@ -766,7 +770,8 @@ final class FactVisitor extends ASTVisitor {
     public boolean visit(TypeMethodReference n) {
         IMethodBinding b = n.resolveMethodBinding();
         recordFunctionalImpl(n.resolveTypeBinding(), n, FunctionalImplFact.METHOD_REF);
-        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(), CallSiteRecorder.targetModsOf(b), "",
+        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(),
+                methodRefMods(CallSiteRecorder.callModsOf(b, n.getType().resolveBinding())), "",
                 RecvKind.TYPE, null, CallValues.NONE, calls.qualifierOf(b, n.getType().resolveBinding()));
         return true;
     }
@@ -776,7 +781,8 @@ final class FactVisitor extends ASTVisitor {
     public boolean visit(SuperMethodReference n) {
         IMethodBinding b = n.resolveMethodBinding();
         recordFunctionalImpl(n.resolveTypeBinding(), n, FunctionalImplFact.METHOD_REF);
-        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(), CallSiteRecorder.superMods(b), "",
+        calls.record(currentCallers(), lambdaDepth, b, n, n.getName().getIdentifier(),
+                methodRefMods(CallSiteRecorder.superMods(b)), "",
                 RecvKind.THIS, null, CallValues.NONE,
                 calls.qualifierOf(b, CallSiteRecorder.superQualifierOf(n, n.getQualifier())));
         return true;
@@ -793,8 +799,14 @@ final class FactVisitor extends ASTVisitor {
             // 未解決として記録すると、実体の無い失敗が件数に混ざる
             return true;
         }
-        calls.record(currentCallers(), lambdaDepth, b, n, MethodRef.CONSTRUCTOR, CallSiteRecorder.targetModsOf(b), "", RecvKind.TYPE, null, CallValues.NONE);
+        calls.record(currentCallers(), lambdaDepth, b, n, MethodRef.CONSTRUCTOR,
+                methodRefMods(CallSiteRecorder.targetModsOf(b)), "", RecvKind.TYPE, null, CallValues.NONE);
         return true;
+    }
+
+    /** メソッド参照から張る辺の calleeMods。呼び出し式ではない（クラスファイルでは invokedynamic）事実を足す */
+    private static String methodRefMods(String mods) {
+        return ModifierTokens.with(mods, ModifierTokens.METHOD_REF);
     }
 
     // ================================================================
@@ -904,7 +916,7 @@ final class FactVisitor extends ASTVisitor {
             names.noteCandidates(qualifying, b.getName());
         }
         calls.record(currentCallers(), lambdaDepth, b, node, b.getName(),
-                CallSiteRecorder.targetModsOf(b), recvKey, recvKind, null, values,
+                CallSiteRecorder.callModsOf(b, qualifying), recvKey, recvKind, null, values,
                 calls.qualifierOf(b, qualifying));
     }
 

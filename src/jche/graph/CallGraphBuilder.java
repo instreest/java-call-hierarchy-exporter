@@ -605,12 +605,14 @@ public final class CallGraphBuilder {
         }
         int caller = methods.intern(c.caller());
         int callee = methods.intern(c.callee());
+        methods.setDescriptor(callee, c.descriptor());
         countEdge(caller, callee);
         CallSiteValues.Row values = valuesOf(cols, nodes, guards);
         String q = c.qualifier();
         int qualifier = (q == null || q.isEmpty()) ? -1 : strings.intern(q);
         spill.write(caller, callee, c.callLine(), (byte) BindKind.of(c.callee().name(), c.calleeMods()),
-                (byte) c.recvKind(), qualifier, graph.internHints(values.hints()),
+                (byte) c.recvKind(), CallGraph.edgeFlagsOf(c.calleeMods()), qualifier,
+                graph.internHints(values.hints()),
                 valueBuilder.importValue(values.recv()), valueBuilder.importArgs(values.args()),
                 guardBuilder.global(values.guard()));
     }
@@ -628,7 +630,7 @@ public final class CallGraphBuilder {
             countEdge(caller, callee);
             CallSiteValues.Row values = valuesOf(cols, nodes, guards);
             spill.write(caller, callee, u.line(), (byte) BindKind.GUESSED, (byte) u.recvKind(),
-                    -1, graph.internHints(values.hints()),
+                    (byte) 0, -1, graph.internHints(values.hints()),
                     valueBuilder.importValue(values.recv()), valueBuilder.importArgs(values.args()),
                     guardBuilder.global(values.guard()));
         }
@@ -733,6 +735,7 @@ public final class CallGraphBuilder {
         graph.callLines = new int[edges];
         graph.bindKinds = new byte[edges];
         graph.recvKinds = new byte[edges];
+        graph.edgeFlags = new byte[edges];
         graph.edgeHint = new int[edges];
         Arrays.fill(graph.edgeHint, -1);
         graph.qualifierIds = new int[edges];
@@ -766,6 +769,7 @@ public final class CallGraphBuilder {
                 graph.callLines[pos] = in.readInt();
                 graph.bindKinds[pos] = in.readByte();
                 graph.recvKinds[pos] = in.readByte();
+                graph.edgeFlags[pos] = in.readByte();
                 graph.qualifierIds[pos] = in.readInt();
                 graph.edgeHint[pos] = in.readInt();
                 graph.recvNodes[pos] = in.readInt();
@@ -784,9 +788,9 @@ public final class CallGraphBuilder {
     /**
      * エッジの記録を置く一時ファイル（キャッシュと同じフォルダ。{@link TempFiles}）。
      *
-     * <p>1 本の記録は、呼び出し元・呼び出し先の ID、行、束縛の種別、レシーバの由来、修飾する型の
+     * <p>1 本の記録は、呼び出し元・呼び出し先の ID、行、束縛の種別、レシーバの由来、呼び出しの形の印（{@link CallGraph#edgeFlagsOf}）、修飾する型の
      * 文字列の置き場の番号、証拠の表の番号（{@link CallGraph#internHints}）、レシーバ・実引数の並びの
-     * 値の表の参照と条件の表の番号（どれも無ければ -1）。固定長（34 バイト）。
+     * 値の表の参照と条件の表の番号（どれも無ければ -1）。固定長（35 バイト）。
      *
      * <p>最初の記録を書くときにファイルを作る（エッジが 1 本も無ければ作らない）。書くのも読むのも
      * 作ったときに開いた 1 つのチャネルで行い、名前で開き直さない（別の実行が残り物として消しても読める）。
@@ -803,7 +807,7 @@ public final class CallGraphBuilder {
             this.cacheFile = cacheFile;
         }
 
-        void write(int caller, int callee, int line, byte bindKind, byte recvKind,
+        void write(int caller, int callee, int line, byte bindKind, byte recvKind, byte flags,
                    int qualifier, int hints, int recvNode, int argsNode, int guardRef)
                 throws IOException {
             if (out == null) {
@@ -816,6 +820,7 @@ public final class CallGraphBuilder {
             out.writeInt(line);
             out.writeByte(bindKind);
             out.writeByte(recvKind);
+            out.writeByte(flags);
             out.writeInt(qualifier);
             out.writeInt(hints);
             out.writeInt(recvNode);

@@ -18,7 +18,7 @@
 プロジェクト全体について一括で洗い出したい。** EclipseのGUIの呼び出し階層ビューは、コピーすると
 階層が失われ、一括出力もできない。それをCSVで置き換えます。読むのはExcelのフィルタとgrep。
 
-- **(a) 影響調査** … `callee` 列でフィルタして階層を読み、行のファイル名と行番号を
+- **(a) 影響調査** … `implementation` 列でフィルタして階層を読み、行のファイル名と行番号を
   Eclipseの「Javaスタック・トレース・コンソール」に貼ってソースへ飛ぶ
 - **(b) 棚卸し** … メソッド一覧を並べ替えて、入り口・ハブ・死んだコードを見る
 - **(c) 穴の把握** … 追えなかった呼び出しも行として出ているので、フィルタして数える
@@ -53,16 +53,24 @@ CSV 2本。**BOM付きUTF-8、カンマ区切り**（Excelでダブルクリッ�
 ### 3.1 呼び出し階層（`call-hierarchy.csv`）
 
 ```csv
-caller,callee,resolved-by,depth,call-hierarchy
-at a.action.OrderAction.execute(OrderAction.java:50),OrderService.findOrder,RESOLVED:NO_OVERRIDE,1,OrderAction.execute,OrderService.findOrder
-at a.service.OrderService.findOrder(OrderService.java:25),OrderDao.selectById,UNEXPANDED:CHA,2,OrderAction.execute,OrderService.findOrder,OrderDao.selectById,[UNEXPANDED:CHA] 3 candidates: field
+caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at a.action.OrderAction.execute(OrderAction.java:50),src,OrderService.findOrder,(J)La/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
+at a.service.OrderService.findOrder(OrderService.java:25),src,OrderDao.selectById,(J)La/model/Order;,invokeinterface,DIRECT,OrderDao.selectById,UNEXPANDED:CHA,[UNEXPANDED:CHA] 3 candidates: field,2,OrderAction.execute,OrderService.findOrder,OrderDao.selectById
 ```
 
 - `caller` … `at バイナリ名.メソッド名(ファイル名:行)` の**Javaスタックトレース形式**（行は
   **呼び出し箇所**、内部クラスは `Outer$Inner`、コンストラクタは `<init>`）。
   **この形式が(a)の核**なので崩さない
-- `callee` … **クラス単純名.メソッド名**（内部クラスは `Outer.Inner`。引数は付けない）。
-  行番号は混ぜない（フィルタの選択肢が散らばる）
+- `location` … 呼び出しを書いたファイルの**ソースフォルダ**（`project.root` からの相対パス。パッケージの
+  フォルダが始まる手前まで。行番号は持たない）
+- `invoked-method` / `descriptor` / `invocation-mode` … **ソースに書いてある呼び出し**（コンパイル時に決まる事実）。
+  `修飾する型（JLS 13.1）の単純名.メソッド名`、JVM のメソッドディスクリプタ、呼び出し命令の名前
+  （`invokestatic` / `invokespecial` / `invokevirtual` / `invokeinterface` / `invokedynamic`。Java 25 の javac の形。
+  `private` は `invokevirtual` / `invokeinterface`）。型が分からない行は空
+- `edge-kind` … 書いた呼び出しから実装への届き方。`DIRECT`（書いた呼び出しそのもの）/ `CALLBACK`（規則の呼び戻し）/
+  `REFLECTION` / `CLASS_INIT` / `LAMBDA`
+- `implementation` … **実際に動くメソッド**（ツールが決めた実装）。**クラス単純名.メソッド名**
+  （内部クラスは `Outer.Inner`。引数は付けない）。行番号は混ぜない（フィルタの選択肢が散らばる）
 - `resolved-by` … **その行の確定状況**。`接頭辞 + 5.2 の段のラベル` の形で、
   **どの行にも必ず値を入れる**（空欄を作らない）
 
@@ -85,8 +93,8 @@ at a.service.OrderService.findOrder(OrderService.java:25),OrderDao.selectById,UN
 - 呼び出し1件につき1行、起点自身の行は出さない。**`new` そのものも行にしない**（「newしたこと」
   より「その中で何を呼ぶか」が知りたい）が、経路には積んでコンストラクタ内の呼び出しは出す
 
-**「普通に辿れなかった」ことの説明は `call-hierarchy` の最後の要素に注記として足し、独立した列に
-しないでください**（種類は後から増えるので、列を増やさない形に）。注記は先頭に大文字のタグを
+**「普通に辿れなかった」ことの説明は、注記として固定列 `note`（`depth` の左）に入れてください**
+（種類は後から増えるので、種類ごとに列を増やさず 1 列に）。注記は先頭に大文字のタグを
 置き（`[UNEXPANDED:*]` は「ここから先へ降りなかった」、`[EXTERNAL]` は呼び出し先が自プロジェクトの
 外）、日本語の説明をその後ろに続けると grep で拾えます。
 最低限 `[UNEXPANDED:CYCLE]`（循環。打ち切る）、`[UNEXPANDED:DEPTH]`（深さ上限での打ち切り）、
@@ -380,6 +388,6 @@ Foo はソースに名前が無く、Foo の親を変えると `for (Bar b : a.f
 - `caller` 列をEclipseの「Javaスタック・トレース・コンソール」に貼るとソースへ飛べる
 - **全ての行に `resolved-by` の値が入っている**（空欄が無い）。`UNEXPANDED:` で始まる行だけを
   選ぶと「そこから先へ降りなかった呼び出し」の一覧になり、`UNEXPANDED:CHA` の行の呼び出し箇所
-  （`caller` と `callee` の組）の数が、ログの「絞れなかった呼び出し」の件数と合う
+  （`caller` と `implementation` の組）の数が、ログの「絞れなかった呼び出し」の件数と合う
 - **全ての行で `depth` が `call-hierarchy` 列のノード数（先頭の起点を除く）と一致する**（注記の有無に関わらず）
 - 同じソースを Linux と Windows で解析して、両CSVが**行順まで**一致する

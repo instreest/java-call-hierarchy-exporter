@@ -204,7 +204,9 @@ check_refs() {   # $1=キャッシュの複製  $2=ラベル
             if ($11 != -1 && !nodeok($11, guards)) { print NR": "kind" 行の guard がブロックの範囲外です: "$0 }
             else if ($11 != -1 && $11 + 0 > used) { print NR": "kind" 行の guard が初めて使う順になっていません（次は "used"）: "$0 }
             else if ($11 != -1 && $11 + 0 == used) { used++ }
-            if (NF != 12) { print NR": "kind" 行の列の数が 12 ではありません: "$0 }
+            # C 行は末尾に呼び出し先のディスクリプタを持つ（13 列）。U 行は hints まで（12 列）
+            want = (kind == "C") ? 13 : 12
+            if (NF != want) { print NR": "kind" 行の列の数が "want" ではありません: "$0 }
         }
         END { endblock() }' "$1")
     if [ -z "$bad" ]; then
@@ -240,8 +242,8 @@ check_unbounded_values() {   # $1=キャッシュの複製  $2=ラベル
 check_hints() {   # $1=キャッシュの複製  $2=出力フォルダ  $3=ラベル
     local n
     n=$(awk -F'\t' 'substr($0, 1, 1) == "C" && $12 == "inc.AlphaDao"' "$1" | wc -l)
-    if [ "$n" -ge 1 ] && awk -F, 'index($1, "at inc.Client.local(") == 1 && $2 == "AlphaDao.select" \
-            && $3 == "RESOLVED:LOCAL_NEW" { found = 1 } END { exit !found }' "$2/call-hierarchy.csv"; then
+    if [ "$n" -ge 1 ] && awk -F, 'index($1, "at inc.Client.local(") == 1 && $7 == "AlphaDao.select" \
+            && $8 == "RESOLVED:LOCAL_NEW" { found = 1 } END { exit !found }' "$2/call-hierarchy.csv"; then
         echo "  OK   $3 new の証拠（hints）が C 行に載り、LOCAL_NEW に絞れている"
     else
         echo "  NG   $3 new の証拠（hints）が載っていないか、絞り込みに効いていません（C 行 $n 件）"; fail=1

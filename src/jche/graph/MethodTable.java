@@ -48,6 +48,12 @@ public final class MethodTable {
     private final ArrayList<String> annotations = new ArrayList<>();
     /** 宣言の修飾子（{@link jche.cache.ModifierTokens}）。無ければ空 */
     private final ArrayList<String> mods = new ArrayList<>();
+    /**
+     * メソッドディスクリプタ（JVMS 4.3.3。C 行の最後の列から）。呼び出し先として現れたメソッドにだけ入り、
+     * 分からなければ空。同じ綴りは 1 つの文字列を分け合う（{@link #descriptorPool}。{@code ()V} は激しく重複する）
+     */
+    private final ArrayList<String> descriptors = new ArrayList<>();
+    private final HashMap<String, String> descriptorPool = new HashMap<>();
 
     /**
      * ラムダ式の本体を持つ合成メソッド（D行の修飾子に lambda が付いたもの）。
@@ -80,6 +86,7 @@ public final class MethodTable {
         hasBody.add(Boolean.TRUE);
         annotations.add("");
         mods.add("");
+        descriptors.add("");
         return newId;
     }
 
@@ -121,6 +128,23 @@ public final class MethodTable {
     /** 宣言の修飾子。無ければ空文字列 */
     public String mods(int id) {
         return mods.get(id);
+    }
+
+    /** メソッドディスクリプタを記録する（C 行から。空は記録しない） */
+    public void setDescriptor(int id, String descriptor) {
+        if (descriptor == null || descriptor.isEmpty() || !descriptors.get(id).isEmpty()) {
+            return;
+        }
+        String shared = descriptorPool.putIfAbsent(descriptor, descriptor);
+        descriptors.set(id, (shared == null) ? descriptor : shared);
+    }
+
+    /**
+     * メソッドディスクリプタ（JVMS 4.3.3。{@code (Ljava/lang/String;I)V}）。分からなければ空文字列
+     * （呼び出し先として現れていない・コンストラクタ・型解決に失敗した型を含む・import から推定した呼び出し先）
+     */
+    public String descriptor(int id) {
+        return descriptors.get(id);
     }
 
     /** ラムダ式の本体を持つ合成メソッドだと記録する */

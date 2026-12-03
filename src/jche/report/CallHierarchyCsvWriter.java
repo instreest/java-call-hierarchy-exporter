@@ -7,6 +7,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Path;
 
 import jche.cache.MethodRef;
+import jche.graph.CallGraph;
 import jche.graph.MethodTable;
 
 /**
@@ -14,30 +15,37 @@ import jche.graph.MethodTable;
  *
  * ヘッダー:
  * <pre>
- *   caller,callee,resolved-by,depth,call-hierarchy...
+ *   caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy...
  * </pre>
- * callee は「クラス名.メソッド名」。Excel のフィルタで呼び出し先を選びやすくする
- * ため、引数型は付けない（オーバーロードは同じ表記にまとまる）。
+ * 列は意味の範疇ごとに分けてある（docs/call-hierarchy-semantic-columns-qa.md）。
  * <ul>
  *   <li>呼び出し1件につき1行（起点自身は呼び出し元が無いため出力しない）</li>
- *   <li>caller は Eclipse の Java Stack Trace Console が認識する
+ *   <li><b>どこで</b>: caller は Eclipse の Java Stack Trace Console が認識する
  *       "at Class.method(File.java:行)" 形式。貼り付けるだけでソースへ飛べる。
- *       行番号は、呼び出し元が「このノードを呼んでいる行」＝呼び出し箇所</li>
- *   <li>resolved-by は解決方法（{@link ResolvedBy}）。この1本の辺（caller から callee）の
- *       性質なので callee の隣に置く。注記と違って必ず値が入るので、
+ *       行番号は、呼び出し元が「このノードを呼んでいる行」＝呼び出し箇所。
+ *       location は、その呼び出しを書いたファイルのソースフォルダ（project.root からの相対パス。
+ *       パッケージのフォルダが始まる手前まで）。同じ完全修飾名のクラスが複数のプロジェクトにあっても見分けられる</li>
+ *   <li><b>何を書いたか</b>（コンパイル時に決まる）: invoked-method / descriptor / invocation-mode
+ *       （{@link InvokedMethod}）</li>
+ *   <li><b>どう届いたか</b>: edge-kind（{@link EdgeKind}）</li>
+ *   <li><b>何が動くか</b>（ツールの推定）: implementation は「クラス名.メソッド名」。Excel のフィルタで
+ *       呼び出し先を選びやすくするため、引数型は付けない（オーバーロードは同じ表記にまとまる）。
+ *       resolved-by は解決方法（{@link ResolvedBy}）。注記と違って必ず値が入るので、
  *       Excel のフィルタで確度・手法ごとに行を選べる</li>
+ *   <li>note は注記（[UNEXPANDED:*]・[CANDIDATE:*]・[EXTERNAL]・[UNREACHABLE]・[RESOLVED:*]）。無い行は空</li>
  *   <li>depth は起点からの階層の深さ（起点が0、その呼び出し先が1）。
  *       call-hierarchy 列に並ぶノードのうち、先頭の起点を除いた数と必ず一致する。
  *       call-hierarchy と同じく「この行が木のどこにあるか」を表す列なので、並べる</li>
  *   <li>call-hierarchy は起点から現ノードまでを1ノード1列で展開する。見出しは先頭の
  *       1列（起点の列）にだけ付き、2ノード目以降の列には付かないため、ヘッダー行と
  *       データ行の列数は一致しない（意図した仕様）。起点は階層の先頭のノードとして
- *       扱う（見出しを別に立てない。docs/call-hierarchy-columns-qa.md の Q9）</li>
- *   <li>call-hierarchy より後ろに列を追加してはならない（行末マッチが壊れるため）。
+ *       扱う（見出しを別に立てない。docs/call-hierarchy-columns-qa.md の Q9）。
+ *       行の最後の列は必ずその行のノード（implementation と同じ表記）</li>
+ *   <li>call-hierarchy より後ろに列を追加してはならない（可変長の階層が途中で切れるため）。
  *       固定列を足すときは call-hierarchy の左に入れる（docs/call-hierarchy-columns-qa.md）</li>
  * </ul>
  * 型解決に失敗した呼び出し（{@link #writeUnresolvedRow}）と外部jarからの被参照
- * （{@link #writeExternalUsageRow}）も同じファイルに出すが、列の詰め方が異なる。
+ * （{@link #writeExternalUsageRow}）も同じファイルに同じ列で出す。分からない列は空にする。
  */
 public final class CallHierarchyCsvWriter implements AutoCloseable {
 
@@ -50,7 +58,8 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
     public CallHierarchyCsvWriter(Path outputCsv, Charset encoding, boolean bom) throws IOException {
         this.writer = Csv.writer(outputCsv, encoding, bom);
         writer.write(String.join(Csv.DELIM,
-                "caller", "callee", "resolved-by", "depth", "call-hierarchy"));
+                "caller", "location", "invoked-method", "descriptor", "invocation-mode", "edge-kind",
+                "implementation", "resolved-by", "note", "depth", "call-hierarchy"));
         writer.newLine();
     }
 
@@ -59,8 +68,8 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
      *
      * @param depth 1以上（起点自身は出力しない）。そのまま depth 列になる
      */
-    void writeRow(MethodTable mt, int rootId, PathFrame[] path, int depth) throws IOException {
-        writeLine(formatRow(mt, rootId, path, depth));
+    void writeRow(CallGraph g, int rootId, PathFrame[] path, int depth) throws IOException {
+        writeLine(formatRow(g, rootId, path, depth));
     }
 
     /** 1 行を書いて改行する */
@@ -70,22 +79,37 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
     }
 
     /** {@link #writeRow} が書く 1 行（改行なし）。書かずに文字列だけ欲しいとき（同じ行を重ねて書かないための照合）に使う */
-    String formatRow(MethodTable mt, int rootId, PathFrame[] path, int depth) {
+    String formatRow(CallGraph g, int rootId, PathFrame[] path, int depth) {
+        MethodTable mt = g.methods();
+        PathFrame frame = path[depth];
         buf.setLength(0);
 
         // caller: 呼び出し元が「このノードを呼んでいる行」を指すスタックトレース形式。
         // 表示用の shownId ではなく、その段の本物のメソッド（畳んだラムダの段ならラムダの本体）から作る。
         // callLine はそのメソッドの中の行なので、ファイルとメソッドもそこから取らないと別の場所を指す
-        buf.append(Csv.esc(stackTrace(mt, path[depth - 1].methodId, path[depth].callLine)))
-                .append(Csv.DELIM);
+        int callerId = path[depth - 1].methodId;
+        cell(stackTrace(mt, callerId, frame.callLine));
 
-        // callee: クラス名 + メソッド名（引数は付けない）。
+        // location: 呼び出しを書いたファイルのソースフォルダ
+        String declFile = mt.declFile(callerId);
+        cell((declFile == null) ? "" : g.sourceFolderOf(declFile));
+
+        // ソースに書いた呼び出し（コンパイル時に決まる 3 列）と、そこから実装への届き方
+        cell(InvokedMethod.labelOf(g, frame.edge));
+        cell(InvokedMethod.descriptorOf(g, frame.edge));
+        cell(InvokedMethod.modeOf(g, frame.edge));
+        cell(frame.edgeKind);
+
+        // implementation: クラス名 + メソッド名（引数は付けない）。
         // Excelのフィルタで選べるよう、行番号は含めない安定した表記にする
         // （行番号を混ぜるとフィルタの選択肢が呼び出し箇所ごとに散らばる）。
-        buf.append(Csv.esc(mt.shortLabel(path[depth].shownId))).append(Csv.DELIM);
+        cell(mt.shortLabel(frame.shownId));
 
         // resolved-by: 解決方法。注記と違い、確定した呼び出しでも必ず値が入る
-        buf.append(Csv.esc(path[depth].resolvedBy)).append(Csv.DELIM);
+        cell(frame.resolvedBy);
+
+        // note: 注記。無い行は空
+        cell(frame.note);
 
         // depth: 起点からの深さ。call-hierarchy 列のノード数（先頭の起点を除く）と一致する
         buf.append(depth).append(Csv.DELIM);
@@ -98,71 +122,89 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
         for (int i = 1; i <= depth; i++) {
             buf.append(Csv.DELIM).append(Csv.esc(mt.shortLabel(path[i].shownId)));
         }
-        // 注記（[UNEXPANDED:*]・[EXTERNAL]・[UNREACHABLE]・[RESOLVED:*]）は階層の最後に付ける
-        if (path[depth].note != null) {
-            buf.append(Csv.DELIM).append(Csv.esc(path[depth].note));
-        }
         return buf.toString();
+    }
+
+    /** 固定列の 1 セル（null は空）と区切り */
+    private void cell(String value) {
+        buf.append(Csv.esc((value == null) ? "" : value)).append(Csv.DELIM);
     }
 
     /**
      * 型解決に失敗した呼び出しの1行。
      *
      * 呼び出し「元」はソース上のメソッドなので分かるが、呼び出し「先」の型が
-     * 特定できていない。よって callee にはソースに書かれていた式（メソッド名）を
-     * そのまま置き、call-hierarchy の先頭（起点の列）には起点が無いことを示す固定マーカーを入れる。
-     * その列でフィルタすれば、型解決に失敗した箇所だけをまとめて見られる。
+     * 特定できていない。よって invoked-method にはソースに書かれていた式（メソッド名）を
+     * そのまま置き、descriptor・invocation-mode・edge-kind・implementation は空にする（分からないものを埋めない）。
+     * call-hierarchy の先頭（起点の列）には起点が無いことを示す固定マーカーを入れる。
+     * その列か resolved-by でフィルタすれば、型解決に失敗した箇所だけをまとめて見られる。
      *
-     * @param mt         呼び出し元の解決に使うメソッド表
+     * @param g          呼び出し元の解決に使うグラフ
      * @param callerId   呼び出し元メソッドのID。-1 なら特定できていない
+     * @param file       呼び出しを書いたファイル（F 行の相対パス）。分からなければ null
      * @param location   callerId が -1 のときに caller 列へ出す位置情報
      * @param line       呼び出し箇所の行番号
      * @param expression ソースに書かれていた呼び出しの式（メソッド名）
-     * @param reason     失敗の理由
+     * @param reason     失敗の理由（note 列）
      * @param resolvedBy resolved-by 列（{@link ResolvedBy#UNRESOLVED} + 理由コード）
      */
-    void writeUnresolvedRow(MethodTable mt, int callerId, String location,
+    void writeUnresolvedRow(CallGraph g, int callerId, String file, String location,
                             int line, String expression, String reason, String resolvedBy)
             throws IOException {
         buf.setLength(0);
-        String caller = (callerId >= 0) ? stackTrace(mt, callerId, line) : location;
-        buf.append(Csv.esc(caller)).append(Csv.DELIM);
-        buf.append(Csv.esc(expression)).append(Csv.DELIM);
-        buf.append(Csv.esc(resolvedBy)).append(Csv.DELIM);
+        cell((callerId >= 0) ? stackTrace(g.methods(), callerId, line) : location);
+        cell((file == null) ? "" : g.sourceFolderOf(file));
+        cell(expression);
+        cell("");
+        cell("");
+        cell("");
+        cell("");
+        cell(resolvedBy);
+        cell(reason);
         // 階層は無いが、階層列には式を1つ置くので depth は1。
         // 「depth = call-hierarchy 列のノード数（先頭の起点を除く）」をどの種類の行でも保つ
         buf.append(1).append(Csv.DELIM);
         buf.append(Csv.esc(UNRESOLVED_ROOT));
         buf.append(Csv.DELIM).append(Csv.esc(expression));
-        buf.append(Csv.DELIM).append(Csv.esc(reason));
         writer.write(buf.toString());
         writer.newLine();
     }
 
     /**
-     * 被参照スキャンの1行。呼び出し階層とは意味が違うため専用の詰め方をする。
+     * 被参照スキャンの1行。呼び出し階層とは意味が違うが、列は同じ意味で埋める。
      *
      * caller は呼び出し階層の行と同じスタックトレース形式（{@link #stackTrace(String, String, String, int)}）。
-     * 起点も呼び出し階層も無いので、call-hierarchy の先頭（起点の列）には「どのjarから参照されているか」を入れる。
+     * invoked-method / descriptor / invocation-mode は jar の {@code .class} に書いてある値そのもの
+     * （ソースから導いた値ではない）。起点も呼び出し階層も無いので、call-hierarchy の先頭（起点の列）には
+     * 「どのjarから参照されているか」を入れる。
      *
-     * @param caller      参照している側（外部jar内）。スタックトレース形式。命令列から辿れなかった
-     *                    参照はクラス名だけ
-     * @param callee      参照されている自分のメソッド（callee列と同じ表記）
-     * @param shortCallee 階層列に置く短縮表記
-     * @param jarName     参照元のjar名
-     * @param note        照合の種類（EXACT / INHERITED / MISSING_NOARG_CTOR）
+     * @param caller         参照している側（外部jar内）。スタックトレース形式。命令列から辿れなかった
+     *                       参照はクラス名だけ
+     * @param jarFolder      参照元の jar があるフォルダ（project.root からの相対パス）。location 列
+     * @param invoked        {@code .class} のメソッド参照の「クラスの単純名.メソッド名」
+     * @param descriptor     {@code .class} のメソッド参照のディスクリプタ
+     * @param mode           呼び出し命令。命令列から辿れなかった参照は空
+     * @param implementation 参照されている自分のメソッド（implementation 列と階層列の表記）
+     * @param jarName        参照元のjar名
+     * @param kind           照合の種類（EXACT / INHERITED / MISSING_NOARG_CTOR）
      */
-    public void writeExternalUsageRow(String caller, String callee,
-                                      String shortCallee, String jarName, String note)
+    public void writeExternalUsageRow(String caller, String jarFolder, String invoked, String descriptor,
+                                      String mode, String implementation, String jarName, String kind)
             throws IOException {
         buf.setLength(0);
-        buf.append(Csv.esc(caller)).append(Csv.DELIM);
-        buf.append(Csv.esc(callee)).append(Csv.DELIM);
-        buf.append(Csv.esc(ResolvedBy.EXTERNAL_USAGE + note)).append(Csv.DELIM);
+        cell(caller);
+        cell(jarFolder);
+        cell(invoked);
+        cell(descriptor);
+        cell(mode);
+        // メソッド参照・ラムダ式の実装として指している参照は、書いた呼び出しそのものではない
+        cell(InvokedMethod.INVOKEDYNAMIC.equals(mode) ? EdgeKind.LAMBDA : EdgeKind.DIRECT);
+        cell(implementation);
+        cell(ResolvedBy.EXTERNAL_USAGE + kind);
+        cell("external-ref:" + kind);
         buf.append(1).append(Csv.DELIM);
         buf.append(Csv.esc(jarName));
-        buf.append(Csv.DELIM).append(Csv.esc(shortCallee));
-        buf.append(Csv.DELIM).append(Csv.esc("external-ref:" + note));
+        buf.append(Csv.DELIM).append(Csv.esc(implementation));
         writer.write(buf.toString());
         writer.newLine();
     }

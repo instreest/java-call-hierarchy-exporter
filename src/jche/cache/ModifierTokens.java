@@ -12,6 +12,12 @@ package jche.cache;
  *   <li>delegating … コンストラクタ本体の先頭が this(...) 委譲（D行）</li>
  *   <li>finalclass … 宣言クラスが final（C行の calleeMods）</li>
  *   <li>super … super.m() 形式の呼び出し（C行の calleeMods）</li>
+ *   <li>viainterface … 呼び出しを修飾する型（JLS 13.1）がインターフェース（C行の calleeMods。javac が
+ *       invokeinterface にする呼び出し。{@code java.lang.Object} が宣言したメソッドは、修飾する型が Object なので付かない）</li>
+ *   <li>methodref … 呼び出し式ではなくメソッド参照（{@code obj::m} / {@code Type::m} / {@code super::m} /
+ *       {@code Type::new}）から張った辺（C行の calleeMods。クラスファイルでは invokedynamic）</li>
+ *   <li>ctorinvocation … コンストラクタ本体の先頭の {@code this(...)} / {@code super(...)}（JLS 8.8.7.1。書いていない
+ *       暗黙の {@code super()} も）。{@code new} と違い、同じオブジェクトの別のコンストラクタを呼ぶ（C行の calleeMods）</li>
  * </ul>
  */
 public final class ModifierTokens {
@@ -21,6 +27,9 @@ public final class ModifierTokens {
     public static final String FINAL_CLASS = "finalclass";
     public static final String SUPER = "super";
     public static final String LAMBDA = "lambda";
+    public static final String VIA_INTERFACE = "viainterface";
+    public static final String METHOD_REF = "methodref";
+    public static final String CTOR_INVOCATION = "ctorinvocation";
 
     private ModifierTokens() {
     }

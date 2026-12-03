@@ -10,6 +10,11 @@
 > `resolved-by` 列に移した。注記に残る `[RESOLVED:*]` は、繋いだ規則という列に無い情報を持つ
 > `[RESOLVED:CALLBACK] 規則: …` だけになっている。タグの考え方（下の Q1・Q2・Q3）は今も有効で、
 > 列の値もそのタグをそのまま使っている。
+>
+> **その後の変更**: 列は [call-hierarchy-semantic-columns-qa.md](call-hierarchy-semantic-columns-qa.md) で意味論の範疇ごとに組み替えた。
+> ヘッダーは `caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
+> `callee` 列は `implementation` に名前が変わり（中身は同じ）、注記は `call-hierarchy` の末尾から固定列 `note` に移った。
+> タグと文言は変えていない。
 
 ## 結論
 

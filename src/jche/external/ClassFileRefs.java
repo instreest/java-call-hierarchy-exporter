@@ -28,8 +28,12 @@ import jche.util.Messages;
  */
 final class ClassFileRefs {
 
-    /** 参照先メソッド1件 */
-    record MethodEntry(String ownerFqn, String name, String paramSig) {
+    /**
+     * 参照先メソッド1件
+     *
+     * @param descriptor 定数プールに書いてあるメソッドディスクリプタ（JVMS 4.3.3）そのもの
+     */
+    record MethodEntry(String ownerFqn, String name, String paramSig, String descriptor) {
     }
 
     /**
@@ -40,9 +44,15 @@ final class ClassFileRefs {
      *                     ラムダ本体の合成メソッド {@code lambda$run$0} は囲みメソッド名 {@code run} に
      *                     読み替える。ソース解析側が「ラムダ内の呼び出しは囲みメソッドに計上する」のと揃えるため）
      * @param line         呼び出し元のソース行。LineNumberTable が無ければ -1
+     * @param instruction  呼び出し命令（{@code invokevirtual} など）。ラムダ式・メソッド参照の実装として
+     *                     指しているものは {@code invokedynamic}
      */
-    record CallSite(MethodEntry callee, String callerMethod, int line) {
+    record CallSite(MethodEntry callee, String callerMethod, int line, String instruction) {
     }
+
+    /** 呼び出し命令の名前（オペコード 0xB6〜0xBA） */
+    private static final String[] INVOKE_NAMES = {
+        "invokevirtual", "invokespecial", "invokestatic", "invokeinterface", "invokedynamic"};
 
     /** 参照している自分のクラス名（FQN。内部クラスは {@code Outer$Inner} のバイナリ名） */
     final String thisClass;
@@ -257,13 +267,13 @@ final class ClassFileRefs {
                     MethodEntry e = methodEntryAt(idx);
                     if (e != null) {
                         located[idx] = true;
-                        callSites.add(new CallSite(e, callerMethod, table.lineAt(pc)));
+                        callSites.add(new CallSite(e, callerMethod, table.lineAt(pc), INVOKE_NAMES[op - 0xB6]));
                     }
                 }
                 case 0xBA -> {                     // invokedynamic（参照先は後で埋める仮の項目）
                     int idx = u2(code, pc + 1);
                     if (idx > 0 && idx < count && tags[idx] == 18) {
-                        callSites.add(new CallSite(null, callerMethod, table.lineAt(pc)));
+                        callSites.add(new CallSite(null, callerMethod, table.lineAt(pc), INVOKE_NAMES[op - 0xB6]));
                         indyBootstrap.add(refA[idx]);
                     }
                 }
@@ -305,7 +315,7 @@ final class ClassFileRefs {
                 MethodEntry e = methodEntryAt(ref);
                 if (e != null) {
                     located[ref] = true;
-                    resolved.add(new CallSite(e, s.callerMethod(), s.line()));
+                    resolved.add(new CallSite(e, s.callerMethod(), s.line(), s.instruction()));
                 }
             }
         }
@@ -329,7 +339,7 @@ final class ClassFileRefs {
         if (owner == null || name == null || desc == null) {
             return null;
         }
-        return new MethodEntry(owner, name, String.join(",", parseParams(desc)));
+        return new MethodEntry(owner, name, String.join(",", parseParams(desc)), desc);
     }
 
     private String utf8At(int i) {

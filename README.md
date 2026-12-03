@@ -65,31 +65,37 @@ Java プロジェクト全体のメソッド呼び出し階層を一括で解析
 ### 影響範囲を調べる（基本の手順）
 
 1. `call-hierarchy.csv` を Excel で開き、フィルタを付けます（データ → フィルター）
-2. **`callee` 列**で、改修するメソッドを `クラス名.メソッド名` で選びます（引数は付きません。オーバーロードは同じ名前になります）
+2. **`implementation` 列**で、改修するメソッドを `クラス名.メソッド名` で選びます（引数は付きません。オーバーロードは同じ名前になります）
 3. 残った行の **`call-hierarchy` 列の先頭**（見出しのある列）が、そのメソッドに届く入口（画面のアクション・バッチの `main`・API のハンドラなど）です。
    **`caller` 列**が直接の呼び出し箇所（ファイルと行）、**`call-hierarchy` 列**の先頭から右に並ぶのが入口からそこまでの経路です
-4. 改修するメソッドが `callee` に出ない、または入口が思ったより少ないときは、`methods.csv` の同じメソッドの `inHierarchy` を見ます。
+4. 改修するメソッドが `implementation` に出ない、または入口が思ったより少ないときは、`methods.csv` の同じメソッドの `inHierarchy` を見ます。
    `0` なら出力に出ていないだけで、**影響が無いとは限りません**。理由は `absentCause` 列にあります（[methods.csv](#methodscsv--ソース上の全メソッドとその呼び出し状況)）
 
 インターフェース越しの呼び出しで実装を 1 つに決められなかったときは、候補の実装ごとに行が出ます。
-`callee` を実装クラスの名前で絞れば見つかります。候補が 3 件（設定の `expand.max.candidates`）以下なら、どの候補についても以降の呼び出し階層を展開します。それより多い場合は候補を並べるだけで展開せず、展開しなかった呼び出しの一覧が `warnings.txt` に出ます。
+`implementation` を実装クラスの名前で絞れば見つかります。候補が 3 件（設定の `expand.max.candidates`）以下なら、どの候補についても以降の呼び出し階層を展開します。それより多い場合は候補を並べるだけで展開せず、展開しなかった呼び出しの一覧が `warnings.txt` に出ます。
 
 <!-- sec:reading-one-row -->
 ### 1 行の読み方
 
 ```csv
-caller,callee,resolved-by,depth,call-hierarchy
-at jp.co.example.action.OrderAction.execute(OrderAction.java:50),OrderService.findOrder,RESOLVED:NO_OVERRIDE,1,OrderAction.execute,OrderService.findOrder
-at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoImpl.selectById,RESOLVED:SPRING_DI,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
+caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at jp.co.example.action.OrderAction.execute(OrderAction.java:50),src/main/java,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
+at jp.co.example.service.OrderService.findOrder(OrderService.java:25),src/main/java,OrderDao.selectById,(J)Ljp/co/example/model/Order;,invokeinterface,DIRECT,OrderDaoImpl.selectById,RESOLVED:SPRING_DI,,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
 ```
 
 | 列 | 例（上の 2 行目） | 意味 |
 |---|---|---|
 | `caller` | `at jp.co.example.service.OrderService.findOrder(OrderService.java:25)` | 呼び出している場所。Java のスタックトレースと同じ形なので、Eclipse でソースに飛べます（[下記](#eclipse-でソースコードへジャンプする)） |
-| `callee` | `OrderDaoImpl.selectById` | 呼ばれるメソッド |
-| `resolved-by` | `RESOLVED:SPRING_DI` | 呼び出し先をどう決めたか。`RESOLVED:` なら 1 つに決まった、`CANDIDATE:` なら決めきれず候補をすべて辿った、`UNEXPANDED:` なら決めきれず候補を並べただけ |
+| `location` | `src/main/java` | その呼び出しを書いたファイルのソースフォルダ（`project.root` からの相対パス） |
+| `invoked-method` | `OrderDao.selectById` | ソースに書いてある呼び出し先（コンパイル時に決まる）。ここではインターフェース `OrderDao` のメソッド |
+| `descriptor` | `(J)Ljp/co/example/model/Order;` | その呼び出し先の引数と戻り値の型（JVM のメソッドディスクリプタ）。オーバーロードを見分けられます |
+| `invocation-mode` | `invokeinterface` | 呼び出し命令（バイトコードの命令名） |
+| `edge-kind` | `DIRECT` | 書いた呼び出しから実装へどう届いたか。`DIRECT` は書いた呼び出しそのもの。規則やリフレクションで繋いだ行は別の値になります |
+| `implementation` | `OrderDaoImpl.selectById` | 実際に動くメソッド（ツールが決めた実装） |
+| `resolved-by` | `RESOLVED:SPRING_DI` | 実装をどう決めたか。`RESOLVED:` なら 1 つに決まった、`CANDIDATE:` なら決めきれず候補をすべて辿った、`UNEXPANDED:` なら決めきれず候補を並べただけ |
+| `note` | （空） | 補足（注記）。そこで辿るのをやめた理由などが入ります。無い行は空です |
 | `depth` | `2` | 入口から何段目の呼び出しか |
-| `call-hierarchy` | `OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById` | 入口から `callee` までの経路（1 段が 1 列）。先頭の列が入口のメソッドです。最後の列に補足（注記）が付くことがあります |
+| `call-hierarchy` | `OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById` | 入口から `implementation` までの経路（1 段が 1 列）。先頭の列が入口のメソッドです |
 
 <!-- sec:checking-the-calls-it-could-not-follow -->
 ### 辿り切れなかった呼び出しを確かめる
@@ -99,11 +105,11 @@ at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoIm
 | `resolved-by` | 意味 | どうするか |
 |---|---|---|
 | `CANDIDATE:…` | 実装を 1 つに決めきれなかったが、候補が少ない（`expand.max.candidates` 以下）ので、**どの候補も先へ辿っています** | 実際に動くのは候補のどれか 1 つです。その行より先の階層は「その候補が動く場合」の呼び出しとして読みます。絞り方を教えれば次から 1 つに決まります（出力フォルダの `call-rules-suggested.txt`） |
-| `UNEXPANDED:…` | 実装を 1 つに決めきれず、候補が多い（`expand.max.candidates` を超える）ので並べただけ。**候補から先へは辿っていません**（該当する呼び出しは `warnings.txt` に出ます） | 候補の先は辿っていないので、改修するメソッドがその先にあると、この起点からの行は出ません。改修するメソッドを呼んでいるメソッド（`caller` のメソッド）を `callee` 列で絞り直し、呼び出し元へ上に辿って起点を探します。絞り方を教えれば次から 1 つに決まります（出力フォルダの `call-rules-suggested.txt`、[docs/library-call-rules.md](docs/library-call-rules.md)） |
+| `UNEXPANDED:…` | 実装を 1 つに決めきれず、候補が多い（`expand.max.candidates` を超える）ので並べただけ。**候補から先へは辿っていません**（該当する呼び出しは `warnings.txt` に出ます） | 候補の先は辿っていないので、改修するメソッドがその先にあると、この起点からの行は出ません。改修するメソッドを呼んでいるメソッド（`caller` のメソッド）を `implementation` 列で絞り直し、呼び出し元へ上に辿って起点を探します。絞り方を教えれば次から 1 つに決まります（出力フォルダの `call-rules-suggested.txt`、[docs/library-call-rules.md](docs/library-call-rules.md)） |
 | `UNRESOLVED:…` | 呼び出し先の型が分からなかった（多くは依存 jar の不足） | `warnings.txt` に従って依存 jar を揃えて実行し直します |
 | `RESOLVED:EXTERNAL_GUESS` | 型が分からず、`import` から型名を推定した。**推定が外れていることがある** | 呼び出し先をソースで確かめます。依存 jar を揃えれば推定は要らなくなります |
 
-`call-hierarchy` 列の最後に付く注記（`[EXTERNAL] no source to follow` など）は、そこで辿るのをやめた理由です。
+`note` 列の注記（`[EXTERNAL] no source to follow` など）は、そこで辿るのをやめた理由です。
 注記の一覧は[注記](#注記)にあります。
 
 `UNEXPANDED:` の候補の先を見たいときは、設定ファイルの `expand.max.candidates` を上げるか、候補のクラスを `entry.packages` に足して実行し直すと、その候補を起点にした行が出ます。
@@ -127,7 +133,7 @@ at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoIm
 | 起点（`call-hierarchy` 列の先頭） | 呼び出しを辿り始めるメソッド。設定の `entry.packages` で指定します。空欄なら、ソースの中で呼び出し元の無いメソッドと、フレームワークが呼ぶと分かっているメソッド（`main`・`@GetMapping`・Servlet の `doGet` など）がすべて起点になります（全体モード） |
 | 具象クラスの解決 | インターフェースや親クラスの型に対する呼び出しで、実際に動く実装クラスを決めること（[具象クラスの解決](#具象クラスの解決)） |
 | ライブラリ呼び出し規則 | ソースの外（JDK・フレームワーク）の振る舞いや、実装クラスの対応を書いた表（[docs/library-call-rules.md](docs/library-call-rules.md)） |
-| 注記 | `call-hierarchy` 列の最後に付く補足。大文字のタグで始まります（[注記](#注記)） |
+| 注記 | `note` 列に入る補足。大文字のタグで始まります（[注記](#注記)） |
 
 ---
 
@@ -233,10 +239,40 @@ config/
 | 列 | 内容 |
 |---|---|
 | `caller` | 呼び出し元。Java のスタックトレースと同じ形式。**呼び出し箇所**の行（複数行にまたがる連鎖は、その呼び出しの行）を指す。ラムダの本体の中の呼び出しは、ラムダを書いたメソッドとその行を指す |
-| `callee` | 呼び出し先。**クラス名.メソッド名**（引数は付けない）。Excel のフィルタに使える |
-| `resolved-by` | 呼び出し先をどう特定したか、絞れなかった場合は候補をどう集めたか（下表）。**どの行にも必ず入る** |
-| `depth` | 起点からの階層の深さ（起点が `0`、その呼び出し先が `1`）。`call-hierarchy` に並ぶノードのうち、先頭の起点を除いた数と必ず一致する |
-| `call-hierarchy` | 起点からの経路を 1 ノード 1 列で展開（**可変長**）。見出しは先頭の 1 列だけに付く。先頭の列が起点メソッドで、クラス名.メソッド名の形式なので Excel のフィルタに使える。注記が付く場合は最後の要素になる（[注記](#注記)） |
+| `location` | 呼び出しを書いたファイルの**ソースフォルダ**。`project.root` からの相対パスで、パッケージのフォルダが始まる手前まで（`src/main/java`。ワークスペースの他のプロジェクトは `../app-batch/src`）。同じ完全修飾名のクラスが複数のプロジェクトにあっても見分けられる。行番号は `caller` にある |
+| `invoked-method` | ソースに書いてある呼び出し先（**コンパイル時に決まる**）。**クラス名.メソッド名**。クラス名は呼び出しを修飾する型（`dao.find()` なら変数 `dao` の型。クラスファイルのメソッド参照に書かれる型）で、`static`・`private` のメソッドは宣言したクラス |
+| `descriptor` | `invoked-method` の JVM のメソッドディスクリプタ（引数と戻り値の型。`(JLjava/lang/String;)V`）。総称型は消去した形。`invoked-method` と組で、どのオーバーロードを書いたかが決まる |
+| `invocation-mode` | 呼び出し命令。バイトコードの命令名（下表）。Java 25 の javac が出す形で書く |
+| `edge-kind` | `invoked-method` から `implementation` へどう届いたか（下表）。`DIRECT` 以外の行は、書いた呼び出しと実装が別のメソッドになる |
+| `implementation` | 実際に動くメソッド（**ツールが決めた実装**）。**クラス名.メソッド名**（引数は付けない）。Excel のフィルタに使える |
+| `resolved-by` | `implementation` をどう特定したか、絞れなかった場合は候補をどう集めたか（下表）。**どの行にも必ず入る** |
+| `note` | 注記。その列に無い補足（打ち切りの理由、候補の件数、繋いだ規則）。無い行は空（[注記](#注記)） |
+| `depth` | 起点からの階層の深さ（起点が `0`、その呼び出し先が `1`）。`call-hierarchy` に並ぶノードの数から、先頭の起点を除いた数と必ず一致する |
+| `call-hierarchy` | 起点からの経路を 1 ノード 1 列で展開（**可変長**）。見出しは先頭の 1 列だけに付く。先頭の列が起点メソッドで、クラス名.メソッド名の形式なので Excel のフィルタに使える。最後の列はその行の `implementation` |
+
+列は「どこで（`caller`・`location`）／何を書いたか（`invoked-method`・`descriptor`・`invocation-mode`）／どう届いたか（`edge-kind`）／
+何が動くか（`implementation`・`resolved-by`）」の順に並んでいます。前の 2 つはソースから決まる事実、最後はツールの推定です。
+
+| `invocation-mode` | 書いた呼び出し |
+|---|---|
+| `invokestatic` | `static` のメソッド |
+| `invokespecial` | `super.m()` |
+| `invokevirtual` | クラスの型を通したインスタンスメソッド（`private` のメソッドを含む） |
+| `invokeinterface` | インターフェースの型を通したインスタンスメソッド（インターフェースの `private` のメソッドを含む） |
+| `invokedynamic` | メソッド参照（`obj::m`）・ラムダ式を書いた箇所 |
+| （空） | 型が分からなかった呼び出し（`UNRESOLVED:` と `RESOLVED:EXTERNAL_GUESS` の行） |
+
+値はクラスファイルを読んだものではなく、ソースから Java 言語仕様のとおりに導いたものです（jar からの被参照の行だけは、jar の `.class` に書いてある命令そのもの）。
+`private` のメソッドは Java 11 以降の javac と同じ `invokevirtual` / `invokeinterface` で書きます（Java 10 以前の javac は `invokespecial`）。
+コンストラクタの呼び出し（`new`・`this(...)`・`super(...)`）は行にならず、その先の呼び出しの `call-hierarchy` に `クラス名.クラス名` の段として現れます。
+
+| `edge-kind` | 意味 |
+|---|---|
+| `DIRECT` | 書いた呼び出しそのものが実装に届く（`dao.find()` から `OrderDaoImpl.find`）。拡張 `for` の `iterator()`・try-with-resources の `close()` のようにコンパイラが足す呼び出しもこれ |
+| `CALLBACK` | jar の中のメソッドが、渡した値を呼び戻す規則で繋いだ（`Thread.start` から `MyTask.run`。[docs/library-call-rules.md](docs/library-call-rules.md)） |
+| `REFLECTION` | リフレクションで指定したメソッド・コンストラクタに繋いだ（`Method.invoke` から対象のメソッド） |
+| `CLASS_INIT` | クラスの初期化に繋いだ（`Class.forName` から `<clinit>`） |
+| `LAMBDA` | ラムダ式・メソッド参照に繋いだ。関数型インターフェースのメソッドの呼び出し（`r.run()`）から渡ってきたメソッド参照の先・ラムダの本体へ届いた行と、メソッド参照・ラムダを書いた箇所から張った行 |
 
 `resolved-by` は「接頭辞（確度）＋ 解決の段のラベル（手法）」の形です。
 
@@ -337,8 +373,8 @@ OrderDaoImpl.selectById(long),jp.co.example.dao.OrderDaoImpl,C,src/jp/co/example
 <!-- sec:notes -->
 ### 注記
 
-`call-hierarchy` 列の最後に付く補足です。どう解決したかは `resolved-by` 列にあるので、注記に載るのは
-**その列に無いこと**（打ち切りの理由、候補の件数とレシーバの由来、繋いだ規則）だけです。
+`note` 列に入る補足です。どう解決したかは `resolved-by` 列にあるので、注記に載るのは
+**その列に無いこと**（打ち切りの理由、候補の件数とレシーバの由来、繋いだ規則）だけです。注記の無い行は空です。
 先頭に大文字のタグが付くので、タグで grep すれば種類ごとに拾えます。
 
 | タグ | 意味 |
@@ -364,8 +400,8 @@ OrderDaoImpl.selectById(long),jp.co.example.dao.OrderDaoImpl,C,src/jp/co/example
 | `[UNREACHABLE] not called on this path: condition '…' does not hold (…)` | 呼び出しを囲む条件が、この経路では成立しないと分かった（[docs/branch-pruning.md](docs/branch-pruning.md) 参照） |
 | `[RESOLVED:CALLBACK] rule: Thread#start() calls run()` | 呼び出し先は jar の中だが、「渡した値のこのメソッドを呼び戻す」という規則で繋いだ（[docs/library-call-rules.md](docs/library-call-rules.md)）。jar の中を読んだわけではない |
 | `[UNEXPANDED:CHA] N candidates: method reference to an overridable method rule: …` | 同じく規則で繋いだが、渡したのが上書きされうるメソッドへのメソッド参照（`this::hook` 等）で、動く実装を 1 つに決められなかった。候補を 1 件ずつ行にし、その先へは降りない（`resolved-by` は `UNEXPANDED:CALLBACK`）。候補の数が `expand.max.candidates` 以下なら `[CANDIDATE:CHA]`（`resolved-by` は `CANDIDATE:CALLBACK`）で、どの候補も先へ降りる |
-| `type resolution failed …` / `caller unresolved …` | 型解決に失敗した呼び出しの行（`resolved-by` が `UNRESOLVED:`）。注記ではなく専用の行 |
-| `external-ref:EXACT` 等 | 被参照スキャンの行（[下記](#jar-からの被参照メソッド)）。同じく専用の行 |
+| `type resolution failed …` / `caller unresolved …` | 型解決に失敗した呼び出しの行（`resolved-by` が `UNRESOLVED:`）の理由。この行は `invoked-method` にソースに書いてあった名前だけが入り、`descriptor`・`invocation-mode`・`edge-kind`・`implementation` は空 |
+| `external-ref:EXACT` 等 | 被参照スキャンの行（[下記](#jar-からの被参照メソッド)）の照合の種類 |
 
 1 つの注記は最大 2 つのパーツからなり、両方付くときは ` / ` で繋がります。
 前半が打ち切りの理由（`[UNEXPANDED:CYCLE]`・`[UNEXPANDED:DEPTH]`・`[EXTERNAL]`・`[UNREACHABLE]`）、
@@ -380,16 +416,17 @@ OrderDaoImpl.selectById(long),jp.co.example.dao.OrderDaoImpl,C,src/jp/co/example
 
 自分のコードを呼んでいるほかのリポジトリの jar を設定ファイルの `external.library.folders` に指定すると、
 その jar からの参照が `call-hierarchy.csv` に追記されます（指定のしかたは [docs/external-usage.md](docs/external-usage.md)）。
-`caller` 列は参照している jar の中のメソッドと行、`call-hierarchy` の先頭の列は参照元の jar 名、`resolved-by` は `EXTERNAL_USAGE:` で始まり、`depth` は `1` です。
+`caller` 列は参照している jar の中のメソッドと行、`location` 列はその jar があるフォルダ（`project.root` からの相対パス）、`call-hierarchy` の先頭の列は参照元の jar 名、`resolved-by` は `EXTERNAL_USAGE:` で始まり、`depth` は `1` です。
+`invoked-method`・`descriptor`・`invocation-mode` は jar の `.class` に書いてある参照と命令そのものです。
 行番号は、相手の jar が行番号情報付きでビルドされていないと `(Unknown Source)` になります。
 
 ```csv
-caller,callee,resolved-by,depth,call-hierarchy
-at teamb.NightJob.run(NightJob.java:15),OrderService.findOrder,EXTERNAL_USAGE:EXACT,1,team-b-batch.jar,OrderService.findOrder,external-ref:EXACT
-at teamb.NoDebugJob.run(Unknown Source),OrderService.findOrder,EXTERNAL_USAGE:EXACT,1,team-b-batch.jar,OrderService.findOrder,external-ref:EXACT
+caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at teamb.NightJob.run(NightJob.java:15),../team-b/lib,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
+at teamb.NoDebugJob.run(Unknown Source),../team-b/lib,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
 ```
 
-| 種別（`call-hierarchy` 列の末尾） | 意味 |
+| 種別（`note` 列） | 意味 |
 |---|---|
 | `external-ref:EXACT` | そのクラスで宣言されているメソッド（暗黙のデフォルトコンストラクタを含む）への参照 |
 | `external-ref:INHERITED` | 親から継承したメソッドへの参照。JVM がその参照を解決する宣言のメソッドとして出る |
@@ -415,6 +452,7 @@ at teamb.NoDebugJob.run(Unknown Source),OrderService.findOrder,EXTERNAL_USAGE:EX
 | `DATAFLOW_PARAM` | 呼び出し元から渡された引数を経路上で追跡して特定 |
 | `DATAFLOW_FIELD` | コンストラクタ注入されたフィールドを経路上で追跡して特定 |
 | `DATAFLOW_DECLARED_TYPE` | 経路上で渡された値の**宣言の型**（具象クラスの型で宣言したフィールド・引数）の部分型に候補を絞ったら 1 つに定まった。具象型を追えたわけではなく、実行時の型の上限で絞った結果（[docs/declared-type-narrowing-qa.md](docs/declared-type-narrowing-qa.md)） |
+| `DATAFLOW_THIS` | 経路上で持ち回った **this の実行時クラス**から特定。`new` された型まで追えた経路では、継承したメソッドの中の this への呼び出し（`m()` / `this.m()`。テンプレートメソッドなど）を、その型の実装 1 つに決める。型が分からない経路では候補のまま（[docs/call-hierarchy-semantic-columns-qa.md](docs/call-hierarchy-semantic-columns-qa.md)） |
 | `DATAFLOW_LAMBDA` | ラムダ式・メソッド参照から特定（[ラムダ式・メソッド参照](#ラムダ式メソッド参照)） |
 | `SPRING_DI` / `SPRING_DI_QUALIFIER` | DI コンテナ（Spring）の Bean 定義で候補が 1 つに定まった。`SPRING_DI_QUALIFIER` は `@Qualifier` / `@Resource(name=...)` の Bean 名で定まった（[docs/spring-di-qa.md](docs/spring-di-qa.md)） |
 | `CHA` | 候補が複数のまま（低確度） |
@@ -546,17 +584,17 @@ Open the result in Excel and filter it to find the impact surface of the method 
 ### Tracing the impact of a change
 
 1. Open `call-hierarchy.csv` in Excel and turn on the filter (Data → Filter)
-2. In the **`callee` column**, pick the method you are changing, as `ClassName.methodName` (there are no
+2. In the **`implementation` column**, pick the method you are changing, as `ClassName.methodName` (there are no
    arguments, so overloads share one name)
 3. The **first cell of the `call-hierarchy` column** (the one with the header) of the remaining rows lists the entry points that reach it (screen actions, a batch
    job's `main`, API handlers and so on). The **`caller` column** is the call site itself (file and line), and
    the cells of `call-hierarchy` from there to the right are the path from the entry point
-4. If the method you are changing does not appear in `callee`, or there are fewer entry points than you expected, look at
+4. If the method you are changing does not appear in `implementation`, or there are fewer entry points than you expected, look at
    `inHierarchy` for that method in `methods.csv`. `0` only means it is not in the output; **it does not mean nothing is
    affected**. The reason is in the `absentCause` column ([methods.csv](#methodscsv--every-method-in-the-source-and-how-it-is-called))
 
 When a call through an interface could not be narrowed to one implementation, each candidate implementation gets
-its own row, so filtering `callee` by the implementation class name finds it. With up to 3 candidates (`expand.max.candidates`
+its own row, so filtering `implementation` by the implementation class name finds it. With up to 3 candidates (`expand.max.candidates`
 in the config file) the hierarchy below every candidate is expanded. With more, the candidates are only listed, nothing below
 them is expanded, and the calls that were not expanded are listed in `warnings.txt`.
 
@@ -564,18 +602,24 @@ them is expanded, and the calls that were not expanded are listed in `warnings.t
 ### Reading one row
 
 ```csv
-caller,callee,resolved-by,depth,call-hierarchy
-at jp.co.example.action.OrderAction.execute(OrderAction.java:50),OrderService.findOrder,RESOLVED:NO_OVERRIDE,1,OrderAction.execute,OrderService.findOrder
-at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoImpl.selectById,RESOLVED:SPRING_DI,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
+caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at jp.co.example.action.OrderAction.execute(OrderAction.java:50),src/main/java,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
+at jp.co.example.service.OrderService.findOrder(OrderService.java:25),src/main/java,OrderDao.selectById,(J)Ljp/co/example/model/Order;,invokeinterface,DIRECT,OrderDaoImpl.selectById,RESOLVED:SPRING_DI,,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
 ```
 
 | Column | Example (the second row above) | Meaning |
 |---|---|---|
 | `caller` | `at jp.co.example.service.OrderService.findOrder(OrderService.java:25)` | Where the call is made. It has the same shape as a Java stack trace, so Eclipse can jump to the source ([below](#jumping-to-the-source-in-eclipse)) |
-| `callee` | `OrderDaoImpl.selectById` | The method being called |
-| `resolved-by` | `RESOLVED:SPRING_DI` | How the callee was decided. `RESOLVED:` means it was pinned down to one; `CANDIDATE:` means it could not be and every candidate was followed; `UNEXPANDED:` means it could not be and the candidates are only listed |
+| `location` | `src/main/java` | The source folder of the file the call is written in (relative to `project.root`) |
+| `invoked-method` | `OrderDao.selectById` | The callee as written in the source (fixed at compile time). Here, a method of the interface `OrderDao` |
+| `descriptor` | `(J)Ljp/co/example/model/Order;` | The parameter and return types of that callee (the JVM method descriptor). It tells overloads apart |
+| `invocation-mode` | `invokeinterface` | The invocation instruction (the bytecode instruction name) |
+| `edge-kind` | `DIRECT` | How the written call reached the implementation. `DIRECT` is the written call itself; rows connected by a rule or by reflection have another value |
+| `implementation` | `OrderDaoImpl.selectById` | The method that actually runs (the implementation the tool decided on) |
+| `resolved-by` | `RESOLVED:SPRING_DI` | How the implementation was decided. `RESOLVED:` means it was pinned down to one; `CANDIDATE:` means it could not be and every candidate was followed; `UNEXPANDED:` means it could not be and the candidates are only listed |
+| `note` | (empty) | A remark (note), such as why the walk stopped there. Empty when there is none |
 | `depth` | `2` | How many calls away from the entry point it is |
-| `call-hierarchy` | `OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById` | The path from the entry point to `callee` (one step per column). The first column is the entry point method. A note may follow in the last column |
+| `call-hierarchy` | `OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById` | The path from the entry point to `implementation` (one step per column). The first column is the entry point method |
 
 <!-- sec:checking-the-calls-it-could-not-follow -->
 ### Checking the calls it could not follow
@@ -586,11 +630,11 @@ eye during an impact analysis.
 | `resolved-by` | Meaning | What to do |
 |---|---|---|
 | `CANDIDATE:…` | The implementation could not be narrowed to one, but there are few candidates (`expand.max.candidates` or fewer), so **every candidate is followed** | Only one of the candidates actually runs. Read the hierarchy below such a row as "the calls made if this candidate is the one that runs". Once you tell the tool how to narrow it, the next run pins it down to one (`call-rules-suggested.txt` in the output folder) |
-| `UNEXPANDED:…` | The implementation could not be narrowed to one and there are many candidates (more than `expand.max.candidates`), so they are only listed. **Nothing below the candidates is followed** (these calls are listed in `warnings.txt`) | Nothing below a candidate is followed, so if the method you are changing lies below it, no row from this entry point reaches it. Filter the `callee` column again by the method that calls yours (the method in `caller`) and climb up through its callers to find the entry points. Once you tell the tool how to narrow it, the next run pins it down to one (`call-rules-suggested.txt` in the output folder; [docs/library-call-rules.md](docs/library-call-rules.md)) |
+| `UNEXPANDED:…` | The implementation could not be narrowed to one and there are many candidates (more than `expand.max.candidates`), so they are only listed. **Nothing below the candidates is followed** (these calls are listed in `warnings.txt`) | Nothing below a candidate is followed, so if the method you are changing lies below it, no row from this entry point reaches it. Filter the `implementation` column again by the method that calls yours (the method in `caller`) and climb up through its callers to find the entry points. Once you tell the tool how to narrow it, the next run pins it down to one (`call-rules-suggested.txt` in the output folder; [docs/library-call-rules.md](docs/library-call-rules.md)) |
 | `UNRESOLVED:…` | The type of the callee could not be determined (usually missing dependency jars) | Follow `warnings.txt` to supply the jars, and run again |
 | `RESOLVED:EXTERNAL_GUESS` | The type could not be determined, so its name was guessed from an `import`. **The guess may be wrong** | Check the callee in the source. Supplying the dependency jars makes the guess unnecessary |
 
-A note at the end of the `call-hierarchy` column (such as `[EXTERNAL] no source to follow`) says why the walk
+A note in the `note` column (such as `[EXTERNAL] no source to follow`) says why the walk
 stopped there. All the notes are listed in [Notes](#notes).
 
 To see what lies below an `UNEXPANDED:` candidate, raise `expand.max.candidates` in the config file, or add the candidate class to `entry.packages` and run again: rows
@@ -615,7 +659,7 @@ Copy a row of `call-hierarchy.csv` and paste it into Eclipse's "Java Stack Trace
 | Entry point (the first column of `call-hierarchy`) | The method the walk starts from. Set it with `entry.packages` in the config. When that is empty, every method in the source with no caller, plus every method a framework is known to call (`main`, `@GetMapping`, a servlet's `doGet` and so on), is an entry point (whole-project mode) |
 | Resolving concrete classes | For a call through an interface or parent class type, deciding which implementation class actually runs ([Resolving concrete classes](#resolving-concrete-classes)) |
 | library call rules | A table describing what happens outside your source (the JDK, frameworks), or which implementation class to use ([docs/library-call-rules.md](docs/library-call-rules.md)) |
-| Note | The remark at the end of the `call-hierarchy` column. It starts with an upper case tag ([Notes](#notes)) |
+| Note | The remark in the `note` column. It starts with an upper case tag ([Notes](#notes)) |
 
 ---
 
@@ -729,10 +773,40 @@ Besides missing dependency jars, a path in the config file that does not exist a
 | Column | Content |
 |---|---|
 | `caller` | The caller, in the same format as a Java stack trace. It points at the **call site** line (for a call chain spread over several lines, the line of that call). A call inside a lambda body points at the method that wrote the lambda and the line inside the body |
-| `callee` | The callee, as **ClassName.methodName** (no arguments). Usable as an Excel filter |
-| `resolved-by` | How the callee was pinned down, or how the candidates were collected when it could not be narrowed (see below). **Every row has one** |
+| `location` | The **source folder** of the file the call is written in: the path relative to `project.root`, up to where the package folders start (`src/main/java`; `../app-batch/src` for another project of the workspace). It tells apart classes with the same fully qualified name in different projects. The line number is in `caller` |
+| `invoked-method` | The callee as written in the source (**fixed at compile time**), as **ClassName.methodName**. The class is the qualifying type of the call (for `dao.find()`, the type of the variable `dao`; the type written in the class file's method reference); for a `static` or `private` method it is the declaring class |
+| `descriptor` | The JVM method descriptor of `invoked-method` (parameter and return types, such as `(JLjava/lang/String;)V`), with generics erased. Together with `invoked-method` it says which overload was written |
+| `invocation-mode` | The invocation instruction, as the bytecode instruction name (see below), in the form javac of Java 25 emits |
+| `edge-kind` | How `invoked-method` reached `implementation` (see below). On a row that is not `DIRECT`, the written call and the implementation are different methods |
+| `implementation` | The method that actually runs (**the implementation the tool decided on**), as **ClassName.methodName** (no arguments). Usable as an Excel filter |
+| `resolved-by` | How `implementation` was pinned down, or how the candidates were collected when it could not be narrowed (see below). **Every row has one** |
+| `note` | The note: what the other columns cannot say (why the walk stopped, the number of candidates, the rule that connected the call). Empty when there is none ([Notes](#notes)) |
 | `depth` | The depth from the entry point (the entry point is `0`, what it calls is `1`). It always matches the number of nodes listed in `call-hierarchy`, not counting the entry point at its start |
-| `call-hierarchy` | The path from the entry point, one node per column (**variable length**). The header sits on the first column only. That first column is the entry method, as ClassName.methodName, so it is usable as an Excel filter. When a note applies, it is the last element ([Notes](#notes)) |
+| `call-hierarchy` | The path from the entry point, one node per column (**variable length**). The header sits on the first column only. That first column is the entry method, as ClassName.methodName, so it is usable as an Excel filter. The last column is the `implementation` of the row |
+
+The columns run in the order "where (`caller`, `location`) / what was written (`invoked-method`, `descriptor`, `invocation-mode`) / how it got there (`edge-kind`) /
+what runs (`implementation`, `resolved-by`)". The first two groups are facts fixed by the source; the last is the tool's estimate.
+
+| `invocation-mode` | The written call |
+|---|---|
+| `invokestatic` | A `static` method |
+| `invokespecial` | `super.m()` |
+| `invokevirtual` | An instance method through a class type (including a `private` method) |
+| `invokeinterface` | An instance method through an interface type (including a `private` method of an interface) |
+| `invokedynamic` | Where a method reference (`obj::m`) or a lambda expression is written |
+| (empty) | A call whose types could not be determined (the `UNRESOLVED:` and `RESOLVED:EXTERNAL_GUESS` rows) |
+
+The values are not read from class files; they are derived from the source as the Java Language Specification prescribes (only the rows for references from jars carry the instruction actually written in the jar's `.class`).
+A `private` method is written as `invokevirtual` / `invokeinterface`, as javac has emitted since Java 11 (javac up to Java 10 emits `invokespecial`).
+A constructor call (`new`, `this(...)`, `super(...)`) does not become a row; it appears as a `ClassName.ClassName` step in the `call-hierarchy` of the calls below it.
+
+| `edge-kind` | Meaning |
+|---|---|
+| `DIRECT` | The written call itself reaches the implementation (`dao.find()` to `OrderDaoImpl.find`). Calls the compiler adds, such as `iterator()` of an enhanced `for` and `close()` of try-with-resources, are also this |
+| `CALLBACK` | Connected by a rule that a method inside a jar calls back the value passed to it (`Thread.start` to `MyTask.run`; [docs/library-call-rules.md](docs/library-call-rules.md)) |
+| `REFLECTION` | Connected to the method or constructor named through reflection (`Method.invoke` to the target method) |
+| `CLASS_INIT` | Connected to class initialization (`Class.forName` to `<clinit>`) |
+| `LAMBDA` | Connected to a lambda expression or a method reference: a row where a call of a functional interface method (`r.run()`) reached the target of the method reference or the lambda body passed in, and a row drawn from where a method reference or a lambda is written |
 
 `resolved-by` is "a prefix (how certain it is) plus the label of the resolution step (how it was done)".
 
@@ -838,9 +912,9 @@ To look for "shared methods that are called a lot", sort or filter on the `inDeg
 <!-- sec:notes -->
 ### Notes
 
-The remark at the end of the `call-hierarchy` column. How a call was resolved is already in the
+The remark in the `note` column. How a call was resolved is already in the
 `resolved-by` column, so a note only carries **what that column cannot say**: why the walk stopped, the number
-of candidates and where the receiver came from, and the rule that connected the call.
+of candidates and where the receiver came from, and the rule that connected the call. A row without a note has an empty cell.
 A note starts with an upper case tag, so you can pick out a kind of note by grepping for its tag.
 
 | Tag | Meaning |
@@ -866,8 +940,8 @@ A note starts with an upper case tag, so you can pick out a kind of note by grep
 | `[UNREACHABLE] not called on this path: condition '...' does not hold (...)` | The condition around the call was shown not to hold on this path (see [docs/branch-pruning.md](docs/branch-pruning.md)) |
 | `[RESOLVED:CALLBACK] rule: Thread#start() calls run()` | The callee is inside a jar, but it was connected by the rule "it calls this method on the value you passed" ([docs/library-call-rules.md](docs/library-call-rules.md)). The inside of the jar was not read |
 | `[UNEXPANDED:CHA] N candidates: method reference to an overridable method rule: ...` | Also connected by a rule, but what was passed is a method reference to a method that can be overridden (such as `this::hook`) and the implementation that runs could not be narrowed to one. Each candidate becomes a row and nothing below it is followed (`resolved-by` is `UNEXPANDED:CALLBACK`). With `expand.max.candidates` or fewer candidates it is `[CANDIDATE:CHA]` (`resolved-by` is `CANDIDATE:CALLBACK`) and everything below each candidate is followed |
-| `type resolution failed ...` / `caller unresolved ...` | A row for a call whose types could not be resolved (`resolved-by` is `UNRESOLVED:`). Not a note but a row of its own |
-| `external-ref:EXACT` and the like | A row of the external reference scan ([below](#methods-referenced-from-external-jars)). Also a row of its own |
+| `type resolution failed ...` / `caller unresolved ...` | The reason on a row for a call whose types could not be resolved (`resolved-by` is `UNRESOLVED:`). On such a row `invoked-method` holds only the name written in the source, and `descriptor`, `invocation-mode`, `edge-kind` and `implementation` are empty |
+| `external-ref:EXACT` and the like | The kind of match on a row of the external reference scan ([below](#methods-referenced-from-external-jars)) |
 
 A note has at most two parts, joined with ` / ` when both apply.
 The first is why the walk stopped (`[UNEXPANDED:CYCLE]`, `[UNEXPANDED:DEPTH]`, `[EXTERNAL]`,
@@ -883,17 +957,18 @@ The first is why the walk stopped (`[UNEXPANDED:CYCLE]`, `[UNEXPANDED:DEPTH]`, `
 Point `external.library.folders` in the config file at the jars of other repositories that call your code, and
 the references from those jars are appended to `call-hierarchy.csv` (how to set it up:
 [docs/external-usage.md](docs/external-usage.md), in Japanese).
-The `caller` column is the method and line inside the referencing jar, the first column of `call-hierarchy` is the name of that jar,
+The `caller` column is the method and line inside the referencing jar, the `location` column is the folder that jar is in (relative to `project.root`), the first column of `call-hierarchy` is the name of that jar,
 `resolved-by` starts with `EXTERNAL_USAGE:`, and `depth` is `1`.
+`invoked-method`, `descriptor` and `invocation-mode` are the reference and the instruction written in the jar's `.class`.
 The line number is `(Unknown Source)` when the other jar was built without line number information.
 
 ```csv
-caller,callee,resolved-by,depth,call-hierarchy
-at teamb.NightJob.run(NightJob.java:15),OrderService.findOrder,EXTERNAL_USAGE:EXACT,1,team-b-batch.jar,OrderService.findOrder,external-ref:EXACT
-at teamb.NoDebugJob.run(Unknown Source),OrderService.findOrder,EXTERNAL_USAGE:EXACT,1,team-b-batch.jar,OrderService.findOrder,external-ref:EXACT
+caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at teamb.NightJob.run(NightJob.java:15),../team-b/lib,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
+at teamb.NoDebugJob.run(Unknown Source),../team-b/lib,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
 ```
 
-| Kind (end of the `call-hierarchy` column) | Meaning |
+| Kind (the `note` column) | Meaning |
 |---|---|
 | `external-ref:EXACT` | A reference to a method declared by that class (including an implicit default constructor) |
 | `external-ref:INHERITED` | A reference to a method inherited from a parent. It appears as the method the JVM resolves the reference to |
@@ -920,6 +995,7 @@ pinned down to one; while candidates remain, `CANDIDATE:` if every candidate was
 | `DATAFLOW_PARAM` | Determined by tracking an argument passed in by the caller along the path |
 | `DATAFLOW_FIELD` | Determined by tracking a constructor-injected field along the path |
 | `DATAFLOW_DECLARED_TYPE` | Narrowing the candidates to the subtypes of the **declared type** of a value passed along the path (a field or parameter declared with a concrete class type) left exactly one. The concrete type itself was not tracked; the upper bound of the runtime type did the narrowing ([docs/declared-type-narrowing-qa.md](docs/declared-type-narrowing-qa.md)) |
+| `DATAFLOW_THIS` | Determined from the **runtime class of this** carried along the path. On a path where the object was tracked back to the type it was created with `new`, a call on this inside an inherited method (`m()` / `this.m()`, as in a template method) is pinned down to the one implementation of that type. On a path where the type is unknown the candidates remain ([docs/call-hierarchy-semantic-columns-qa.md](docs/call-hierarchy-semantic-columns-qa.md), in Japanese) |
 | `DATAFLOW_LAMBDA` | Determined from a lambda or method reference ([Lambdas and method references](#lambdas-and-method-references)) |
 | `SPRING_DI` / `SPRING_DI_QUALIFIER` | The bean definitions of the DI container (Spring) narrowed it to one. `SPRING_DI_QUALIFIER` means the bean name from `@Qualifier` / `@Resource(name=...)` decided it ([docs/spring-di-qa.md](docs/spring-di-qa.md)) |
 | `CHA` | Several candidates remain (low confidence) |

@@ -123,11 +123,13 @@ final class CallSiteRecorder {
             }
             return;
         }
+        // クラスファイルのメソッド参照が持つディスクリプタ（出力の descriptor 列）。呼び出し先の宣言で決まる
+        String descriptor = BindingNames.descriptorOf(binding);
         // 呼び出し元が複数（インスタンス初期化子等）でも全件をエッジにする。
         // 実際にコンパイル後それぞれから1回ずつ呼ばれるため、これは近似ではない
         for (MethodRef caller : callers) {
             out.callSites.add(new CallEdgeFact(caller, callee, line, calleeMods,
-                    recvKind, lambdaDepth, qualifier));
+                    recvKind, lambdaDepth, qualifier, descriptor));
             addValues(values, recvKey, guard);
         }
     }
@@ -284,7 +286,7 @@ final class CallSiteRecorder {
         }
         for (MethodRef caller : callers) {
             out.callSites.add(new CallEdgeFact(caller, callee, line, calleeMods,
-                    recvKind, lambdaDepth, ""));
+                    recvKind, lambdaDepth, "", ""));
             addValues(CallValues.NONE, "", guard);
         }
     }
@@ -356,6 +358,38 @@ final class CallSiteRecorder {
             mods = ModifierTokens.with(mods, ModifierTokens.FINAL_CLASS);
         }
         return mods;
+    }
+
+    /**
+     * {@link #targetModsOf} に、呼び出しを修飾する型（JLS 13.1）がインターフェースである事実
+     * （{@link ModifierTokens#VIA_INTERFACE}）を足したもの。javac はその呼び出しを invokeinterface にする。
+     *
+     * <p>修飾する型の決め方は {@link #qualifierOf} と同じ（交差型は最初の型・{@code java.lang.Object} が宣言した
+     * メソッドは Object）。式の型が配列・求められないときは、呼び出し先を宣言した型で見る。static のメソッド
+     * （invokestatic）とコンストラクタには付けない。private のメソッドにも付ける（Java 11 以降の javac は、
+     * インターフェースの private メソッドの呼び出しを invokeinterface にする）
+     *
+     * @param qualifying JLS 13.1 の規則で選んだ型（消去前でよい）。null なら呼び出し先を宣言した型
+     */
+    static String callModsOf(IMethodBinding b, ITypeBinding qualifying) {
+        String mods = targetModsOf(b);
+        IMethodBinding decl = (b == null) ? null : b.getMethodDeclaration();
+        if (decl == null || decl.isConstructor() || Modifier.isStatic(decl.getModifiers())) {
+            return mods;
+        }
+        ITypeBinding declaring = decl.getDeclaringClass();
+        if (declaring == null || "java.lang.Object".equals(declaring.getErasure().getQualifiedName())) {
+            return mods;
+        }
+        ITypeBinding q = qualifying;
+        if (q != null && q.isIntersectionType() && q.getTypeBounds().length > 0) {
+            q = q.getTypeBounds()[0];
+        }
+        q = (q == null) ? null : q.getErasure();
+        if (q == null || q.isArray() || q.isPrimitive() || q.isNullType() || Modifier.isPrivate(decl.getModifiers())) {
+            q = declaring;
+        }
+        return q.isInterface() ? ModifierTokens.with(mods, ModifierTokens.VIA_INTERFACE) : mods;
     }
 
     /** super.m() / super::m の呼び出し先。super 経由である事実を足す */

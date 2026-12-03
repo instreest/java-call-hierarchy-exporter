@@ -52,6 +52,13 @@ public record Resolution(int[] targets, String label) {
      */
     public static final String DATAFLOW_DECLARED_TYPE = DATAFLOW_PREFIX + "DECLARED_TYPE";
     /**
+     * レシーバが this の呼び出しを、経路上で分かっている「いまメソッドを実行しているオブジェクト」の実行時クラス
+     * （経路の手前で {@code new} された型まで追えたもの）の実装に決めた。{@code new Sub().run()} が親の
+     * {@code Base.run} を動かすとき、その中の {@code this.hook()} は {@code Sub} の実装になる
+     * （{@link CallResolver#resolveOnPath(int, DataflowContext, String)}。docs/call-hierarchy-semantic-columns-qa.md）
+     */
+    public static final String DATAFLOW_THIS = DATAFLOW_PREFIX + "THIS";
+    /**
      * ラムダ式かメソッド参照が、その関数型インターフェースの実装として
      * この呼び出し箇所まで渡ってきたと特定できた
      */

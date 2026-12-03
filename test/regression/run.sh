@@ -58,6 +58,12 @@
 #                          ラムダの本体の中の型解決に失敗した行とライブラリ呼び出し規則のひな形の呼び出し箇所（合成メソッドの名前を出さない）、
 #                          内部・匿名・ローカルクラスのバイナリ名。jche.properties（expected/）→ 同じ設定でキャッシュを再利用 →
 #                          config-exclude.properties（ラムダを実行する側のパッケージを除外。expected-exclude/）の順に実行する
+#   columns              … call-hierarchy.csv の意味論の列（columns/project。docs/call-hierarchy-semantic-columns-qa.md）。
+#                          Modes.java は invoked-method / descriptor / invocation-mode / edge-kind の題材（private・static・
+#                          インターフェース・super・総称型の消去・拡張 for・try-with-resources・メソッド参照）、
+#                          ThisType.java は this の実行時クラスの持ち回り（new した型から、継承したメソッドの中の
+#                          this への呼び出しを 1 件に決める。RESOLVED:DATAFLOW_THIS）の題材。location 列が
+#                          ソースフォルダ（src/main/java）になることも期待値が持つ。実行の形は通常ケースと同じ
 #   multi                … 最後に whole と entry の設定ファイルを 1 回の起動にまとめて渡し（存在しない設定も
 #                          1 つ混ぜる）、設定ごとに出力フォルダができること、1 つが失敗しても残りが処理されて
 #                          終了コードが 1 になることを確認する。あわせて環境変数 JCHE_OUTPUT_DIR_FILE
@@ -73,7 +79,7 @@ cd "$(dirname "$0")"
 export JCHE_LANG=en
 ROOT=$(cd ../.. && pwd)
 JCHE_CMD=${JCHE_CMD:-"bash $ROOT/jbangw/jbang run $ROOT/src/jche/CallHierarchyExporter.java"}
-CASES=${CASES:-"whole entry novalues jarchange maven mavenmulti gradle plugin cacheblocks values workspace stacktrace multi"}
+CASES=${CASES:-"whole entry novalues jarchange maven mavenmulti gradle plugin cacheblocks values workspace stacktrace columns multi"}
 fail=0
 
 latest_output() {   # $1=case  -> 最新の出力フォルダ（フォルダ名の先頭が日時なので、名前順の末尾）
@@ -246,7 +252,7 @@ expect_nothing_parsed() {   # $1=case  $2=何回目  $3=ラベル   … 集計�
 # コピーで更新時刻だけが変わった状況の再現。対象は test/ 配下の解析対象と test/localrepo の jar
 touch_sources_and_jars() {
     find "$ROOT/test/demo" "$ROOT/test/maven-demo" "$ROOT/test/maven-multi" "$ROOT/test/gradle-demo" \
-         "$ROOT/test/localrepo" -type f -exec touch {} +
+         "$ROOT/test/localrepo" "$ROOT/test/regression/columns/project" -type f -exec touch {} +
 }
 
 # whole は cache.folder を空欄にしてあるので、キャッシュはツールのプロジェクトフォルダの .cache/demo_<ハッシュ>/ にできる

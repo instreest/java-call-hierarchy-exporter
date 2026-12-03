@@ -19,7 +19,7 @@ package jche.report;
  * ソース上の実装が1件でも（ラベルは {@code SINGLE_IMPL} 等の確定系でも）
  * 実際にどれが走るかは未特定なので {@link #LAMBDA} を使う。
  *
- * <p>注記（call-hierarchy 列の最後の要素）とは同じ判定から作るので、両者が食い違うことはない。
+ * <p>注記（note 列）とは同じ判定から作るので、両者が食い違うことはない。
  * 列と完全に重複する裸の {@code [RESOLVED:*]} は注記に出さない
  * （{@code docs/call-hierarchy-columns-qa.md}）。
  */

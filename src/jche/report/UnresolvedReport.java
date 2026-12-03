@@ -159,7 +159,7 @@ public final class UnresolvedReport {
         String location = (currentFile == null)
                 ? (callerKey.isEmpty() ? "(unknown)" : callerKey)
                 : currentFile + ":" + u.line();
-        out.writeUnresolvedRow(g.methods(), callerId, location,
+        out.writeUnresolvedRow(g, callerId, currentFile, location,
                 u.line(), u.expression(), reasonText(u.reason()),
                 ResolvedBy.UNRESOLVED + u.reason());
         return 1L;

@@ -436,7 +436,8 @@ final class TypeContextTracker {
             MethodRef ref = names.toRef(target);
             if (ref != null) {
                 calls.recordSyntheticAt(callers, ref, line,
-                        CallSiteRecorder.targetModsOf(target), RecvKind.TYPE, 0, List.of());
+                        ModifierTokens.with(CallSiteRecorder.targetModsOf(target), ModifierTokens.CTOR_INVOCATION),
+                        RecvKind.TYPE, 0, List.of());
             }
         }
     }

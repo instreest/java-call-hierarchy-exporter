@@ -296,8 +296,32 @@ public final class CallResolver {
      * @param ctx この経路で分かっていること（無ければ null）
      */
     public Resolution resolveOnPath(int edgeIndex, DataflowContext ctx) {
+        return resolveOnPath(edgeIndex, ctx, null);
+    }
+
+    /**
+     * {@link #resolveOnPath(int, DataflowContext)} に、経路上で分かっている this の実行時クラスを添えたもの。
+     *
+     * <p>候補が複数のままの呼び出しのうち、レシーバが this のもの（{@link #callsOnSameObject}）は、いまメソッドを
+     * 実行しているオブジェクトの実行時クラスからそのまま実装を選べる（JVMS 5.4.6 の選択そのもの）。
+     * {@code new Sub().run()} が継承した {@code Base.run} を動かしている経路では、{@code Base.run} の中の
+     * {@code hook()} は {@code Sub} から探した実装で、ほかの部分型の上書きは動かない。
+     *
+     * @param thisType この経路で、囲むメソッドを実行しているオブジェクトの実行時クラス（{@code new} された型まで
+     *                 追えたもの。{@link #exactReceiverTypeOf}）。分からなければ null
+     */
+    public Resolution resolveOnPath(int edgeIndex, DataflowContext ctx, String thisType) {
         Resolution res = resolve(edgeIndex);
         int calleeId = graph.calleeOf(edgeIndex);
+
+        // 実行時クラスそのものが分かっているなら、ほかのどの材料より先に使う（推定ではなく JVM と同じ選択になる）
+        if (res.isMultiple() && thisType != null && graph.bindKindOf(edgeIndex) == BindKind.VIRTUAL
+                && callsOnSameObject(edgeIndex)) {
+            int impl = graph.selection().implementationOf(thisType, calleeId);
+            if (impl >= 0) {
+                res = Resolution.single(impl, Resolution.DATAFLOW_THIS);
+            }
+        }
 
         // 経路が分かってから、利用者が与えた条件（段3）をもう一度試す。
         // ファクトリに渡すキーが呼び出し元から引数で渡ってくる形は、経路が決まって初めて値が分かる
@@ -355,6 +379,72 @@ public final class CallResolver {
             }
         }
         return res;
+    }
+
+    /**
+     * その辺が、囲むメソッドを実行しているのと<b>同じオブジェクト</b>への呼び出しか（{@code m()} / {@code this.m()} /
+     * {@code super.m()}）。経路上の this の実行時クラス・コンストラクタ実引数を、呼び出し先へ引き継いでよいかの判定に使う。
+     *
+     * <p>レシーバの由来が this（{@link RecvKind#THIS}）というだけでは足りない。内部クラスの中の単純名の呼び出し
+     * {@code m()} は、m が外側のクラスのメンバなら外側のインスタンス（{@code Outer.this.m()}）への呼び出しで、
+     * 別のオブジェクトである。呼び出しを修飾する型（JLS 13.1。単純名なら m をメンバに持つ最も内側の囲む型）が
+     * 囲むメソッドを宣言した型のときだけ、同じオブジェクトとみなす。修飾する型が書かれていない（宣言した型と同じ）
+     * 辺は、宣言した型が囲むメソッドの型と同じか {@code java.lang.Object}（どの型もメンバに持つ）のとき。
+     * {@code super.m()} は必ず同じオブジェクトなので、修飾する型（親の型）は見ない
+     */
+    public boolean callsOnSameObject(int edgeIndex) {
+        if (graph.recvKindOf(edgeIndex) != RecvKind.THIS) {
+            return false;
+        }
+        if (graph.bindKindOf(edgeIndex) == BindKind.SUPER) {
+            return true;
+        }
+        String callerType = methods.typeFqn(graph.callerOf(edgeIndex));
+        String q = graph.qualifierOf(edgeIndex);
+        if (q != null) {
+            return q.equals(callerType);
+        }
+        String declType = methods.typeFqn(graph.calleeOf(edgeIndex));
+        return declType.equals(callerType) || "java.lang.Object".equals(declType);
+    }
+
+    /**
+     * その呼び出しのレシーバの実行時クラスが、{@code new} された型まで追えていれば、その型。追えていなければ null。
+     * 呼び出し先の段の「this の実行時クラス」になる（{@link #resolveOnPath(int, DataflowContext, String)}）。
+     *
+     * <p>返すのは、型が「その型そのもの」と言えるものだけ: 同じメソッドの中の {@code new}
+     * （{@link Resolution#LOCAL_NEW} / {@code LOCAL_NEW_MULTI}。{@code target} を選ぶ型が 1 つのとき）と、
+     * レシーバの値を追って {@code new} に届いたもの（その場の {@code new}・ファクトリの戻り値・引数・フィールド）。
+     * 後者は実装をどの段で決めたかを問わない（上書きが無くて段 0 で決まった {@code new A().run()} も A）。
+     * 型の上限（{@code DATAFLOW_DECLARED_TYPE}・{@code SINGLE_IMPL}）、DI の Bean 定義（プロキシや部分型が
+     * ありうる）、利用者の規則・拡張は「その型かその部分型」までしか言えないので、実装をそれで決めていても
+     * ここでは使わない（部分型の上書きを落とさない側）。抽象クラス・インターフェース・ソースに無い型も返さない
+     */
+    public String exactReceiverTypeOf(int edgeIndex, DataflowContext ctx, Resolution res, int target) {
+        int calleeId = graph.calleeOf(edgeIndex);
+        String label = res.label();
+        String type = null;
+        if (Resolution.LOCAL_NEW.equals(label) || Resolution.LOCAL_NEW_MULTI.equals(label)) {
+            for (Hint h : graph.hintsOf(edgeIndex)) {
+                if (!HintFact.KIND_NEW.equals(h.kind())
+                        || graph.selection().implementationOf(h.value(), calleeId) != target) {
+                    continue;
+                }
+                if (type != null && !type.equals(h.value())) {
+                    return null;   // 同じ実装を選ぶ型が 2 つある。どちらかは決まらない
+                }
+                type = h.value();
+            }
+        } else if (!res.isMultiple() && dataflow.enabled()) {
+            // 実装をどの段で決めたかは問わない（上書きが無くて段 0 で決まった new A().run() も、実行時クラスは A）。
+            // 見るのはレシーバの値だけで、new まで追えなければ null のまま
+            int recv = graph.recvNode(edgeIndex);
+            type = (recv == ValueStore.NONE) ? null : dataflow.concreteTypeOf(recv, ctx);
+            if (type != null && graph.selection().implementationOf(type, calleeId) != target) {
+                type = null;
+            }
+        }
+        return (type != null && graph.hierarchy.kindOf(type) == jche.cache.TypeFact.CONCRETE) ? type : null;
     }
 
     /**

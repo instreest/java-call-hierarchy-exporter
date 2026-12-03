@@ -52,6 +52,19 @@ final class PathFrame {
      * ラムダ以外の段では null
      */
     long[] captured;
+    /**
+     * この段へ降りてきた辺（{@link jche.graph.CallGraph} のエッジの番号）。CSV の invoked-method / descriptor /
+     * invocation-mode 列は、この辺の「ソースに書いた呼び出し」から作る。起点の段は -1
+     */
+    int edge = -1;
+    /** 書いた呼び出しからこの段のメソッドへどう届いたか（edge-kind 列。{@link EdgeKind}）。起点の段だけ null */
+    String edgeKind;
+    /**
+     * この経路で、この段のメソッドを実行しているオブジェクトの実行時クラス（{@code new} された型まで追えたもの）。
+     * 分からなければ null。レシーバが this の呼び出しは、この型からそのまま実装を選ぶ
+     * （{@link jche.graph.CallResolver#resolveOnPath(int, DataflowContext, String)}）。CSV には出さない
+     */
+    String thisType;
     /** この段で経路から分かっていること（{@link #set} で作る。無ければ null） */
     private DataflowContext context;
 
@@ -71,6 +84,9 @@ final class PathFrame {
         this.ctorArgs = ctorArgs;
         this.ctorOwner = ctorOwner;
         this.captured = captured;
+        this.edge = -1;
+        this.edgeKind = null;
+        this.thisType = null;
         this.context = DataflowContext.of(params, ctorArgs, ctorOwner, captured);
     }
 

@@ -252,6 +252,7 @@ return switch (key) {
 | — | `DATAFLOW_PARAM` | 呼び出し元から渡された引数を経路上で追跡して特定（経路ごとに判定するため段の外） |
 | — | `DATAFLOW_FIELD` | コンストラクタ注入されたフィールドを経路上で追跡して特定（同上） |
 | — | `DATAFLOW_DECLARED_TYPE` | 経路上で渡された値の**宣言の型**（具象クラスの型で宣言したフィールド・引数）の部分型に候補を絞ったら 1 つに定まった（同上。[declared-type-narrowing-qa.md](declared-type-narrowing-qa.md)） |
+| — | `DATAFLOW_THIS` | 経路上で持ち回った this の実行時クラス（`new` された型まで追えたもの）から、継承したメソッドの中の this への呼び出しを特定（同上。[call-hierarchy-semantic-columns-qa.md](call-hierarchy-semantic-columns-qa.md)） |
 | — | `DATAFLOW_LAMBDA` | ラムダ式・メソッド参照から特定（同上。下記） |
 | 5 | `SPRING_DI` / `SPRING_DI_QUALIFIER` | DI コンテナ（Spring）の Bean 定義で候補が 1 つに定まった。`SPRING_DI_QUALIFIER` は `@Qualifier` / `@Resource(name=...)` の Bean 名で定まった（[docs/spring-di-qa.md](spring-di-qa.md)） |
 | 6 | `CHA` | 候補が複数のまま（低確度） |
@@ -261,7 +262,7 @@ return switch (key) {
 | — | `EXTERNAL_GUESS` | クラスパス不足で型解決できず、`import` から型名を推定した（**未検証**） |
 | — | `LAMBDA` | ラムダ／メソッド参照による実装があり、どれが実行されるかは未特定。`resolved-by` 列でだけ使う言い換えで、必ず `UNEXPANDED:LAMBDA` の形で出る |
 
-`DATAFLOW_PARAM` / `DATAFLOW_FIELD` / `DATAFLOW_DECLARED_TYPE` / `DATAFLOW_LAMBDA` は経路ごとに判定するので段の外に置いている。
+`DATAFLOW_PARAM` / `DATAFLOW_FIELD` / `DATAFLOW_DECLARED_TYPE` / `DATAFLOW_THIS` / `DATAFLOW_LAMBDA` は経路ごとに判定するので段の外に置いている。
 ライブラリ呼び出し規則（段 3 の `CALL_RULE`）は拡張より先、データフロー（段 4）や Spring の判定（段 5）より先に効く。
 
 ---

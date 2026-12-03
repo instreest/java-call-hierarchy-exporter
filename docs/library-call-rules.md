@@ -21,11 +21,12 @@
 文章で書けます。ツールはこのライブラリ呼び出し規則を持ち、jar の中を読まずに `start` の先へ辺を張ります。
 
 ```csv
-at fx.lambda.Starter.viaThread(Starter.java:20),Starter.Job.run,RESOLVED:CALLBACK,1,Starter.viaThread,Starter.Job.run,[RESOLVED:CALLBACK] rule: Thread#start() calls run()
-at fx.lambda.Starter$Job.run(Starter.java:50),OrderDaoImpl.findById,UNEXPANDED:CHA,2,Starter.viaThread,Starter.Job.run,OrderDaoImpl.findById,[UNEXPANDED:CHA] 2 candidates: field
+at fx.lambda.Starter.viaThread(Starter.java:20),src,Thread.start,()V,invokevirtual,CALLBACK,Starter.Job.run,RESOLVED:CALLBACK,[RESOLVED:CALLBACK] rule: Thread#start() calls run(),1,Starter.viaThread,Starter.Job.run
+at fx.lambda.Starter$Job.run(Starter.java:50),src,Dao.findById,(J)Ljava/lang/Object;,invokeinterface,DIRECT,OrderDaoImpl.findById,UNEXPANDED:CHA,[UNEXPANDED:CHA] 2 candidates: field,2,Starter.viaThread,Starter.Job.run,OrderDaoImpl.findById
 ```
 
-`caller` 列は `start()` を呼んでいる行、`callee` 列は呼び戻される側です。呼び出し先（`Thread.start`）自身の行が
+`caller` 列は `start()` を呼んでいる行、`invoked-method` 列は書いてある呼び出し（`Thread.start`）、`implementation` 列は呼び戻される側で、
+規則で繋いだ行は `edge-kind` 列が `CALLBACK` になります。呼び出し先（`Thread.start`）自身の行が
 出ている（`java.**` を除外していない）場合は、その次に並びます。`exclude.packages` で `java.**` を
 除外していても、規則で繋いだ先は辿ります。
 

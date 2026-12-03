@@ -61,6 +61,68 @@ final class BindingNames {
     }
 
     /**
+     * メソッドの宣言のメソッドディスクリプタ（JVMS 4.3.3。{@code (Ljava/lang/String;I)V}）。クラスファイルの
+     * メソッド参照が持つ、JVM が実装を探すキーで、引数と戻り値の型の消去（JLS 4.6）を 2 進の名前（JLS 13.1）で書く。
+     * 求められなければ空。
+     *
+     * <p>空にするもの: コンストラクタ（内部クラスの外側のインスタンス・enum の name/ordinal・ローカルクラスが
+     * 取り込んだ変数のような、コンパイラが足す引数がバインディングに無く、クラスファイルのディスクリプタと合わない）、
+     * 型解決に失敗した型を含むもの（JDT が単純名から作った無い型のパッケージは、一緒に渡したファイルの組で変わる。
+     * {@link #qualifiedNameOf}）、2 進の名前が無い型（到達しないコードのローカルクラス）を含むもの。
+     * シグネチャ多相のメソッド（{@code MethodHandle#invoke}。JLS 15.12.3）は、クラスファイルでは呼び出し箇所の
+     * 実引数の型で作ったディスクリプタになるが、ここは宣言のまま書く
+     */
+    static String descriptorOf(IMethodBinding b) {
+        if (b == null) {
+            return "";
+        }
+        IMethodBinding decl = b.getMethodDeclaration();
+        if (decl == null) {
+            decl = b;
+        }
+        if (decl.isConstructor()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(48).append('(');
+        for (ITypeBinding p : decl.getParameterTypes()) {
+            if (!appendFieldDescriptor(sb, p)) {
+                return "";
+            }
+        }
+        sb.append(')');
+        return appendFieldDescriptor(sb, decl.getReturnType()) ? sb.toString() : "";
+    }
+
+    /** 型 1 つのディスクリプタ（JVMS 4.3.2。void も）を足す。書けない型なら false */
+    private static boolean appendFieldDescriptor(StringBuilder sb, ITypeBinding t) {
+        if (t == null) {
+            return false;
+        }
+        if (t.isArray()) {
+            // 配列の getErasure は自分自身を返すので、要素の型を消去する
+            sb.append("[".repeat(t.getDimensions()));
+            t = t.getElementType();
+            if (t == null) {
+                return false;
+            }
+        }
+        ITypeBinding erased = erasureOf(t);
+        if (erased.isRecovered() || erased.isNullType()) {
+            return false;
+        }
+        String binary = erased.getBinaryName();
+        if (binary == null || binary.isEmpty()) {
+            return false;
+        }
+        if (erased.isPrimitive()) {
+            sb.append(binary);          // I / J / Z / V …
+        } else {
+            sb.append('L').append(binary.replace('.', '/')).append(';');
+        }
+        return true;
+    }
+
+    /**
      * JDT が単純名から作った無い型（{@link #qualifiedNameOf}）の名前に付ける頭。{@code ?.Template} のように書く。
      * {@code ?} は Java の名前に使えない文字なので、本物の型の名前（特に無名パッケージの型 {@code Template}）とは重ならない
      */

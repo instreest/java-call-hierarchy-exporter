@@ -201,8 +201,9 @@ import java.util.Set;
  *   O  記号  上書き先のキー(;区切り)                          {@link OverrideFact}。D 行より後
  *   V  typeFqn  fieldName  mods  declType  アノテーション      {@link FieldDeclFact}
  *   C  呼び出し元の記号  呼び出し先の記号  callLine  calleeMods  recvKind  lambdaDepth  qualifier
- *      recv  args  guard  hints                              {@link CallEdgeFact} と、その呼び出し箇所の値
- *                                                          （{@link CallSiteValues.Row}）
+ *      recv  args  guard  hints  descriptor                  {@link CallEdgeFact} と、その呼び出し箇所の値
+ *                                                          （{@link CallSiteValues.Row}）。最後の列は呼び出し先の
+ *                                                          メソッドディスクリプタ（JVMS 4.3.3）
  *   U  line  呼び出し元の記号  expr  reason  candidate  recvKind  lambdaDepth  recv  args  guard  hints
  *                                                          {@link UnresolvedCallFact} と、その呼び出し箇所の値。
  *                                                          C 行と U 行はソース上の順のまま混ざって並ぶ
@@ -520,9 +521,14 @@ public final class CacheFormat {
      *   <li>v47 C 行・U 行の呼び出し箇所の行番号（callLine）を、メソッド呼び出し（{@code a.b()} / {@code super.b()}）では式の先頭の
      *       行ではなく、メソッド名の末尾の行（javac が行番号表に書く {@code (} の行）にした。複数行にまたがる連鎖
      *       {@code a\n.b()\n.c()} の各呼び出しが、スタックトレースと同じ行になる（{@code docs/call-hierarchy-columns-qa.md}）</li>
+     *   <li>v48 C 行の最後に呼び出し先のメソッドディスクリプタ（JVMS 4.3.3）を足し、calleeMods に、修飾する型が
+     *       インターフェースの呼び出し（{@code viainterface}）・メソッド参照から張った辺（{@code methodref}）・
+     *       {@code this(...)} / {@code super(...)}（{@code ctorinvocation}）の語を足した。出力の {@code descriptor} /
+     *       {@code invocation-mode} 列と、経路上の this の実行時クラスの持ち回りが読む
+     *       （{@code docs/call-hierarchy-semantic-columns-qa.md}）</li>
      * </ul>
      */
-    public static final String VERSION = "jche-cache-v47";
+    public static final String VERSION = "jche-cache-v48";
 
     // 行の種別（各行の先頭1文字）
     public static final char ROW_SOURCES = 'T';

@@ -8,9 +8,9 @@ import jche.util.Names;
  *
  * <pre>
  *   C  呼び出し元の記号  呼び出し先の記号  callLine  calleeMods  recvKind  lambdaDepth  qualifier
- *      recv  args  guard  hints
+ *      recv  args  guard  hints  descriptor
  * </pre>
- * 記号はブロックの記号表（{@link SymbolTable}）の番号。末尾の 4 列はこの呼び出し箇所の値
+ * 記号はブロックの記号表（{@link SymbolTable}）の番号。recv から hints の 4 列はこの呼び出し箇所の値
  * （{@link CallSiteValues.Row}）。
  *
  * @param caller      呼び出し元
@@ -27,16 +27,22 @@ import jche.util.Names;
  *                    親の {@code Greeter} で宣言されているとき {@code Plain}。実行時に動くのは
  *                    この型の部分型の実装に限られる（JLS 15.12.4.4）ので、読み手は CHA の候補をここから引く。
  *                    式の静的な型という構文上の事実（v29）
+ * @param descriptor  呼び出し先の宣言のメソッドディスクリプタ（JVMS 4.3.3。{@code (Ljava/lang/String;I)V}）。
+ *                    クラスファイルのメソッド参照が持つ、JVM が実装を探すキー（名前と組）。引数と戻り値の型の消去を
+ *                    2 進の名前で書く。求められないとき（型解決に失敗した型を含む・コンストラクタ・こちらで作った
+ *                    辺）は空（v48）
  *
  * <p>レシーバと実引数の出所・囲む条件分岐・new の証拠は<b>値</b>なので、この record には無い。
  * {@link CallSiteValues} が持ち、同じ行の末尾に書く（{@link #toRow}）。
  */
 public record CallEdgeFact(MethodRef caller, MethodRef callee, int callLine, String calleeMods,
-                           char recvKind, int lambdaDepth, String qualifier) implements CallSite {
+                           char recvKind, int lambdaDepth, String qualifier, String descriptor)
+        implements CallSite {
 
     public CallEdgeFact {
         calleeMods = (calleeMods == null) ? "" : calleeMods;
         qualifier = (qualifier == null) ? "" : qualifier;
+        descriptor = (descriptor == null) ? "" : descriptor;
     }
 
     @Override
@@ -47,7 +53,7 @@ public record CallEdgeFact(MethodRef caller, MethodRef callee, int callLine, Str
         String[] v = values.toColumns();
         return CacheFormat.joinRow("C", callerSym, calleeSym,
                 String.valueOf(callLine), calleeMods, String.valueOf(recvKind),
-                String.valueOf(lambdaDepth), qualifier, v[0], v[1], v[2], v[3]);
+                String.valueOf(lambdaDepth), qualifier, v[0], v[1], v[2], v[3], descriptor);
     }
 
     /**
@@ -72,6 +78,7 @@ public record CallEdgeFact(MethodRef caller, MethodRef callee, int callLine, Str
         }
         return new CallEdgeFact(caller, callee, callLine, CacheFormat.columnAt(cols, 4),
                 RecvKind.parse(CacheFormat.columnAt(cols, 5)),
-                Names.parseIntOr(CacheFormat.columnAt(cols, 6), 0), CacheFormat.columnAt(cols, 7));
+                Names.parseIntOr(CacheFormat.columnAt(cols, 6), 0), CacheFormat.columnAt(cols, 7),
+                CacheFormat.columnAt(cols, CacheFormat.CALL_VALUES_COLUMN + 4));
     }
 }

@@ -366,7 +366,7 @@ public class CallHierarchyExporter {
             rows = walker.walkAll(entries);
             if (config.dataflowEnabled && walker.anyDataflowHits()) {
                 Log.info(Messages.format("exporter.dataflowHits", walker.newHits(), walker.factoryHits(),
-                        walker.paramHits(), walker.fieldHits(), walker.declaredTypeHits()));
+                        walker.paramHits(), walker.fieldHits(), walker.declaredTypeHits(), walker.thisHits()));
             }
             if (walker.callbackHits() > 0) {
                 Log.info(Messages.format("exporter.callbackHits", walker.callbackHits()));

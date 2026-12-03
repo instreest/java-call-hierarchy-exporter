@@ -42,6 +42,40 @@ public final class CallGraph {
     int[] callLines;    // 長さ = エッジ数
     byte[] bindKinds;   // 長さ = エッジ数。束縛の種別（BindKind）
     byte[] recvKinds;   // 長さ = エッジ数。レシーバの由来（RecvKind）
+    /** 長さ = エッジ数。呼び出しの形の印（{@link #FLAG_VIA_INTERFACE} など。C 行の calleeMods から） */
+    byte[] edgeFlags;
+
+    /** 呼び出しを修飾する型（JLS 13.1）がインターフェース（javac が invokeinterface にする） */
+    static final byte FLAG_VIA_INTERFACE = 1;
+    /** 呼び出し式ではなくメソッド参照から張った辺（クラスファイルでは invokedynamic） */
+    static final byte FLAG_METHOD_REF = 2;
+    /** {@code this(...)} / {@code super(...)}（暗黙の {@code super()} も）。同じオブジェクトの別のコンストラクタ */
+    static final byte FLAG_CTOR_INVOCATION = 4;
+    /** ラムダ式を作った箇所から、その本体（合成メソッド）へ張った辺（クラスファイルでは invokedynamic） */
+    static final byte FLAG_LAMBDA_CREATION = 8;
+    /** 呼び出し先が static（private static は束縛の種類が PRIVATE になるので、命令を決めるために別に持つ） */
+    static final byte FLAG_STATIC = 16;
+
+    /** C 行の calleeMods から、エッジの印を作る */
+    static byte edgeFlagsOf(String calleeMods) {
+        int flags = 0;
+        if (jche.cache.ModifierTokens.has(calleeMods, jche.cache.ModifierTokens.VIA_INTERFACE)) {
+            flags |= FLAG_VIA_INTERFACE;
+        }
+        if (jche.cache.ModifierTokens.has(calleeMods, jche.cache.ModifierTokens.METHOD_REF)) {
+            flags |= FLAG_METHOD_REF;
+        }
+        if (jche.cache.ModifierTokens.has(calleeMods, jche.cache.ModifierTokens.CTOR_INVOCATION)) {
+            flags |= FLAG_CTOR_INVOCATION;
+        }
+        if (jche.cache.ModifierTokens.has(calleeMods, jche.cache.ModifierTokens.LAMBDA)) {
+            flags |= FLAG_LAMBDA_CREATION;
+        }
+        if (jche.cache.ModifierTokens.has(calleeMods, "static")) {
+            flags |= FLAG_STATIC;
+        }
+        return (byte) flags;
+    }
 
     /**
      * エッジごとの、呼び出しを修飾する型（JLS 13.1。C 行の qualifier）。-1 なら宣言した型と同じ。
@@ -241,6 +275,31 @@ public final class CallGraph {
     /** 束縛の種別（{@link BindKind}） */
     public char bindKindOf(int edgeIndex) {
         return (char) bindKinds[edgeIndex];
+    }
+
+    /** 呼び出しを修飾する型（JLS 13.1）がインターフェースか（javac が invokeinterface にする呼び出し） */
+    public boolean viaInterface(int edgeIndex) {
+        return (edgeFlags[edgeIndex] & FLAG_VIA_INTERFACE) != 0;
+    }
+
+    /** 呼び出し式ではなく、メソッド参照（{@code obj::m} など）から張った辺か */
+    public boolean isMethodRef(int edgeIndex) {
+        return (edgeFlags[edgeIndex] & FLAG_METHOD_REF) != 0;
+    }
+
+    /** {@code this(...)} / {@code super(...)}（暗黙の {@code super()} も）の辺か。{@code new} の辺は false */
+    public boolean isCtorInvocation(int edgeIndex) {
+        return (edgeFlags[edgeIndex] & FLAG_CTOR_INVOCATION) != 0;
+    }
+
+    /** 呼び出し先が static のメソッドか（クラスファイルでは invokestatic） */
+    public boolean isStaticCall(int edgeIndex) {
+        return (edgeFlags[edgeIndex] & FLAG_STATIC) != 0;
+    }
+
+    /** ラムダ式を作った箇所から、その本体（合成メソッド）へ張った辺か */
+    public boolean isLambdaCreation(int edgeIndex) {
+        return (edgeFlags[edgeIndex] & FLAG_LAMBDA_CREATION) != 0;
     }
 
     /** レシーバの由来（jche.cache.RecvKind） */
@@ -451,6 +510,43 @@ public final class CallGraph {
             }
         }
         return bestIndex;
+    }
+
+    /**
+     * declFile が属するソースフォルダ（この実行の project.root からの相対パス。区切りは {@code /}）。
+     * project.root そのものがソースフォルダなら {@code .}、不明なら空文字列。出力の location 列に使う
+     */
+    public String sourceFolderOf(String declFile) {
+        int i = sourceFolderIndexOf(declFile);
+        if (i == Integer.MAX_VALUE) {
+            return "";
+        }
+        String folder = sourceFolderOrder.get(i);
+        return folder.isEmpty() ? "." : folder;
+    }
+
+    /**
+     * 型の完全修飾名から、パッケージを除いた名前（入れ子の型は {@code Outer.Inner}）。出力の表記用。
+     * ソースに宣言のある型はパッケージ（H 行）で切る。ソースに無い型（jar の型）はパッケージが分からないので、
+     * 大文字で始まる最初の要素から後ろとみなす（Java の命名の慣習。当たらなければ最後の要素）
+     */
+    public String simpleTypeNameOf(String typeFqn) {
+        if (hierarchy.contains(typeFqn)) {
+            String pkg = hierarchy.packageOf(typeFqn);
+            return (!pkg.isEmpty() && typeFqn.startsWith(pkg + ".")) ? typeFqn.substring(pkg.length() + 1) : typeFqn;
+        }
+        int from = 0;
+        while (from < typeFqn.length()) {
+            if (Character.isUpperCase(typeFqn.codePointAt(from))) {
+                return typeFqn.substring(from);
+            }
+            int dot = typeFqn.indexOf('.', from);
+            if (dot < 0) {
+                break;
+            }
+            from = dot + 1;
+        }
+        return typeFqn.substring(typeFqn.lastIndexOf('.') + 1);
     }
 
     // --- 構築時にだけ使う ---

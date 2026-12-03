@@ -73,6 +73,10 @@ public final class ExternalUsageScanner {
     private final CallGraph graph;
     private final MethodTable methods;
     private final CallHierarchyCsvWriter out;
+    /** location 列の基準（jar のあるフォルダをここからの相対パスで書く） */
+    private final Path projectRoot;
+    /** 走査中の jar があるフォルダ（location 列）。jar の中の jar も、外側の jar のフォルダ */
+    private String jarFolder = "";
     private final Stats stats = new Stats();
     /** 自分の型かどうかの判定に使う（H行から得た、ソース上に宣言のある型） */
     private final Set<String> ourTypes;
@@ -86,8 +90,9 @@ public final class ExternalUsageScanner {
      */
     private static final int MAX_NESTING = 8;
 
-    private ExternalUsageScanner(CallGraph graph, CallHierarchyCsvWriter out) {
+    private ExternalUsageScanner(CallGraph graph, Path projectRoot, CallHierarchyCsvWriter out) {
         this.graph = graph;
+        this.projectRoot = projectRoot;
         this.methods = graph.methods();
         this.out = out;
         this.ourTypes = graph.hierarchy().typeNames();
@@ -98,7 +103,7 @@ public final class ExternalUsageScanner {
             throws IOException {
         List<Path> jars = collectJars(config.externalLibraryFolders);
         Log.info(Messages.format("external.jarCount", jars.size()));
-        ExternalUsageScanner scanner = new ExternalUsageScanner(graph, out);
+        ExternalUsageScanner scanner = new ExternalUsageScanner(graph, config.projectRoot, out);
         for (Path jar : jars) {
             scanner.scanJar(jar);
         }
@@ -107,6 +112,7 @@ public final class ExternalUsageScanner {
 
     private void scanJar(Path jarPath) throws IOException {
         String jarName = jarPath.getFileName().toString();
+        jarFolder = folderOf(jarPath);
         try (JarFile jar = new JarFile(jarPath.toFile())) {
             Enumeration<JarEntry> entries = jar.entries();
             while (entries.hasMoreElements()) {
@@ -193,6 +199,26 @@ public final class ExternalUsageScanner {
         return name.endsWith(".class") || isArchiveName(name);
     }
 
+    /**
+     * jar があるフォルダを project.root からの相対パス（区切りは {@code /}）で返す。project.root そのものなら {@code .}。
+     * jar はクラスローダーではなくファイルとして読んでいるので、場所はそのまま分かる。
+     * 相対パスにできない（Windows でドライブが違う）ときは絶対パス
+     */
+    private String folderOf(Path jarPath) {
+        Path folder = jarPath.toAbsolutePath().normalize().getParent();
+        if (folder == null) {
+            return "";
+        }
+        Path root = projectRoot.toAbsolutePath().normalize();
+        String rel;
+        try {
+            rel = root.relativize(folder).toString();
+        } catch (IllegalArgumentException e) {
+            rel = folder.toString();
+        }
+        return rel.isEmpty() ? "." : rel.replace('\\', '/');
+    }
+
     /** 走査対象のアーカイブか。war / ear は「jar を内包する jar」なので同じ扱い */
     private static boolean isArchiveName(String name) {
         return name.endsWith(".jar") || name.endsWith(".war") || name.endsWith(".ear");
@@ -207,15 +233,16 @@ public final class ExternalUsageScanner {
         for (ClassFileRefs.CallSite site : refs.callSites) {
             String caller = CallHierarchyCsvWriter.stackTrace(refs.thisClass, site.callerMethod(),
                     refs.sourceFile, site.line());
-            scanRef(site.callee(), caller, jarName);
+            scanRef(site.callee(), site.instruction(), caller, jarName);
         }
         for (ClassFileRefs.MethodEntry r : refs.unlocatedRefs) {
-            scanRef(r, refs.thisClass, jarName);
+            scanRef(r, "", refs.thisClass, jarName);
         }
     }
 
     /** 参照先 1 件を自分のメソッドと照合し、一致すれば行にする */
-    private void scanRef(ClassFileRefs.MethodEntry r, String caller, String jarName) throws IOException {
+    private void scanRef(ClassFileRefs.MethodEntry r, String instruction, String caller, String jarName)
+            throws IOException {
         String owner = r.ownerFqn();
         if (!isOurType(owner)) {
             return;   // JDKや第三者ライブラリへの参照は対象外
@@ -224,7 +251,7 @@ public final class ExternalUsageScanner {
         int id = resolveRef(owner, sig);
         if (id >= 0) {
             String kind = methods.typeFqn(id).equals(normalize(owner)) ? "EXACT" : "INHERITED";
-            out.writeExternalUsageRow(caller, methods.shortLabel(id),
+            out.writeExternalUsageRow(caller, jarFolder, invokedLabel(r), r.descriptor(), instruction,
                     methods.shortLabel(id), jarName, kind);
             if (refCount[id]++ == 0) {
                 stats.usedMethods++;
@@ -242,9 +269,8 @@ public final class ExternalUsageScanner {
             // 版違いであり、生成箇所として表記できないので未照合に数える
             String typeFqn = normalize(owner);
             String simple = Names.simpleOf(typeFqn);
-            out.writeExternalUsageRow(caller,
-                    typeFqn + "." + simple + "()", simple + "." + simple,
-                    jarName, "MISSING_NOARG_CTOR");
+            out.writeExternalUsageRow(caller, jarFolder, invokedLabel(r), r.descriptor(), instruction,
+                    simple + "." + simple, jarName, "MISSING_NOARG_CTOR");
             stats.missingNoArgCtors++;
         } else {
             // 自分の型への参照なのに一致するメソッドが無い。
@@ -254,6 +280,17 @@ public final class ExternalUsageScanner {
         }
     }
 
+
+    /**
+     * invoked-method 列。{@code .class} のメソッド参照の「クラスの単純名.メソッド名」。
+     * 自分の型への参照しか行にしないので、単純名はソースのパッケージで切れる。コンストラクタは
+     * ほかの行（{@link MethodTable#shortLabel}）と同じくクラスの単純名を名前にする
+     */
+    private String invokedLabel(ClassFileRefs.MethodEntry r) {
+        String type = graph.simpleTypeNameOf(normalize(r.ownerFqn()));
+        String name = MethodRef.CONSTRUCTOR.equals(r.name()) ? type.substring(type.lastIndexOf('.') + 1) : r.name();
+        return type + "." + name;
+    }
 
     /** 内部クラスは bytecode が Outer$Inner、JDT側が Outer.Inner なので両方で照合する */
     private static String normalize(String owner) {

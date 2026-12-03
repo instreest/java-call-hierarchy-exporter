@@ -14,6 +14,7 @@ import java.util.Set;
 import jche.cache.ModifierTokens;
 import jche.cache.Origin;
 import jche.cache.RecvKind;
+import jche.cache.TypeFact;
 import jche.config.Config;
 import jche.config.PackagePattern;
 import jche.framework.GeneratedImpl;
@@ -175,6 +176,8 @@ public final class StreamingTreeWalker {
     private long newHits;
     /** 経路で渡ってきた値の宣言の型（実行時の型の上限）で 1 つに絞れた件数（{@link Resolution#DATAFLOW_DECLARED_TYPE}） */
     private long declaredTypeHits;
+    /** this の実行時クラスを持ち回って実装を 1 件に決めた呼び出しの数（{@link PathFrame#thisType}） */
+    private long thisHits;
     /** 条件分岐の静的解析で「この経路では呼ばれない」と判定して打ち切った件数 */
     private long prunedCalls;
     /** 絞れなかった呼び出しから作る、ライブラリ呼び出し規則のひな形 */
@@ -269,6 +272,10 @@ public final class StreamingTreeWalker {
         return declaredTypeHits;
     }
 
+    public long thisHits() {
+        return thisHits;
+    }
+
     /** 規則で呼び戻される側へ繋いだ件数 */
     public long callbackHits() {
         return callbackHits;
@@ -318,7 +325,7 @@ public final class StreamingTreeWalker {
 
     /** データフローで具象クラスを1件でも特定したか（ログを出すかの判定用） */
     public boolean anyDataflowHits() {
-        return factoryHits > 0 || paramHits > 0 || fieldHits > 0 || newHits > 0 || declaredTypeHits > 0;
+        return factoryHits > 0 || paramHits > 0 || fieldHits > 0 || newHits > 0 || declaredTypeHits > 0 || thisHits > 0;
     }
 
     /** 条件分岐の打ち切りが理由で階層CSVに出なかったことを表す文言 */
@@ -434,7 +441,7 @@ public final class StreamingTreeWalker {
                 return;
             }
             int declaredCallee = graph.calleeOf(e);
-            Resolution res = resolver.resolveOnPath(e, path[depth].context());
+            Resolution res = resolver.resolveOnPath(e, path[depth].context(), path[depth].thisType);
             countHits(res);
 
             // この呼び出しを囲む条件が、この経路では成立しないと言い切れるか。
@@ -473,6 +480,7 @@ public final class StreamingTreeWalker {
                 }
                 long[] targetParams = bindArguments(e, depth, target, declaredCallee, res);
                 long[] targetCtorArgs = bindConstructorArguments(e, depth, target);
+                String targetThis = thisTypeFor(e, depth, target, res);
 
                 if (unreachable != null) {
                     // 打ち切った呼び出し自体は行になるが、その先の階層は消える。
@@ -483,7 +491,7 @@ public final class StreamingTreeWalker {
                 // 条件で打ち切る呼び出しと候補の行（降りる場合も）は、事実を残すため行のまま出す
                 if (expand && !multi && methods.isLambdaBody(target)
                         && !onCurrentPath(target, depth)) {
-                    collapseInto(depth, target, targetParams, targetCtorArgs, collapsed);
+                    collapseInto(depth, target, targetParams, targetCtorArgs, targetThis, collapsed);
                     continue;
                 }
                 if (isExcluded(target)) {
@@ -492,7 +500,7 @@ public final class StreamingTreeWalker {
                     // 経路上（読み飛ばし中の除外メソッドを含む）へ戻る辺は循環なので降りない。
                     // この経路で呼ばれない呼び出しは、除外ノードの先も辿らない
                     if (unreachable == null && !onCurrentPath(target, depth)) {
-                        skipThrough(depth, target, targetParams, targetCtorArgs);
+                        skipThrough(depth, target, targetParams, targetCtorArgs, targetThis);
                     }
                     continue;
                 }
@@ -518,6 +526,9 @@ public final class StreamingTreeWalker {
                         // （docs/lambda-expansion-qa.md の Q10）
                         capturedTypesFor(depth, target));
                 path[depth + 1].mainSeen = path[depth].mainSeen || scope.isMain(target);
+                path[depth + 1].edge = e;
+                path[depth + 1].edgeKind = edgeKindOf(e, target, res);
+                path[depth + 1].thisType = targetThis;
 
                 // コンストラクタ呼び出しそのものは行にしない。
                 // 「new したこと」自体より「その先で何を呼んでいるか」が知りたいため。
@@ -560,13 +571,13 @@ public final class StreamingTreeWalker {
             }
             callbackHits++;
             if (!match.isMultiple() && methods.isLambdaBody(target) && !onCurrentPath(target, depth)) {
-                collapseInto(depth, target, null, null, collapsed);
+                collapseInto(depth, target, null, null, lambdaThisType(depth, target), collapsed);
                 continue;
             }
             if (isExcluded(target)) {
                 markAbsent(target, ABSENT_EXCLUDED);
                 if (!onCurrentPath(target, depth)) {
-                    skipThrough(depth, target, null, null);
+                    skipThrough(depth, target, null, null, null);
                 }
                 continue;
             }
@@ -596,6 +607,10 @@ public final class StreamingTreeWalker {
                     note + " rule: " + match.rule(), resolvedBy,
                     null, null, null, null);
             path[depth + 1].mainSeen = path[depth].mainSeen || scope.isMain(target);
+            path[depth + 1].edge = e;
+            path[depth + 1].edgeKind = EdgeKind.CALLBACK;
+            // 呼び戻すのは jar の中のコードで、どのオブジェクトに対してかはこの経路から分からない
+            path[depth + 1].thisType = lambdaThisType(depth, target);
             emit(depth + 1);
             // 上限を超えて候補を並べただけの行は、通常の CHA と同じくその先へ降りない（候補数^深さ で爆発するため）
             if (!cycle && (!match.isMultiple() || within)) {
@@ -614,7 +629,7 @@ public final class StreamingTreeWalker {
      * 別のメソッドが実行するラムダも、実行するメソッドの直下に出す。
      */
     private void collapseInto(int depth, int target, long[] targetParams, long[] targetCtorArgs,
-                              CollapseSeen seen) throws IOException {
+                              String targetThis, CollapseSeen seen) throws IOException {
         long[] captured = capturedTypesFor(depth, target);
         if (!seen.firstTime(target, targetParams, captured)) {
             return;
@@ -634,6 +649,9 @@ public final class StreamingTreeWalker {
                 (targetCtorArgs == null) ? null : methods.typeFqn(target), captured);
         replacement.shownId = saved.shownId;
         replacement.mainSeen = saved.mainSeen || scope.isMain(target);
+        replacement.edge = saved.edge;
+        replacement.edgeKind = saved.edgeKind;
+        replacement.thisType = targetThis;
         path[depth] = replacement;
         // 差し替えた囲みメソッドは path[] から見えなくなるが祖先のまま（循環の検出に要る）
         hiddenAncestors.push(saved.methodId);
@@ -686,7 +704,7 @@ public final class StreamingTreeWalker {
                     || guards.unreachableReason(graph.guardOf(e), ctx) != null) {
                 continue;
             }
-            int[] targets = resolver.resolveOnPath(e, ctx).targets();
+            int[] targets = resolver.resolveOnPath(e, ctx, path[depth].thisType).targets();
             if (targets.length == 1 && created.contains(targets[0])) {
                 entries.add(new LambdaEntry(false, targets[0]));
             }
@@ -757,12 +775,71 @@ public final class StreamingTreeWalker {
                 case Resolution.DATAFLOW_PARAM -> paramHits++;
                 case Resolution.DATAFLOW_NEW -> newHits++;
                 case Resolution.DATAFLOW_DECLARED_TYPE -> declaredTypeHits++;
+                case Resolution.DATAFLOW_THIS -> thisHits++;
                 default -> factoryHits++;
             }
         }
         if (res.isReflection()) {
             reflectionHits++;
         }
+    }
+
+    /**
+     * 呼び出し先 {@code target} を実行するオブジェクトの実行時クラス（{@link PathFrame#thisType}）。分からなければ null。
+     *
+     * 入れるのは<b>そのクラスそのもの</b>と言い切れるときだけ（{@code new} まで追えた型）。宣言の型・DI の構成・
+     * 規則からの推定は入れない。ここが外れると、その先の this への呼び出しを別の実装に確定させて、本当に動く実装を
+     * 落とすため（docs/call-hierarchy-semantic-columns-qa.md）。
+     * <ul>
+     *   <li>ラムダの本体 … 作ったメソッドの段から降りるなら同じ this（JLS 15.27.2）。別のメソッドが実行するなら不明</li>
+     *   <li>static のメソッド … this が無い</li>
+     *   <li>リフレクション・渡ってきたラムダ／メソッド参照 … レシーバを追っていないので不明</li>
+     *   <li>コンストラクタ … {@code this(...)} / {@code super(...)} なら同じオブジェクト。{@code new X(...)} なら X。
+     *       匿名クラス・本体付きの enum 定数は、コンストラクタの持ち主がその匿名の型なので、それがそのまま入る</li>
+     *   <li>レシーバが this の呼び出し（{@code m()} / {@code this.m()} / {@code super.m()}）… 同じオブジェクト</li>
+     *   <li>それ以外 … レシーバの値を {@code new} まで追えたときだけ、その型</li>
+     * </ul>
+     */
+    private String thisTypeFor(int e, int depth, int target, Resolution res) {
+        if (methods.isLambdaBody(target)) {
+            return lambdaThisType(depth, target);
+        }
+        if (ModifierTokens.has(methods.mods(target), "static")
+                || res.isReflection() || Resolution.DATAFLOW_LAMBDA.equals(res.label())) {
+            return null;
+        }
+        if (methods.isConstructor(target)) {
+            if (graph.isCtorInvocation(e)) {
+                return path[depth].thisType;
+            }
+            String type = methods.typeFqn(target);
+            return (graph.calleeOf(e) == target && graph.hierarchy().kindOf(type) == TypeFact.CONCRETE) ? type : null;
+        }
+        if (resolver.callsOnSameObject(e)) {
+            return path[depth].thisType;
+        }
+        return resolver.exactReceiverTypeOf(e, path[depth].context(), res, target);
+    }
+
+    /** ラムダの本体 {@code target} の中の this。今の段がそのラムダを作ったメソッドなら同じ this、そうでなければ null */
+    private String lambdaThisType(int depth, int target) {
+        return (methods.isLambdaBody(target) && graph.createsLambda(path[depth].methodId, target))
+                ? path[depth].thisType : null;
+    }
+
+    /** edge-kind 列（{@link EdgeKind}）。規則の呼び戻し（CALLBACK）は {@link #descendCallbacks} が入れる */
+    private String edgeKindOf(int e, int target, Resolution res) {
+        if (Resolution.REFLECTION_INIT.equals(res.label())) {
+            return EdgeKind.CLASS_INIT;
+        }
+        if (res.isReflection()) {
+            return EdgeKind.REFLECTION;
+        }
+        if (graph.isLambdaCreation(e) || graph.isMethodRef(e)
+                || Resolution.DATAFLOW_LAMBDA.equals(res.label()) || methods.isLambdaBody(target)) {
+            return EdgeKind.LAMBDA;
+        }
+        return EdgeKind.DIRECT;
     }
 
     /**
@@ -909,7 +986,7 @@ public final class StreamingTreeWalker {
      * 除外されたメソッドの中の呼び出しに、その呼び出し元の引数を当ててしまう。
      */
     private void skipThrough(int parentDepth, int skippedId,
-                             long[] skippedParams, long[] skippedCtorArgs) throws IOException {
+                             long[] skippedParams, long[] skippedCtorArgs, String skippedThis) throws IOException {
         // 読み飛ばしは path[] の深さを増やさずに再帰する。相異なる除外メソッドの連鎖が
         // 長くても Java のスタックを使い切らないよう、経路の深さと合わせて上限を掛ける
         if (parentDepth + skipNesting >= DEPTH_HARD_CAP) {
@@ -927,6 +1004,9 @@ public final class StreamingTreeWalker {
                 (skippedCtorArgs == null) ? null : methods.typeFqn(skippedId));
         // 除外メソッドを通っても「経路が project.root に届いたか」は引き継ぐ（届いた後の呼び出し先は絞らない）
         replacement.mainSeen = saved.mainSeen || scope.isMain(skippedId);
+        replacement.edge = saved.edge;
+        replacement.edgeKind = saved.edgeKind;
+        replacement.thisType = skippedThis;
         path[parentDepth] = replacement;
         // 差し替えた親と読み飛ばす除外メソッドは、path[] からは見えなくなるが祖先のまま
         hiddenAncestors.push(saved.methodId);
@@ -976,11 +1056,10 @@ public final class StreamingTreeWalker {
     }
 
     /**
-     * ノードに付ける注記。call-hierarchy列の最後の要素として出す。
+     * ノードに付ける注記。固定列 {@code note}（depth の左）に出す。無ければ null（列は空）。
      *
-     * 独立した列にすると call-hierarchy より後ろに列ができてしまい、
-     * 「可変長の階層を最終列に置く」という構成が崩れるため、
-     * 階層の末尾に追記する形にしている（そのぶん行末grepは効かなくなる）。
+     * 以前は階層の末尾に付けていた。固定列にしたので Excel で列としてフィルタでき、
+     * call-hierarchy の最後の列は必ずその行のノードになる（docs/call-hierarchy-semantic-columns-qa.md の Q9）。
      *
      * 解決方法そのものは resolved-by 列に出るので、注記には
      * <b>列に無い情報がある場合だけ</b>後半を付ける（候補の件数とレシーバの由来、
@@ -1124,9 +1203,9 @@ public final class StreamingTreeWalker {
             inHierarchy[id] = true;
         }
         if (activeRowSets.isEmpty()) {
-            writer.writeRow(methods, rootId, path, depth);
+            writer.writeRow(graph, rootId, path, depth);
         } else {
-            String line = writer.formatRow(methods, rootId, path, depth);
+            String line = writer.formatRow(graph, rootId, path, depth);
             boolean written = false;
             for (Set<String> rows : activeRowSets) {
                 written |= rows.contains(line);

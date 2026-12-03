@@ -109,6 +109,7 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 | 段 3 | ライブラリ呼び出し規則（種類 C）・拡張 | `CALL_RULE` / 拡張のラベル | 設定 |
 | 段 4 | 値の追跡（ファクトリの戻り値・引数・フィールド・new） | `DATAFLOW_*` | N・R・J 行 |
 | 経路の上限 | 経路で渡された値の宣言の型（具象クラスの型で宣言したフィールド・引数）の部分型に、段 1 の候補を絞る（`CallResolver#narrowByBound`。具象型が決まらないときだけ。段 5 の結論が上限と矛盾すれば経路の事実を採る） | `DATAFLOW_DECLARED_TYPE`（1 つに定まったとき。複数なら `CHA` のまま候補を減らす） | V 行の宣言の型・メソッドキーの引数の型（`Slot.BOUND`） |
+| 経路の this | レシーバが this の呼び出しを、経路で持ち回った this の実行時クラス（`new` された型まで追えたもの）から選ぶ（`CallResolver#resolveOnPath` の第 3 引数。JVMS 5.4.6 の選択そのもの） | `DATAFLOW_THIS` | 経路（`PathFrame#thisType`）・C 行 calleeMods（`ctorinvocation`） |
 | 段 5 | DI の Bean 定義（注入点だけ） | `SPRING_DI(_QUALIFIER)` | H・V・D 行のアノテーション |
 | 段 6 | 絞れず候補が複数のまま | `CHA` | — |
 
