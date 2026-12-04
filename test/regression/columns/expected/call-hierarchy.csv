@@ -26,6 +26,11 @@ at col.Modes.all(Modes.java:93),src/main/java,Modes.compareTo,(Lcol/Modes;)I,inv
 at col.Modes.all(Modes.java:94),src/main/java,Comparator.compare,(Ljava/lang/Object;Ljava/lang/Object;)I,invokeinterface,LAMBDA,Modes.compareTo,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.compareTo
 at col.Modes.all(Modes.java:96),src/main/java,List.add,(Ljava/lang/Object;)Z,invokeinterface,DIRECT,List.add,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.add
 at col.Modes.all(Modes.java:97),src/main/java,Object.hashCode,()I,invokespecial,DIRECT,Object.hashCode,RESOLVED:STATIC_BOUND:SUPER,[EXTERNAL] no source to follow,1,Modes.all,Object.hashCode
+at col.Modes.special(Modes.java:102),src/main/java,int[].clone,()Ljava/lang/Object;,invokevirtual,DIRECT,Object.clone,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.special,Object.clone
+at col.Modes.special(Modes.java:103),src/main/java,String[][].clone,()Ljava/lang/Object;,invokevirtual,DIRECT,Object.clone,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.special,Object.clone
+at col.Modes.special(Modes.java:104),src/main/java,MethodHandle.invokeExact,(ILjava/lang/String;)V,invokevirtual,DIRECT,MethodHandle.invokeExact,RESOLVED:NOT_OVERRIDABLE:FINAL_METHOD,[EXTERNAL] no source to follow,1,Modes.special,MethodHandle.invokeExact
+at col.Modes.special(Modes.java:105),src/main/java,MethodHandle.invoke,([[Ljava/lang/String;)Ljava/lang/String;,invokevirtual,DIRECT,MethodHandle.invoke,RESOLVED:NOT_OVERRIDABLE:FINAL_METHOD,[EXTERNAL] no source to follow,1,Modes.special,MethodHandle.invoke
+at col.Modes.special(Modes.java:106),src/main/java,MethodHandle.invoke,()Ljava/lang/Object;,invokevirtual,DIRECT,MethodHandle.invoke,RESOLVED:NOT_OVERRIDABLE:FINAL_METHOD,[EXTERNAL] no source to follow,1,Modes.special,MethodHandle.invoke
 at col.ThisType.direct(ThisType.java:8),src/main/java,A.run,()V,invokevirtual,DIRECT,Base.run,RESOLVED:NO_OVERRIDE,,1,ThisType.direct,Base.run
 at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
 at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step

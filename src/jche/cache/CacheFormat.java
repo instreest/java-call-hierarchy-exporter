@@ -530,9 +530,14 @@ public final class CacheFormat {
      *       {@code Base.util} を呼ぶと {@code Sub}、static インポートした呼び出しはインポート宣言に書いた型。
      *       出力の {@code invoked-method} 列が javac の invokestatic の所有型と同じになる（解決は変わらない。
      *       {@code docs/call-hierarchy-semantic-columns-qa.md} の Q2）</li>
+     *   <li>v50 クラスファイルのメソッド参照と食い違っていた 3 つの形を直した。型変数・交差型の受け手で、消去（左端の境界）が
+     *       呼び出し先のメンバを持たないとき、qualifier と {@code viainterface} を宣言した型で決める（javac は受け手を
+     *       キャストして {@code invokeinterface I.m}）。配列の {@code clone()} は qualifier に配列の型（{@code int[]}）、
+     *       ディスクリプタに {@code ()Ljava/lang/Object;} を書く。シグネチャ多相のメソッド（JLS 15.12.3）はディスクリプタを
+     *       呼び出し箇所の型で書き、calleeMods に {@code sitedescriptor} を足す（読み手は辺ごとに持つ）</li>
      * </ul>
      */
-    public static final String VERSION = "jche-cache-v49";
+    public static final String VERSION = "jche-cache-v50";
 
     // 行の種別（各行の先頭1文字）
     public static final char ROW_SOURCES = 'T';

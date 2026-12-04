@@ -16,7 +16,8 @@ import jche.graph.MethodTable;
  *   <li>{@code invoked-method} … {@code 修飾する型の単純名.メソッド名}。修飾する型は JLS 13.1 の qualifying type
  *       （C 行の qualifier。空なら呼び出し先を宣言した型）。private のメソッドとコンストラクタは宣言した型と同じ</li>
  *   <li>{@code descriptor} … 呼び出し先の宣言のメソッドディスクリプタ（JVMS 4.3.3）。実装（{@code implementation} 列）の
- *       宣言のディスクリプタとは、総称型のブリッジ・共変の戻り値で食い違うことがある</li>
+ *       宣言のディスクリプタとは、総称型のブリッジ・共変の戻り値で食い違うことがある。配列の clone() と
+ *       シグネチャ多相のメソッド（呼び出し箇所ごと）は、クラスファイルのメソッド参照のとおり</li>
  *   <li>{@code invocation-mode} … 呼び出し命令。<b>Java 25 の javac が出す形</b>で書く（private メソッドは
  *       invokespecial ではなく invokevirtual / invokeinterface。JEP 181）</li>
  * </ul>
@@ -51,7 +52,7 @@ final class InvokedMethod {
         if (edge < 0 || g.isLambdaCreation(edge)) {
             return "";
         }
-        return g.methods().descriptor(g.calleeOf(edge));
+        return g.descriptorOf(edge);
     }
 
     /** {@code invocation-mode} 列。import から型名を推定した辺（呼び出し先の種類が分からない）は空 */

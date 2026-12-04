@@ -96,4 +96,13 @@ public class Modes implements Comparable<Modes> {
         list.add("x");                      // jar の型
         super.hashCode();                   // super
     }
+
+    /** クラスファイルのメソッド参照が、呼び出し先の宣言のままにならない形 */
+    public Object special(int[] ints, String[][] names, java.lang.invoke.MethodHandle mh) throws Throwable {
+        ints.clone();                       // 配列の clone は配列の型で参照する（[I.clone ()Ljava/lang/Object;）
+        names.clone();
+        mh.invokeExact(1, "a");             // シグネチャ多相: 呼び出し箇所の型（式文は void）
+        String s = (String) mh.invoke(names);   // キャストの型が戻り値
+        return mh.invoke();                 // ほかは Object
+    }
 }

@@ -28,7 +28,7 @@ caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementati
   1 つの列に混ざって読めたのを、2 つの列に分けた
 - 注記は `call-hierarchy` の末尾から固定列 `note` に移した。`call-hierarchy` の最後の列は必ずその行のノードになる
 - 実装を絞る読み手に `DATAFLOW_THIS`（this の実行時クラスの持ち回り）を足した。**出力の列には実行時クラスを出さない**
-- キャッシュの形式は `jche-cache-v48`（C 行の末尾にディスクリプタ、修飾子に `viainterface`・`methodref`・`ctorinvocation`）。v49 で static の呼び出しにも修飾する型を書く（Q2）
+- キャッシュの形式は `jche-cache-v48`（C 行の末尾にディスクリプタ、修飾子に `viainterface`・`methodref`・`ctorinvocation`）。v49 で static の呼び出しにも修飾する型を書く（Q2）。v50 で交差型の受け手・配列の `clone()`・シグネチャ多相のメソッドを javac に合わせた（Q2・Q3）
 
 ## Q&A — 列
 
@@ -60,6 +60,13 @@ static の分も書くようにした。当初は宣言したクラスで出し�
 （`test/jls` はこの形を食い違いに数えない）。
 
 `private` のメソッドとコンストラクタは継承されないので、修飾する型は宣言したクラスと必ず同じである。
+
+**型変数・交差型の受け手**（`<X extends A & I>` の `x.m()`）は、消去した型（左端の境界 `A`）が `m` をメンバに持てば `A.m`、
+持たなければ `m` を宣言した型（`I.m`）になる。javac は後者で受け手を `I` へキャストしてから `invokeinterface I.m` で呼ぶ。
+当初は常に左端の境界で書いていて、`invokevirtual A.m` という存在しない参照を出していた（v50 で直した）。
+
+**配列の `clone()`** だけは `int[].clone` のように配列の型で書く（javac のメソッド参照は `[I.clone`。JLS 10.7）。
+配列で呼ぶ `toString()` や `getClass()` は、ほかの `Object` のメソッドと同じく `Object.toString`。
 `Object` で宣言されたメソッドをインターフェースの変数で呼ぶ形（`shape.toString()`）は、javac と同じく `Object.toString`。
 
 クラス名は `implementation` と同じ単純名（入れ子は `Outer.Inner`）。パッケージ違いの同名クラスは `caller` と `location` で見分ける。
@@ -83,6 +90,15 @@ repo.save(user);
 ディスクリプタは宣言の消去形から作る（`BindingNames#descriptorOf`）。型を解決できなかった行と、ラムダ式を書いた箇所の辺
 （書いた呼び出しが無い）は空。コンストラクタは持たない（クラスファイルのコンストラクタには、外側のインスタンス・enum の
 `name`/`ordinal`・取り込んだ変数が引数に足され、ソースからは決まらない。コンストラクタは行にもならない）。
+
+**宣言のディスクリプタにならない形が 2 つある**（どちらもクラスファイルのメソッド参照に合わせた。v50）。
+
+- 配列の `clone()` は `()Ljava/lang/Object;`。言語の上では戻り値が配列の型（JLS 10.7）だが、クラスファイルは
+  `Object.clone` のディスクリプタで参照する。
+- シグネチャ多相のメソッド（`MethodHandle.invokeExact` / `invoke`、`VarHandle` のアクセスメソッド。JLS 15.12.3、JVMS 2.9.3）は
+  呼び出し箇所ごとに違う。引数は実引数の式の型（`null` は `java.lang.Void`）、戻り値は式文なら `V`、キャストの中なら
+  キャストの型、ほかは宣言の戻り値の型。`mh.invokeExact(1, "a");` は `(ILjava/lang/String;)V` になる。
+  同じ呼び出し先でも行ごとに違うので、読み手は呼び出し先ではなく辺に持つ（C 行の calleeMods の `sitedescriptor`）。
 
 ### Q4. `invocation-mode` はなぜバイトコードの命令名なのか
 
@@ -257,7 +273,7 @@ this の実行時クラスは読み手（選択の層）だけの話で、キャ
 | 何 | どこ |
 |---|---|
 | ディスクリプタ・修飾子の記録（書き手） | `BindingNames#descriptorOf`、`CallSiteRecorder#callModsOf`、`FactVisitor`、`ModifierTokens` |
-| C 行の形式（v48・v49） | `CallEdgeFact`、`CacheFormat` |
+| C 行の形式（v48〜v50） | `CallEdgeFact`、`CacheFormat` |
 | 辺の印・メソッドごとのディスクリプタ（読み手） | `CallGraph#edgeFlagsOf`、`MethodTable#descriptor` |
 | 書いた呼び出しの 3 列 | `jche.report.InvokedMethod` |
 | `edge-kind` の語彙 | `jche.report.EdgeKind`、`StreamingTreeWalker#edgeKindOf` |

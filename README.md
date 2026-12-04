@@ -241,7 +241,7 @@ config/
 | `caller` | 呼び出し元。Java のスタックトレースと同じ形式。**呼び出し箇所**の行（複数行にまたがる連鎖は、その呼び出しの行）を指す。ラムダの本体の中の呼び出しは、ラムダを書いたメソッドとその行を指す |
 | `location` | 呼び出しを書いたファイルの**ソースフォルダ**。`project.root` からの相対パスで、パッケージのフォルダが始まる手前まで（`src/main/java`。ワークスペースの他のプロジェクトは `../app-batch/src`）。同じ完全修飾名のクラスが複数のプロジェクトにあっても見分けられる。行番号は `caller` にある |
 | `invoked-method` | ソースに書いてある呼び出し先（**コンパイル時に決まる**）。**クラス名.メソッド名**。クラス名は呼び出しを修飾する型（`dao.find()` なら変数 `dao` の型。クラスファイルのメソッド参照に書かれる型）で、`static` のメソッドも同じ（`Sub.util()` と書けば `Sub.util`）。`private` のメソッドは宣言したクラス |
-| `descriptor` | `invoked-method` の JVM のメソッドディスクリプタ（引数と戻り値の型。`(JLjava/lang/String;)V`）。総称型は消去した形。`invoked-method` と組で、どのオーバーロードを書いたかが決まる |
+| `descriptor` | `invoked-method` の JVM のメソッドディスクリプタ（引数と戻り値の型。`(JLjava/lang/String;)V`）。総称型は消去した形。`invoked-method` と組で、どのオーバーロードを書いたかが決まる。`MethodHandle.invokeExact` のように呼び出し箇所で型が決まるメソッドは、その箇所の型 |
 | `invocation-mode` | 呼び出し命令。バイトコードの命令名（下表）。Java 25 の javac が出す形で書く |
 | `edge-kind` | `invoked-method` から `implementation` へどう届いたか（下表）。`DIRECT` 以外の行は、書いた呼び出しと実装が別のメソッドになる |
 | `implementation` | 実際に動くメソッド（**ツールが決めた実装**）。**クラス名.メソッド名**（引数は付けない）。Excel のフィルタに使える |
@@ -775,7 +775,7 @@ Besides missing dependency jars, a path in the config file that does not exist a
 | `caller` | The caller, in the same format as a Java stack trace. It points at the **call site** line (for a call chain spread over several lines, the line of that call). A call inside a lambda body points at the method that wrote the lambda and the line inside the body |
 | `location` | The **source folder** of the file the call is written in: the path relative to `project.root`, up to where the package folders start (`src/main/java`; `../app-batch/src` for another project of the workspace). It tells apart classes with the same fully qualified name in different projects. The line number is in `caller` |
 | `invoked-method` | The callee as written in the source (**fixed at compile time**), as **ClassName.methodName**. The class is the qualifying type of the call (for `dao.find()`, the type of the variable `dao`; the type written in the class file's method reference); the same holds for a `static` method (`Sub.util()` is shown as `Sub.util`); for a `private` method it is the declaring class |
-| `descriptor` | The JVM method descriptor of `invoked-method` (parameter and return types, such as `(JLjava/lang/String;)V`), with generics erased. Together with `invoked-method` it says which overload was written |
+| `descriptor` | The JVM method descriptor of `invoked-method` (parameter and return types, such as `(JLjava/lang/String;)V`), with generics erased. Together with `invoked-method` it says which overload was written. For a method whose types are fixed at the call site, such as `MethodHandle.invokeExact`, it is the descriptor of that call site |
 | `invocation-mode` | The invocation instruction, as the bytecode instruction name (see below), in the form javac of Java 25 emits |
 | `edge-kind` | How `invoked-method` reached `implementation` (see below). On a row that is not `DIRECT`, the written call and the implementation are different methods |
 | `implementation` | The method that actually runs (**the implementation the tool decided on**), as **ClassName.methodName** (no arguments). Usable as an Excel filter |

@@ -30,6 +30,11 @@ public final class ModifierTokens {
     public static final String VIA_INTERFACE = "viainterface";
     public static final String METHOD_REF = "methodref";
     public static final String CTOR_INVOCATION = "ctorinvocation";
+    /**
+     * C 行のディスクリプタが、呼び出し先の宣言のものではなく呼び出し箇所ごとのもの（シグネチャ多相のメソッド
+     * {@code MethodHandle#invokeExact} など。JLS 15.12.3、JVMS 2.9.3）。読み手は呼び出し先ごとではなく辺ごとに持つ
+     */
+    public static final String SITE_DESCRIPTOR = "sitedescriptor";
 
     private ModifierTokens() {
     }

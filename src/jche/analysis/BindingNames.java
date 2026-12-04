@@ -11,12 +11,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import org.eclipse.jdt.core.dom.ASTNode;
+import org.eclipse.jdt.core.dom.CastExpression;
 import org.eclipse.jdt.core.dom.ClassInstanceCreation;
+import org.eclipse.jdt.core.dom.Expression;
+import org.eclipse.jdt.core.dom.ExpressionStatement;
 import org.eclipse.jdt.core.dom.IAnnotationBinding;
 import org.eclipse.jdt.core.dom.IBinding;
 import org.eclipse.jdt.core.dom.IMemberValuePairBinding;
 import org.eclipse.jdt.core.dom.IMethodBinding;
 import org.eclipse.jdt.core.dom.ITypeBinding;
+import org.eclipse.jdt.core.dom.MethodInvocation;
 import org.eclipse.jdt.core.dom.Modifier;
 
 import jche.cache.AnnotationTokens;
@@ -69,10 +74,19 @@ final class BindingNames {
      * 取り込んだ変数のような、コンパイラが足す引数がバインディングに無く、クラスファイルのディスクリプタと合わない）、
      * 型解決に失敗した型を含むもの（JDT が単純名から作った無い型のパッケージは、一緒に渡したファイルの組で変わる。
      * {@link #qualifiedNameOf}）、2 進の名前が無い型（到達しないコードのローカルクラス）を含むもの。
-     * シグネチャ多相のメソッド（{@code MethodHandle#invoke}。JLS 15.12.3）は、クラスファイルでは呼び出し箇所の
-     * 実引数の型で作ったディスクリプタになるが、ここは宣言のまま書く
+     *
+     * <p>宣言のままにしないもの（クラスファイルのメソッド参照がそうなっているため）:
+     * <ul>
+     *   <li>配列の {@code clone()} … {@code ()Ljava/lang/Object;}。言語の上では戻り値が配列の型（JLS 10.7）で、
+     *       JDT のバインディングもそうだが、javac は Object.clone のディスクリプタで参照する</li>
+     *   <li>シグネチャ多相のメソッド（{@code MethodHandle#invokeExact} など。JLS 15.12.3）… 呼び出し箇所の実引数の型と、
+     *       式文なら void・キャストの中ならその型・ほかは宣言の戻り値の型。呼び出し箇所ごとに違う
+     *       （{@link jche.cache.ModifierTokens#SITE_DESCRIPTOR}）。メソッド参照（{@code node} が呼び出し式でない）は宣言のまま</li>
+     * </ul>
+     *
+     * @param node 呼び出しを書いた箇所。無ければ null
      */
-    static String descriptorOf(IMethodBinding b) {
+    static String descriptorOf(IMethodBinding b, ASTNode node) {
         if (b == null) {
             return "";
         }
@@ -83,6 +97,12 @@ final class BindingNames {
         if (decl.isConstructor()) {
             return "";
         }
+        if (isArrayClone(decl)) {
+            return "()Ljava/lang/Object;";
+        }
+        if (node instanceof MethodInvocation call && isSignaturePolymorphic(b)) {
+            return siteDescriptorOf(decl, call);
+        }
         StringBuilder sb = new StringBuilder(48).append('(');
         for (ITypeBinding p : decl.getParameterTypes()) {
             if (!appendFieldDescriptor(sb, p)) {
@@ -91,6 +111,64 @@ final class BindingNames {
         }
         sb.append(')');
         return appendFieldDescriptor(sb, decl.getReturnType()) ? sb.toString() : "";
+    }
+
+    /**
+     * 配列の {@code clone()} か（JLS 10.7 が配列の型のメンバとして定める、戻り値が配列の型の clone）。
+     * 利用者のクラスが宣言した {@code int[] clone()} は、宣言した型が Object でも配列でもないので当たらない
+     */
+    static boolean isArrayClone(IMethodBinding decl) {
+        if (decl == null || !"clone".equals(decl.getName()) || decl.getParameterTypes().length != 0
+                || decl.getReturnType() == null || !decl.getReturnType().isArray()) {
+            return false;
+        }
+        ITypeBinding declaring = decl.getDeclaringClass();
+        return declaring == null || declaring.isArray()
+                || "java.lang.Object".equals(declaring.getQualifiedName());
+    }
+
+    /**
+     * シグネチャ多相のメソッドか（JLS 15.12.3）: {@code java.lang.invoke.MethodHandle} / {@code VarHandle} が宣言した、
+     * 引数が {@code Object...} 1 つだけの native メソッド
+     */
+    static boolean isSignaturePolymorphic(IMethodBinding b) {
+        IMethodBinding decl = (b == null) ? null : b.getMethodDeclaration();
+        if (decl == null || !decl.isVarargs() || !Modifier.isNative(decl.getModifiers())
+                || decl.getParameterTypes().length != 1 || decl.getDeclaringClass() == null) {
+            return false;
+        }
+        String owner = decl.getDeclaringClass().getQualifiedName();
+        return ("java.lang.invoke.MethodHandle".equals(owner) || "java.lang.invoke.VarHandle".equals(owner))
+                && "java.lang.Object[]".equals(decl.getParameterTypes()[0].getErasure().getQualifiedName());
+    }
+
+    /**
+     * シグネチャ多相のメソッドの、呼び出し箇所でのディスクリプタ（JLS 15.12.3）。引数は実引数の式の型の消去
+     * （{@code null} は {@code java.lang.Void}）。戻り値は、宣言の戻り値が Object でなければその型、Object なら
+     * 式文のとき void・キャストの中ならキャストの型の消去・ほかは Object。書けない型があれば空
+     */
+    private static String siteDescriptorOf(IMethodBinding decl, MethodInvocation call) {
+        StringBuilder sb = new StringBuilder(48).append('(');
+        for (Object o : call.arguments()) {
+            ITypeBinding t = ((Expression) o).resolveTypeBinding();
+            if (t != null && t.isNullType()) {
+                sb.append("Ljava/lang/Void;");
+            } else if (!appendFieldDescriptor(sb, t)) {
+                return "";
+            }
+        }
+        sb.append(')');
+        ITypeBinding ret = decl.getReturnType();
+        if (ret != null && "java.lang.Object".equals(ret.getQualifiedName())) {
+            ASTNode parent = call.getParent();
+            if (parent instanceof ExpressionStatement) {
+                return sb.append('V').toString();
+            }
+            if (parent instanceof CastExpression cast) {
+                ret = cast.getType().resolveBinding();
+            }
+        }
+        return appendFieldDescriptor(sb, ret) ? sb.toString() : "";
     }
 
     /** 型 1 つのディスクリプタ（JVMS 4.3.2。void も）を足す。書けない型なら false */

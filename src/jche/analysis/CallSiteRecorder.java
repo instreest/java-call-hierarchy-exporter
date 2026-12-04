@@ -123,8 +123,12 @@ final class CallSiteRecorder {
             }
             return;
         }
-        // クラスファイルのメソッド参照が持つディスクリプタ（出力の descriptor 列）。呼び出し先の宣言で決まる
-        String descriptor = BindingNames.descriptorOf(binding);
+        // クラスファイルのメソッド参照が持つディスクリプタ（出力の descriptor 列）。呼び出し先の宣言で決まる。
+        // シグネチャ多相のメソッド（JLS 15.12.3）だけは呼び出し箇所ごとに違うので、その印を付けて読み手に知らせる
+        String descriptor = BindingNames.descriptorOf(binding, node);
+        if (BindingNames.isSignaturePolymorphic(binding)) {
+            calleeMods = ModifierTokens.with(calleeMods, ModifierTokens.SITE_DESCRIPTOR);
+        }
         // 呼び出し元が複数（インスタンス初期化子等）でも全件をエッジにする。
         // 実際にコンパイル後それぞれから1回ずつ呼ばれるため、これは近似ではない
         for (MethodRef caller : callers) {
@@ -163,21 +167,48 @@ final class CallSiteRecorder {
         if (decl == null || decl.isConstructor() || Modifier.isPrivate(decl.getModifiers())) {
             return "";
         }
+        if (BindingNames.isArrayClone(decl) && qualifying.isArray()) {
+            // 配列の clone() だけは、javac が配列の型でメソッドを参照する（invokevirtual [I.clone）。JLS 10.7
+            return arrayTypeName(qualifying);
+        }
         ITypeBinding declaring = decl.getDeclaringClass();
         if (declaring == null || "java.lang.Object".equals(declaring.getErasure().getQualifiedName())) {
             return "";
         }
-        ITypeBinding q = qualifying;
-        if (q.isIntersectionType() && q.getTypeBounds().length > 0) {
-            q = q.getTypeBounds()[0];
-        }
-        q = q.getErasure();
+        ITypeBinding q = erasedQualifying(qualifying, declaring);
         if (q == null || q.isArray() || q.isPrimitive() || q.isNullType()) {
             return "";
         }
         String name = names.typeNameOf(q);
         String declName = names.typeNameOf(declaring.getErasure());
         return (name == null || name.equals(declName)) ? "" : name;
+    }
+
+    /**
+     * 修飾する型の消去。交差型は最初の型、型変数は左端の境界（JLS 4.6）。ただし型変数・交差型・ワイルドカードの
+     * 受け手で、その消去が呼び出し先を宣言した型の部分型でないとき（{@code <X extends A & I>} の {@code x.im()} で
+     * im が I のメソッド）は、宣言した型にする。javac は受け手を宣言した型へキャストしてから呼ぶ
+     * （checkcast I; invokeinterface I.im）ので、クラスファイルのメソッド参照も宣言した型になる
+     */
+    static ITypeBinding erasedQualifying(ITypeBinding qualifying, ITypeBinding declaring) {
+        ITypeBinding q = qualifying;
+        boolean bounded = q.isTypeVariable() || q.isIntersectionType() || q.isCapture() || q.isWildcardType();
+        if (q.isIntersectionType() && q.getTypeBounds().length > 0) {
+            q = q.getTypeBounds()[0];
+        }
+        q = q.getErasure();
+        if (bounded && q != null && !isSubtype(q, declaring.getErasure())) {
+            return declaring.getErasure();
+        }
+        return q;
+    }
+
+    /** 配列の型の名前（{@code int[]}・{@code java.lang.String[][]}）。要素の型の名前が取れなければ空 */
+    private String arrayTypeName(ITypeBinding array) {
+        ITypeBinding element = array.getElementType();
+        String name = (element == null) ? null
+                : element.isPrimitive() ? element.getName() : names.typeNameOf(element.getErasure());
+        return (name == null) ? "" : name + "[]".repeat(array.getDimensions());
     }
 
     /**
@@ -415,11 +446,7 @@ final class CallSiteRecorder {
         if (declaring == null || "java.lang.Object".equals(declaring.getErasure().getQualifiedName())) {
             return mods;
         }
-        ITypeBinding q = qualifying;
-        if (q != null && q.isIntersectionType() && q.getTypeBounds().length > 0) {
-            q = q.getTypeBounds()[0];
-        }
-        q = (q == null) ? null : q.getErasure();
+        ITypeBinding q = (qualifying == null) ? null : erasedQualifying(qualifying, declaring);
         if (q == null || q.isArray() || q.isPrimitive() || q.isNullType() || Modifier.isPrivate(decl.getModifiers())) {
             q = declaring;
         }
