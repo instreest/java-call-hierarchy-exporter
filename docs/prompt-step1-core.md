@@ -160,7 +160,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 
 ## 6. 設定ファイル
 
-- **[CFG-1] 形式**: UTF-8 のテキスト（先頭の BOM は読み飛ばす）を行単位で読む。前後の空白を除いた行が空、または `#` か `!` で始まれば無視する。それ以外の行は最初の `=` で `キー=値` に分け、どちらも前後の空白を除く。キーは `[A-Za-z][A-Za-z0-9._-]*`。値の中の `\` はただの文字（エスケープではない）。同じキーが複数あれば後ろが勝つ。`java.util.Properties` では読まない。理由: `Properties` は `\` と `:` を特別扱いするので、Windows のパスをそのまま書けない。
+- **[CFG-1] 形式**: UTF-8 のテキスト（先頭の BOM は読み飛ばす）を行単位で読む。前後の空白を除いた行が空、または `#` か `!` で始まれば無視する。それ以外の行は最初の `=` で `キー=値` に分け、どちらも前後の空白を除く。キーは `[A-Za-z][A-Za-z0-9._-]*`。値の中の `\` はただの文字（エスケープではない）。同じキーが複数あれば後ろが勝つ（後ろの値が空なら、[CFG-4] のとおり書かれていないのと同じになる）。`java.util.Properties` では読まない。理由: `Properties` は `\` と `:` を特別扱いするので、Windows のパスをそのまま書けない。
 - **[CFG-2]** `=` の無い行・キーが形式に合わない行は、行番号を付けてエラーにする。読み飛ばさない（[P1]）。
 - **[CFG-3]** リストの値は `,` で区切り、各要素の前後の空白を除き、空の要素は捨てる。
 - **[CFG-4]** キーは次のとおり。値が空のキーは、書かれていないのと同じに扱う（既定値になる）。例外は 2 つで、必須の `project.root` と `output.encoding` は、空ならエラーにする。
@@ -180,7 +180,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   | `output.encoding` | `UTF-8-BOM` | CSV の文字コード。`UTF-8-BOM`（大文字小文字は区別しない）は BOM 付きの UTF-8。それ以外は Java の charset 名（`UTF-8`、`MS932` など） |
 
   エラーにするもの（[CFG-6]）: `project.root` が無い・フォルダでない／数値のキーの値が整数として読めない／文字コード名を Java が知らない／相対パスが `..` で起点（`source.folders`・`library.folders` は project.root、`output.folder` は設定ファイルのフォルダ）の外へ出る／`source.folders` の要素が絶対パスで project.root の配下でない／使えるソースフォルダが 1 つも残らない。エラーが複数あるとき、全部を出しても最初の 1 件で止めてもよい。
-  エラーにしないもの: 存在しない `source.folders`・`library.folders` の要素は、`[WARN] The folder in source.folders was not found: <絶対パス>`（`library.folders` なら `The folder in library.folders was not found: <絶対パス>`）を出し、その要素を飛ばして続ける。この WARN も `run.log` に残す（検証中に見つけたものは、ログを開いてから出す）。
+  エラーにしないもの: フォルダでない `source.folders` の要素（存在しない、またはファイル）と、存在しない `library.folders` の要素は、`[WARN] The folder in source.folders was not found: <絶対パス>`（`library.folders` なら `The folder in library.folders was not found: <絶対パス>`）を出し、その要素を飛ばして続ける。この WARN も `run.log` に残し、[LOG-2] の `Output folder:` の行と `Source folders:` の行の間に出す。`library.folders` の要素がファイルだったときの動作は決めない（jar を 0 件として続ければよい）。
 
 - **[CFG-5]** 未知のキーは無視する。理由: 後続ステップのキーが書かれた設定ファイルもそのまま読めるようにする。
 - **[CFG-6]** 設定のエラーは、標準エラーに `[ERROR] ` で始まる 1 行以上のメッセージ（どのキー・どの行かが分かるもの）を出し、出力フォルダを作らずに終了コード 1 で終わる。
@@ -250,14 +250,14 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   ```
 
   つまり親型の並びには、直接の親型すべてと、jar の型を経由して届くソースの型が入る。ソースの型の先は辿らない（その型自身の事実が持つ）。理由: `class Foo extends LibBase` で jar の `LibBase` がソースのインターフェース `Handler` を実装しているとき、`Foo` を `Handler` の実装として数えるため。
-- **[TYPE-3] 親クラスの連鎖**: 直接の親クラスから上へ、名前を順に並べる。ソースの型に当たったらそれを入れて止める。`java.lang.Object` は入れずに止める。名前が取れない親に当たっても止める。上限は 32 個。
+- **[TYPE-3] 親クラスの連鎖**: 直接の親クラスから上へ、名前を順に並べる。ソースの型に当たったらそれを入れて止める。`java.lang.Object` は入れずに止める。名前が取れない親に当たっても止める。上限は 32 個。回復した型（`isRecovered()`）は特別扱いしない: `?.` 付きの名前（[NAME-5]）で入れ、その親クラスへ進む（ふつうは `java.lang.Object` なので、そこで終わる）。
 
 ### 7.3 メソッド宣言の事実
 
 - **[DECL-1]** `MethodDeclaration` ごとに宣言を記録する: キー、宣言行（メソッド名の行）、本体の有無（`getBody() != null`）、修飾子（バインディングの `getModifiers()` から。インターフェースのメソッドの暗黙の修飾子も入る）。バインディングが取れない宣言（同じシグネチャを 2 度書いたときの 2 つめなど）は記録できないので、その中の呼び出しは呼び出し元が不明になる（§7.8）。アノテーション型の要素（`AnnotationTypeMemberDeclaration`。`String value();`）は宣言にしない。
 - **[DECL-2] 暗黙のコンストラクタ**: 型に入った時点で、その型の本体にコンストラクタの宣言が 1 つも無く、型がインターフェース（アノテーション型を含む）でなければ合成する。型のバインディングの `getDeclaredMethods()` のうち `isConstructor()` のものをそれぞれ宣言にする（通常のクラスと enum は引数なし、record は成分を引数に取るもの、匿名クラスは選ばれた親のコンストラクタと同じ引数のもの）。1 つも取れなければ `<typeFqn>#<init>()` を作る。宣言行は型の宣言行、本体あり。理由: 合成しないと `new B()` の先が「ソースの無い外部メソッド」になり、フィールド初期化子の呼び出しの持ち主も無くなる。
 - **[DECL-3] 型の宣言行**: 名前のある型は型名の行。匿名クラスは本体（`AnonymousClassDeclaration`）の開始行。
-- **[DECL-4] `<clinit>`**: 型の本体を訪問していて、次のどれかに**初めて**当たった時点で、その型に 1 回だけ合成する: (1) static フィールドの宣言（`FieldDeclaration`。初期化子が無くても、初期化子が定数でも合成する。static かは [EDGE-2] と同じくバインディングで見る）、(2) static 初期化ブロック、(3) enum 定数。キーは `<typeFqn>#<clinit>()`、宣言行は型の宣言行、本体あり、`static`。どれも持たない型には作らない。呼び出しがあるかどうかでは決めない。
+- **[DECL-4] `<clinit>`**: 型の本体を訪問していて、次のどれかに**初めて**当たった時点で、その型に 1 回だけ合成する: (1) static フィールドの宣言（`FieldDeclaration`。初期化子が無くても、初期化子が定数でも合成する。static かは [EDGE-2] と同じく、先頭の `VariableDeclarationFragment` の `resolveBinding()` の修飾子で見る。取れなければ宣言に書かれた修飾子で見る）、(2) static 初期化ブロック、(3) enum 定数。キーは `<typeFqn>#<clinit>()`、宣言行は型の宣言行、本体あり、`static`。どれも持たない型には作らない。呼び出しがあるかどうかでは決めない。
   例: `static int created;` だけを持つクラス、定数 `int K = 1;` を持つインターフェースにも `<clinit>` ができる（辺は無いので、全体モードでは行を出さない起点になる）。定数の無い enum にはできない。理由: static な初期化を持たない大多数の型にまで `<clinit>` を作るとノイズになるので、すべての型には作らない。作る条件は、初期化子の中身（呼び出しの有無）ではなく宣言の形だけで決める。ログのメソッド数と起点の数がこれで決まる（付録 D.4）。
 - **[DECL-5]** 宣言には、ファイルの中で記録した順の通し番号を振る（同じ行の宣言の順序付けに使う。[ORDER-1]）。
 
@@ -272,7 +272,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   | `new T(...)`（`ClassInstanceCreation`。匿名クラスの生成を含む） | `resolveConstructorBinding()` | ノードの開始行 | |
   | `this(...)`（`ConstructorInvocation`） | `resolveConstructorBinding()` | 開始行 | |
   | `super(...)`（`SuperConstructorInvocation`） | `resolveConstructorBinding()` | 開始行 | |
-  | enum 定数（`EnumConstantDeclaration`） | `resolveConstructorBinding()` | 開始行 | 引数が無くてもコンストラクタ呼び出し。呼び出し元は `<clinit>`。本体を持つ定数（`A { ... }`）の呼び出し先は、その匿名クラスのコンストラクタ |
+  | enum 定数（`EnumConstantDeclaration`） | `resolveConstructorBinding()` | 開始行 | 引数が無くてもコンストラクタ呼び出し。呼び出し元は `<clinit>`。本体を持つ定数（`A { ... }`）の呼び出し先は、その匿名クラスのコンストラクタ（`resolveConstructorBinding()` がそれを返すので、特別な処理は要らない） |
   | `expr::m`（`ExpressionMethodReference`） | `resolveMethodBinding()` | 開始行 | 参照を「囲むメソッドからの呼び出し」として記録する。§7.7 も記録 |
   | `Type::m`（`TypeMethodReference`） | `resolveMethodBinding()` | 開始行 | 同上。レシーバの由来は TYPE |
   | `super::m`（`SuperMethodReference`） | `resolveMethodBinding()` | 開始行 | 同上。修飾子に `super` を足す。レシーバの由来は THIS |
@@ -299,7 +299,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   - 親クラスが `java.lang.Object`・`java.lang.Enum`・`java.lang.Record` のときは記録しない。
   - 呼び出し先（匿名クラス以外）: 親クラスの引数なしのコンストラクタが `public` か `protected` ならそれだけ。そうでなければ、引数なしのコンストラクタ（あれば）と、可変長引数 1 つだけのコンストラクタすべて。
   - 呼び出し先（匿名クラスの暗黙のコンストラクタ）: 親クラスのコンストラクタのうち、引数の数が同じで、型引数を置き換えてから消去した引数の並びが自分の引数と一致するもの（ジェネリックなコンストラクタは数が同じなら含める）。1 つも当たらなければ、引数の数が同じものすべて。
-  - 候補が複数ならすべてに辺を張る（[P2]。引数なしのものを先に、ほかは `getDeclaredMethods()` の順）。1 つも無ければ張らない。親クラスが解決できないとき・候補が無いとき・候補のキーを作れないときは、辺も未解決も記録しない。レシーバの由来は TYPE、修飾する型は空。
+  - 候補が複数ならすべてに辺を張る（[P2]。引数なしのものを先に、ほかは `getDeclaredMethods()` の順）。1 つも無ければ張らない。親クラスが取れないとき（`getSuperclass()` が null）・候補が無いとき（回復した型の親クラスは `getDeclaredMethods()` が空なので、ここに入る）・候補のキーを作れないときは、辺も未解決も記録しない。レシーバの由来は TYPE、修飾する型は空。
   - バインディングが取れないコンストラクタの宣言（[DECL-1]）については、書かれていない `super()` を記録しない。
   - 親クラスのコンストラクタは、親クラスのバインディングの `getDeclaredMethods()` から引く（ソースに書かれていない既定のコンストラクタも含まれる）。
 - **[EDGE-6] 呼び出し先の修飾子**: 呼び出し先の `getMethodDeclaration()` の修飾子（[MODEL-1] の 7 語）。宣言しているクラスが `final` なら `finalclass` を足す。`super` 経由（[EDGE-1]）なら `super` を足す。
@@ -670,7 +670,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 ### 9.8 ログ・終了コード
 
 - **[LOG-1]** ログは同じ行を標準出力と `run.log`（UTF-8）の両方に書く。警告の行は `[WARN] ` で始める。行頭に経過時間などの接頭辞を付けてよい。
-- **[LOG-2]** 次の行を、この文言で、この順に出す（`<...>` は値）。[LOG-3] の WARN は `Java files:` と `Collected:` の間、[LOG-4]・[LOG-5] の WARN は `Entry points:` と `methods=` の間に入る。`Output folder:` は実行ごとのフォルダ（[OUT-1]）。`Source folders:` の並びの書式は問わない。
+- **[LOG-2]** 次の行を、この文言で、この順に出す（`<...>` は値）。[CFG-4] の WARN は `Output folder:` と `Source folders:` の間、[LOG-3] の WARN は `Java files:` と `Collected:` の間、[LOG-4]・[LOG-5] の WARN は `Entry points:` と `methods=` の間に入る。`Output folder:` は実行ごとのフォルダ（[OUT-1]）。`Source folders:` の並びの書式は問わない。
 
   ```
   Config: <設定ファイルの絶対パス>
