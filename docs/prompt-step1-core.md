@@ -71,7 +71,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 
 次のものは作らない。名前の付いた列・ラベル・設定キー・ファイルを先回りして用意することもしない。
 
-- **取りこぼしの補完**: 構文が暗黙に呼ぶメソッド（拡張 for 文の `iterator()`・`hasNext()`・`next()`、try-with-resources の `close()`、レコードパターンのアクセサ）、レコードの暗黙のアクセサの宣言、コンパクトなソースファイル（JEP 512）の暗黙のクラス、型解決に失敗した呼び出しの import からの推定、実装探索の精密化（パッケージアクセスのメソッドの上書き、親クラスから継承した実装が型引数を置き換えた親インターフェースを実装する形、enum の final メソッド、static メソッドの継承）、`warnings.txt`。
+- **取りこぼしの補完**: 構文が暗黙に呼ぶメソッド（拡張 for 文の `iterator()`・`hasNext()`・`next()`、try-with-resources の `close()`、レコードパターンのアクセサ）、レコードの暗黙のアクセサの宣言、コンパクトなソースファイル（JEP 512）の暗黙のクラス、型解決に失敗した呼び出しの import からの推定、実装探索の精密化（パッケージアクセスのメソッドの上書き、親クラスから継承した実装が型引数を置き換えた親インターフェースを実装する形、enum の final メソッド、static メソッドの継承）、構文エラーで本体を読めなかったファイルを区別する警告、`warnings.txt`。
 - **設定の拡張**: 行の継続、パターンの途中の `*`、`source.level`、Eclipse の `.classpath`・マルチモジュール・ビルドファイル（Maven／Gradle）からの自動検出、複数の設定ファイルの一括実行。
 - **精度（候補を絞る）**: 同じメソッドの中で `new` した型による絞り込み、値の追跡（ファクトリの戻り値・引数・フィールド・宣言の型・ラムダの受け渡し）、リフレクション、ライブラリ呼び出し規則（呼び戻し・フレームワークの入口・型の対応）、DI コンテナ（Spring）、利用者の拡張、アノテーション処理で生成される実装。
 - **規模**: ファイル単位のキャッシュと差分更新、プリミティブ配列によるグラフ、一時ファイル。
@@ -129,8 +129,8 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 - **[NAME-6] 表示用の名前**（グラフ・出力の層で作る）:
   - **単純型名**: typeFqn からパッケージ名と区切りの `.` を除いたもの（`Notifier.Mail`、`Tasks$1`）。
   - **短いラベル**: `<単純型名>.<表示メソッド名>`。表示メソッド名は、コンストラクタなら単純型名の最後の `.` より後ろ（`Main.Main`、`Notifier.Mail.Mail`、`Tasks$1.Tasks$1`）、それ以外はメソッド名そのまま（`Main.<clinit>` を含む）。
-  - **スタックトレース形式**: `at <パッケージ>.<単純型名の . を $ に置き換えたもの>.<メソッド名>(<ファイル名>:<行>)`。メソッド名は実名（`<init>`・`<clinit>`）。ファイル名は、そのメソッドを宣言したソースファイルの名前（フォルダなし）。無名パッケージなら `<パッケージ>.` を付けない。ラムダのノード（§7.5）は、メソッド名にラムダを囲むメソッドの名前を使う。
-    例: `at shop.task.Tasks$Cleanup.exec(Tasks.java:6)`、`at shop.Main.<init>(Main.java:15)`。
+  - **スタックトレース形式**: `at <パッケージ>.<単純型名の . を $ に置き換えたもの>.<メソッド名>(<ファイル名>:<行>)`。メソッド名は実名（`<init>`・`<clinit>`）。ファイル名は、そのメソッドを宣言したソースファイルの名前（フォルダなし）。無名パッケージなら `<パッケージ>.` を付けない。ラムダのノード（§7.5）は、型にラムダのノードの型、メソッド名に「囲むメソッド」（[LAM-3]）の実名を使う。
+    例: `at shop.task.Tasks$Cleanup.exec(Tasks.java:6)`、`at shop.Main.<init>(Main.java:15)`、匿名クラスのフィールド初期化子に書いたラムダの中なら `at shop.view.Panel$1.<init>(Panel.java:10)`。
   - **完全なシグネチャ**（ログ用）: `<typeFqn>.<表示メソッド名>(<キーの引数>)`。例: `shop.notify.Notifier.send(java.lang.String)`。
 
 ### 5.2 データモデル
@@ -151,7 +151,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   | 種別 | コンストラクタか／`<clinit>` か／ラムダのノードか／匿名クラスのメソッドか |
   | 宣言の位置 | ファイル（project.root からの相対パス。区切りは `/`）・宣言行・ファイルの中での宣言の通し番号（(a)(b) だけ） |
 
-- **[MODEL-2] 辺（解決できた呼び出し）**: 呼び出し元のキー・呼び出し先のキー・行・呼び出し先の修飾子・レシーバの由来・修飾する型（空のことがある）。
+- **[MODEL-2] 辺（解決できた呼び出し）**: 呼び出し元のキー・呼び出し先（キーと、その部分であるパッケージ・typeFqn・名前・引数）・行・呼び出し先の修飾子・レシーバの由来・修飾する型（空のことがある）。呼び出し先を部分ごとに持つのは、外部メソッドのノード（[MODEL-1](c)）が辺からしか作れず、キーの文字列からはパッケージと型名の境目を復元できないから。
 - **[MODEL-3] 未解決の呼び出し**: 呼び出し元のキー（分からなければ無し）・行・表示名・理由（`BINDING_FAILED` か `CALLER_UNRESOLVED`）。
 - **[MODEL-4] 型の事実**: typeFqn・種別（`I` `A` `C`）・親型の並び・親クラスの連鎖・jar の型の親子の組（§7.2）。
 - **[MODEL-5] 上書きの事実**: メソッドのキー → 上書きしている親の宣言のキーの並び（§7.6）。
@@ -163,7 +163,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 - **[CFG-1] 形式**: UTF-8 のテキスト（先頭の BOM は読み飛ばす）を行単位で読む。前後の空白を除いた行が空、または `#` か `!` で始まれば無視する。それ以外の行は最初の `=` で `キー=値` に分け、どちらも前後の空白を除く。キーは `[A-Za-z][A-Za-z0-9._-]*`。値の中の `\` はただの文字（エスケープではない）。同じキーが複数あれば後ろが勝つ。`java.util.Properties` では読まない。理由: `Properties` は `\` と `:` を特別扱いするので、Windows のパスをそのまま書けない。
 - **[CFG-2]** `=` の無い行・キーが形式に合わない行は、行番号を付けてエラーにする。読み飛ばさない（[P1]）。
 - **[CFG-3]** リストの値は `,` で区切り、各要素の前後の空白を除き、空の要素は捨てる。
-- **[CFG-4]** キーは次のとおり。数値として読めない値・存在しないフォルダ・未知の文字コード名はエラー。
+- **[CFG-4]** キーは次のとおり。値が空のキーは、書かれていないのと同じに扱う（既定値になる）。例外は 2 つで、必須の `project.root` と `output.encoding` は、空ならエラーにする。
 
   | キー | 既定 | 意味 |
   |---|---|---|
@@ -175,9 +175,12 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   | `exclude.packages` | 空 | 行にしない呼び出し先のパターンのリスト（[PAT-1]、[WALK-4]） |
   | `max.depth` | `50` | 起点からの深さの上限。0 以下なら 512 |
   | `max.rows` | `5000000` | 行数の上限。0 以下なら無制限（[WALK-7]） |
-  | `expand.max.candidates` | `3` | 候補が複数の呼び出しで、候補ごとに先へ降りる候補数の上限（[WALK-3]） |
+  | `expand.max.candidates` | `3` | 候補が複数の呼び出しで、候補ごとに先へ降りる候補数の上限（[WALK-3]）。0 以下でもそのまま比較に使う（候補が複数の呼び出しはすべて展開しない） |
   | `output.folder` | `.` | 出力先。相対パスは設定ファイルのあるフォルダから解決する。この下に実行ごとのフォルダを作る（[OUT-1]） |
-  | `output.encoding` | `UTF-8-BOM` | CSV の文字コード。`UTF-8-BOM` は BOM 付きの UTF-8。それ以外は Java の charset 名（`UTF-8`、`MS932` など） |
+  | `output.encoding` | `UTF-8-BOM` | CSV の文字コード。`UTF-8-BOM`（大文字小文字は区別しない）は BOM 付きの UTF-8。それ以外は Java の charset 名（`UTF-8`、`MS932` など） |
+
+  エラーにするもの（[CFG-6]）: `project.root` が無い・フォルダでない／数値のキーの値が整数として読めない／文字コード名を Java が知らない／相対パスが `..` で起点（`source.folders`・`library.folders` は project.root、`output.folder` は設定ファイルのフォルダ）の外へ出る／`source.folders` の要素が絶対パスで project.root の配下でない／使えるソースフォルダが 1 つも残らない。エラーが複数あるとき、全部を出しても最初の 1 件で止めてもよい。
+  エラーにしないもの: 存在しない `source.folders`・`library.folders` の要素は、`[WARN] The folder in source.folders was not found: <絶対パス>`（`library.folders` なら `The folder in library.folders was not found: <絶対パス>`）を出し、その要素を飛ばして続ける。この WARN も `run.log` に残す（検証中に見つけたものは、ログを開いてから出す）。
 
 - **[CFG-5]** 未知のキーは無視する。理由: 後続ステップのキーが書かれた設定ファイルもそのまま読めるようにする。
 - **[CFG-6]** 設定のエラーは、標準エラーに `[ERROR] ` で始まる 1 行以上のメッセージ（どのキー・どの行かが分かるもの）を出し、出力フォルダを作らずに終了コード 1 で終わる。
@@ -217,7 +220,8 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   }, null);
   ```
 
-- **[JDT-3] 事実を集める時点**: `acceptAST` では AST を預かるだけにし、その回に渡したファイルの最後の 1 つを受け取った `acceptAST` の中で、預かった分の事実を [JDT-1] の順にまとめて集める。理由: 途中で集めると、バインディングへの問い合わせが同じ回のまだ解決していないファイルの型に及んで JDT の内部状態を乱す。`createASTs` から戻った後では、ソースから読んだ型への問い合わせが働かない。
+  パーサの設定はこれだけにする。特に `setStatementsRecovery(true)` は呼ばない。帰結: 構文エラーを含むメソッド本体を JDT は空の本体として返すので、その本体の中の呼び出しは（エラーの前後を含めて）事実にならない。宣言と、同じファイルのほかのメソッドは通常どおり読める。そのファイルは [JDT-6] の WARN に出るので、欠けがあることは利用者に見える。
+- **[JDT-3] 事実を集める時点**: `acceptAST` では AST を預かるだけにし、受け取った数がその回に渡したファイルの数に達した `acceptAST` の中で、預かった分の事実を [JDT-1] の順にまとめて集める（JDT が返す順は渡した順とは限らないので、「最後のファイルか」ではなく数で判定する）。理由: 途中で集めると、バインディングへの問い合わせが同じ回のまだ解決していないファイルの型に及んで JDT の内部状態を乱す。`createASTs` から戻った後では、ソースから読んだ型への問い合わせが働かない。
 - **[JDT-4]** `createASTs` が例外（`RuntimeException`・`StackOverflowError`・`AssertionError`）で終わった、または渡したファイルを全部は返さずに戻ったときは、その回のファイルを 1 件ずつ別々の `createASTs` で解析し直す。1 件だけでも失敗するファイルは「解析に失敗したファイル」として WARN に相対パスを出し、そのファイルの事実なしで続ける（[P1]）。それ以外の `Error`（メモリ不足など）は捕まえない。
 - **[JDT-5]** バインディング（`ITypeBinding`・`IMethodBinding`）を `createASTs` の外へ持ち出さない。事実は文字列にしてから渡す（[S1]）。
 - **[JDT-6]** `cu.getProblems()` に `isError()` のものが 1 件でもあるファイルは「コンパイルエラーのあるファイル」として数える。解析は止めない（JDT は回復して AST を返す）。
@@ -233,27 +237,28 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 - **[TYPE-2] 親型の並び**と **jar の型の親子の組**: 次の手続きで集める。名前はすべて消去した型の [NAME-1]（[NAME-5] を適用）。
 
   ```
-  collect(type, viaJar):                 # 最初は collect(その型, なし)。seen はその型ごとに 1 つ
+  collect(type, viaJar, depth):          # 最初は collect(その型, なし, 0)。seen はその型ごとに 1 つ
     for parent in [type の親クラス] + type の直接のインターフェース（宣言順）:
       n = parent の名前
       if n が取れない or n == "java.lang.Object": continue
       if viaJar がある: 「viaJar > n」を jar の型の親子の組に足す
       if n が seen に既にある: continue
       seen に n を足す
-      if viaJar が無い or parent がソースの型: 親型の並びに n を足す
-      if parent がソースの型でない and 回復した型でない and 深さ < 32:
-        collect(parent, n)
+      if viaJar が無い or parent がソースの型: 親型の並びに n を足す          # ソースの型: isFromSource()
+      if parent がソースの型でない and 回復した型でない and depth < 32:      # 回復した型: isRecovered()
+        collect(parent, n, depth + 1)
   ```
 
   つまり親型の並びには、直接の親型すべてと、jar の型を経由して届くソースの型が入る。ソースの型の先は辿らない（その型自身の事実が持つ）。理由: `class Foo extends LibBase` で jar の `LibBase` がソースのインターフェース `Handler` を実装しているとき、`Foo` を `Handler` の実装として数えるため。
-- **[TYPE-3] 親クラスの連鎖**: 直接の親クラスから上へ、名前を順に並べる。ソースの型に当たったらそれを入れて止める。`java.lang.Object` は入れずに止める。上限は 32 段。
+- **[TYPE-3] 親クラスの連鎖**: 直接の親クラスから上へ、名前を順に並べる。ソースの型に当たったらそれを入れて止める。`java.lang.Object` は入れずに止める。名前が取れない親に当たっても止める。上限は 32 個。
 
 ### 7.3 メソッド宣言の事実
 
-- **[DECL-1]** `MethodDeclaration` ごとに宣言を記録する: キー、宣言行（メソッド名の行）、本体の有無（`getBody() != null`）、修飾子（バインディングの `getModifiers()` から。インターフェースのメソッドの暗黙の修飾子も入る）。バインディングが取れない宣言は記録できないので、その中の呼び出しは呼び出し元が不明になる（§7.8）。
+- **[DECL-1]** `MethodDeclaration` ごとに宣言を記録する: キー、宣言行（メソッド名の行）、本体の有無（`getBody() != null`）、修飾子（バインディングの `getModifiers()` から。インターフェースのメソッドの暗黙の修飾子も入る）。バインディングが取れない宣言（同じシグネチャを 2 度書いたときの 2 つめなど）は記録できないので、その中の呼び出しは呼び出し元が不明になる（§7.8）。アノテーション型の要素（`AnnotationTypeMemberDeclaration`。`String value();`）は宣言にしない。
 - **[DECL-2] 暗黙のコンストラクタ**: 型に入った時点で、その型の本体にコンストラクタの宣言が 1 つも無く、型がインターフェース（アノテーション型を含む）でなければ合成する。型のバインディングの `getDeclaredMethods()` のうち `isConstructor()` のものをそれぞれ宣言にする（通常のクラスと enum は引数なし、record は成分を引数に取るもの、匿名クラスは選ばれた親のコンストラクタと同じ引数のもの）。1 つも取れなければ `<typeFqn>#<init>()` を作る。宣言行は型の宣言行、本体あり。理由: 合成しないと `new B()` の先が「ソースの無い外部メソッド」になり、フィールド初期化子の呼び出しの持ち主も無くなる。
 - **[DECL-3] 型の宣言行**: 名前のある型は型名の行。匿名クラスは本体（`AnonymousClassDeclaration`）の開始行。
-- **[DECL-4] `<clinit>`**: 型ごとに、static な呼び出し元として初めて必要になったとき（[EDGE-2]）に 1 回だけ合成する。キーは `<typeFqn>#<clinit>()`、宣言行は型の宣言行、本体あり、`static`。必要にならない型には作らない。
+- **[DECL-4] `<clinit>`**: 型の本体を訪問していて、次のどれかに**初めて**当たった時点で、その型に 1 回だけ合成する: (1) static フィールドの宣言（`FieldDeclaration`。初期化子が無くても、初期化子が定数でも合成する。static かは [EDGE-2] と同じくバインディングで見る）、(2) static 初期化ブロック、(3) enum 定数。キーは `<typeFqn>#<clinit>()`、宣言行は型の宣言行、本体あり、`static`。どれも持たない型には作らない。呼び出しがあるかどうかでは決めない。
+  例: `static int created;` だけを持つクラス、定数 `int K = 1;` を持つインターフェースにも `<clinit>` ができる（辺は無いので、全体モードでは行を出さない起点になる）。定数の無い enum にはできない。理由: static な初期化を持たない大多数の型にまで `<clinit>` を作るとノイズになるので、すべての型には作らない。作る条件は、初期化子の中身（呼び出しの有無）ではなく宣言の形だけで決める。ログのメソッド数と起点の数がこれで決まる（付録 D.4）。
 - **[DECL-5]** 宣言には、ファイルの中で記録した順の通し番号を振る（同じ行の宣言の順序付けに使う。[ORDER-1]）。
 
 ### 7.4 呼び出し辺
@@ -267,15 +272,17 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   | `new T(...)`（`ClassInstanceCreation`。匿名クラスの生成を含む） | `resolveConstructorBinding()` | ノードの開始行 | |
   | `this(...)`（`ConstructorInvocation`） | `resolveConstructorBinding()` | 開始行 | |
   | `super(...)`（`SuperConstructorInvocation`） | `resolveConstructorBinding()` | 開始行 | |
-  | enum 定数（`EnumConstantDeclaration`） | `resolveConstructorBinding()` | 開始行 | 引数が無くてもコンストラクタ呼び出し。呼び出し元は `<clinit>` |
+  | enum 定数（`EnumConstantDeclaration`） | `resolveConstructorBinding()` | 開始行 | 引数が無くてもコンストラクタ呼び出し。呼び出し元は `<clinit>`。本体を持つ定数（`A { ... }`）の呼び出し先は、その匿名クラスのコンストラクタ |
   | `expr::m`（`ExpressionMethodReference`） | `resolveMethodBinding()` | 開始行 | 参照を「囲むメソッドからの呼び出し」として記録する。§7.7 も記録 |
   | `Type::m`（`TypeMethodReference`） | `resolveMethodBinding()` | 開始行 | 同上。レシーバの由来は TYPE |
   | `super::m`（`SuperMethodReference`） | `resolveMethodBinding()` | 開始行 | 同上。修飾子に `super` を足す。レシーバの由来は THIS |
-  | `Type::new`（`CreationReference`） | `resolveMethodBinding()` | 開始行 | 同上。配列の生成（`int[]::new`）でバインディングが null のときは何も記録しない |
+  | `Type::new`（`CreationReference`） | `resolveMethodBinding()` | 開始行 | 同上。配列の生成（`int[]::new`）でバインディングが null のときは、辺も未解決も記録しない（§7.7 の事実は記録する） |
   | ラムダ式（`LambdaExpression`） | ラムダのノード | 開始行 | 「生成の辺」（§7.5） |
   | 書かれていない `super()` | [EDGE-5] | [EDGE-5] | |
 
+  「開始行」は `getStartPosition()` の位置の行。enum 定数は、前に Javadoc やアノテーションが付いていればその先頭の行になる。
   行の理由: JVM のスタックトレースと同じ行にする。複数行にまたがる連鎖 `a\n.b()\n.c()` の各呼び出しは、それぞれの名前の行になる。
+  明示的に書いた `super(...)` は、親が `java.lang.Object` でも辺にする（[EDGE-5] の除外は、書かれていない `super()` だけのもの）。
 
 - **[EDGE-2] 呼び出し元**は、囲んでいる宣言のスタックで決める。
   - メソッド・コンストラクタの宣言の中 → そのメソッド。
@@ -283,7 +290,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   - インスタンスフィールドの初期化子・インスタンス初期化ブロックの中 → その型の「`this(...)` で委譲していないコンストラクタ」**すべて**（明示的なコンストラクタが無ければ暗黙のコンストラクタ）。辺はそれぞれに 1 本ずつ記録する。理由: コンパイラは初期化子をそれらのコンストラクタすべてに複製する。
   - static フィールドの初期化子・static 初期化ブロック・enum 定数 → その型の `<clinit>`。フィールドが static かは変数のバインディングで見る（インターフェースのフィールドは書かなくても static）。
   - 匿名クラス・ローカルクラスのメソッドは、囲むメソッドの宣言の中に入れ子で現れる。内側の宣言を抜けたら、外側の呼び出し元に戻す。
-  - 上のどれでも決まらない → 呼び出し元が不明（§7.8）。
+  - 上のどれでも決まらない（囲むメソッドの宣言のバインディングが取れない、囲む型の名前が取れない、インスタンスの初期化子なのに対象のコンストラクタが 1 つも無い）→ 呼び出し元が不明（§7.8）。
   - コンストラクタが `this(...)` で委譲しているかは、本体の最上位の文を順に見て、最初に見つかった `ConstructorInvocation`／`SuperConstructorInvocation` で決める（先頭の文だけを見ない。Java 25 では明示的なコンストラクタ呼び出しの前に文を書ける）。
 - **[EDGE-3] 順序**: 1 つの呼び出し元の辺は、**記録した順**で持つ。記録の順は AST を前順（親のノードを子より先）に訪問した順で、行番号では並べ替えない。帰結: `a.b().c()` は `c` の辺が `b` より先、`f(g())` は `f` が先、`new Tasks().runAll()` は `runAll` が先でコンストラクタが後。フィールド初期化子の辺とコンストラクタ本体の辺の前後は、メンバーを書いた順で決まる。
 - **[EDGE-4]** 1 つの式が複数の呼び出し元に属するとき（[EDGE-2] の初期化子）、辺・未解決は呼び出し元ごとに 1 件ずつ記録する。
@@ -292,7 +299,8 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   - 親クラスが `java.lang.Object`・`java.lang.Enum`・`java.lang.Record` のときは記録しない。
   - 呼び出し先（匿名クラス以外）: 親クラスの引数なしのコンストラクタが `public` か `protected` ならそれだけ。そうでなければ、引数なしのコンストラクタ（あれば）と、可変長引数 1 つだけのコンストラクタすべて。
   - 呼び出し先（匿名クラスの暗黙のコンストラクタ）: 親クラスのコンストラクタのうち、引数の数が同じで、型引数を置き換えてから消去した引数の並びが自分の引数と一致するもの（ジェネリックなコンストラクタは数が同じなら含める）。1 つも当たらなければ、引数の数が同じものすべて。
-  - 候補が複数ならすべてに辺を張る（[P2]）。1 つも無ければ張らない。
+  - 候補が複数ならすべてに辺を張る（[P2]。引数なしのものを先に、ほかは `getDeclaredMethods()` の順）。1 つも無ければ張らない。親クラスが解決できないとき・候補が無いとき・候補のキーを作れないときは、辺も未解決も記録しない。レシーバの由来は TYPE、修飾する型は空。
+  - バインディングが取れないコンストラクタの宣言（[DECL-1]）については、書かれていない `super()` を記録しない。
   - 親クラスのコンストラクタは、親クラスのバインディングの `getDeclaredMethods()` から引く（ソースに書かれていない既定のコンストラクタも含まれる）。
 - **[EDGE-6] 呼び出し先の修飾子**: 呼び出し先の `getMethodDeclaration()` の修飾子（[MODEL-1] の 7 語）。宣言しているクラスが `final` なら `finalclass` を足す。`super` 経由（[EDGE-1]）なら `super` を足す。
 - **[EDGE-7] 修飾する型**（JLS 13.1 の qualifying type）: 仮想呼び出しの候補を数え始める型として記録する。
@@ -305,21 +313,42 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   | レシーバの式 | 由来 | 出力の文言（[NOTE-2]） |
   |---|---|---|
   | 無い（`m()`）、または修飾の無い `this` | THIS | `own class (this)` |
-  | メソッド呼び出し | RETURN | `return value (factory method etc.)` |
+  | メソッド呼び出し（`MethodInvocation`） | RETURN | `return value (factory method etc.)` |
   | `new ...` | LOCAL | `local variable` |
-  | フィールドアクセス（`this.f`・`a.f`） | FIELD | `field` |
+  | フィールドアクセス（`FieldAccess`。`this.f`・`make().f`） | FIELD | `field` |
   | 名前（単純名・修飾名）で、型を指す | TYPE | `type name (unbound method reference)` |
   | 名前で、フィールドを指す | FIELD | `field` |
   | 名前で、引数を指す | PARAM | `parameter (passed in from outside the method)` |
   | 名前で、その他の変数を指す | LOCAL | `local variable` |
-  | 上のどれでもない（括弧・キャスト・`Outer.this`・配列要素など） | OTHER | `receiver unknown` |
+  | 上のどれでもない（括弧・キャスト・`Outer.this`・配列要素・`super.f`（`SuperFieldAccess`）・`super.m()` の戻り値（`SuperMethodInvocation`）・条件式・リテラル・バインディングの取れない名前など） | OTHER | `receiver unknown` |
+
+  表は AST ノードの種類で引く。「フィールドを指しているか」「メソッドの戻り値か」という意味では引かない（`super.f.m()` は FIELD ではなく OTHER、`super.g().m()` は RETURN ではなく OTHER）。`a.f.m()` のように名前だけで書いたレシーバは修飾名（`QualifiedName`）なので「名前で、フィールドを指す」に当たる。
 
 ### 7.5 ラムダ
 
 - **[LAM-1]** ラムダ式ごとに、本体を表す**ラムダのノード**を合成する。条件は、(1) 現在の呼び出し元が分かっている、(2) ラムダの型（`resolveTypeBinding()`）の関数型メソッド（`getFunctionalInterfaceMethod()`）からキーを作れる、(3) 名前に使う「囲むメソッド」（[LAM-3]）が決まる、のすべて。
-- **[LAM-2]** 合成できたら: ラムダのノードを宣言として記録し（型は囲む型、引数は関数型メソッドの消去した引数、宣言行はラムダの開始行、本体あり、`private`）、現在の呼び出し元それぞれからラムダのノードへ**生成の辺**を 1 本記録する（行はラムダの開始行、レシーバの由来は TYPE）。ラムダの本体の中の呼び出しは、ラムダのノードを呼び出し元にする。入れ子のラムダは、外側のラムダのノードから内側のラムダのノードへの生成の辺になる。理由: ラムダがどこで実行されるか追えなくても、生成の辺を辿れば本体の呼び出しが階層に出る。
-- **[LAM-3]** ラムダのノードの名前は `lambda$<囲むメソッド名>$<番号>`。囲むメソッド名は、ラムダから親を辿って最初に当たる `MethodDeclaration` の名前（コンストラクタなら `new`）。メソッドの外なら、static な文脈（static 初期化ブロック・static フィールドの初期化子・enum 定数の引数）は `static`、それ以外は `new`。番号は型ごとに 0 から、ラムダの本体を読み終えた順（入れ子は内側が先）に振る。この名前は出力に現れない。スタックトレース形式（[NAME-6]）で使うメソッド名は、`new` を `<init>`、`static` を `<clinit>` に戻した囲むメソッド名。
-- **[LAM-4]** 合成できないラムダは、ノードを作らず、本体の中の呼び出しを外側の呼び出し元のものとして記録する（[P1]）。
+- **[LAM-2]** 合成できたら: ラムダのノードを宣言として記録し（型は「囲むメソッド」（[LAM-3]）を宣言した型、引数は関数型メソッドの宣言（`getMethodDeclaration()`）から [NAME-3] の規則で作ったもの、宣言行はラムダの開始行、本体あり、`private`。宣言の通し番号（[DECL-5]）はラムダ式を訪問した時点、つまり本体の中の宣言より前に振る）、現在の呼び出し元それぞれからラムダのノードへ**生成の辺**を 1 本記録する（行はラムダの開始行、レシーバの由来は TYPE）。ラムダの本体の中の呼び出しは、ラムダのノードを呼び出し元にする。入れ子のラムダは、外側のラムダのノードから内側のラムダのノードへの生成の辺になる。理由: ラムダがどこで実行されるか追えなくても、生成の辺を辿れば本体の呼び出しが階層に出る。
+- **[LAM-3] 囲むメソッド**: ラムダのノードの型と名前は、ラムダの「囲むメソッド」から決める。囲むメソッドは、ラムダから AST の親を順に辿って次のように決める。**型の境界で止まる**（外側のメソッドまでは辿らない）。
+
+  ```
+  enclosingOf(lambda):
+    staticContext = false
+    for n in lambda の親、その親、…:
+      n が MethodDeclaration        → return そのメソッド（バインディングが取れなければ「決まらない」）
+      n が Initializer              → staticContext = その初期化ブロックが static か
+      n が EnumConstantDeclaration  → staticContext = true
+      n が FieldDeclaration         → staticContext = そのフィールドが static か（バインディングで見る）
+      n が型の宣言（[JDT-9]。匿名クラスを含む）
+                                    → return その型の、staticContext なら <clinit>、そうでなければ <init>
+                                      （型の名前が取れなければ「決まらない」）
+    return 決まらない
+  ```
+
+  - ラムダのノードの型（typeFqn・パッケージ）は、囲むメソッドを宣言した型。
+  - 名前は `lambda$<囲むメソッドの名前>$<番号>`。`<init>` は `new`、`<clinit>` は `static` と書く。番号は型ごとに 0 から、ラムダの本体を読み終えた順（入れ子は内側が先）に振る。この名前そのものは出力に現れない（キーの一意性のためだけにある）。
+  - スタックトレース形式（[NAME-6]）では、型にラムダのノードの型、メソッド名に囲むメソッドの実名（`<init>`・`<clinit>` を含む）を使う。
+  - 例: メソッド `render()` の中の匿名クラス `new Object() { final Runnable r = () -> log(); }` のラムダは、囲むメソッドが匿名クラス `Panel$1` の `<init>`（`render` ではない）。ノードは `shop.view.Panel$1#lambda$new$0()`、スタックトレース形式は `at shop.view.Panel$1.<init>(…)`。同じ匿名クラスのメソッドの中に書いたラムダなら、囲むメソッドはそのメソッド。ローカルクラスのフィールド初期化子も同じ規則で、そのローカルクラスの `<init>` になる。
+- **[LAM-4]** 合成できないラムダは、ノードを作らず、ラムダ式そのものについては生成の辺も未解決も記録せず、本体の中の呼び出しを外側の呼び出し元のものとして記録する（[P1]。外側の呼び出し元が不明なら、本体の呼び出しはそれぞれ [UNR-2] になる）。
 
 ### 7.6 上書きの事実
 
@@ -337,7 +366,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 ### 7.8 未解決の呼び出し
 
 - **[UNR-1]** [EDGE-1] の構文で呼び出し先のバインディングが null、またはキーを作れないとき、辺の代わりに未解決の呼び出しを記録する（理由は `BINDING_FAILED`）。表示名は、メソッド呼び出し・メソッド参照ならメソッド名、コンストラクタに関するものは `<init>`。呼び出し元が複数なら呼び出し元ごとに 1 件。
-- **[UNR-2]** 呼び出し元が不明（[EDGE-2]）な位置の [EDGE-1] の構文は、呼び出し先が解決できても、未解決の呼び出しを呼び出し元なしで 1 件記録する（理由は `CALLER_UNRESOLVED`）。
+- **[UNR-2]** 呼び出し元が不明（[EDGE-2]）な位置の [EDGE-1] の構文は、呼び出し先が解決できてもできなくても、未解決の呼び出しを呼び出し元なしで 1 件記録する（理由は `CALLER_UNRESOLVED`。`BINDING_FAILED` より優先する）。ラムダ式（生成の辺）と書かれていない `super()` は対象にしない。
 - **[UNR-3]** 未解決の呼び出しはグラフの辺にしない（入次数・出次数に数えない）。出力では §9.6 の行になる。
 
 ## 8. グラフと選択: 事実から「動く本体」を決める
@@ -346,7 +375,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 
 - **[GRAPH-1]** 全ファイルの事実（[JDT-1] の順）からメソッド表（[MODEL-1]）を作る。同じキーの宣言が複数あれば、最初のものを採る。
 - **[GRAPH-2]** 辺は呼び出し元ごとに、記録した順のまま持つ（[EDGE-3]）。
-- **[GRAPH-3] 型階層**: 型の事実から次の表を作る。リストはすべて文字列の昇順（`String.compareTo`）に並べ、重複を除く。
+- **[GRAPH-3] 型階層**: 型の事実から次の表を作る。リストは 3 つとも文字列の昇順（`String.compareTo`）に並べ、重複を除く（`directSupertypes` も昇順にする。`implements` に書いた順は使わない）。
   - `directSubtypes[親]`: 型 T の親型の並びの各要素について T を足す。jar の型の親子の組 `子>親` について `子` を足す。
   - `directSupertypes[T]`: ソースの型 T の親型の並び。
   - `jarSupertypes[子]`: jar の型の親子の組の `親`。
@@ -450,6 +479,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   - 外部メソッドは hasBody が真（[MODEL-1]）なので、jar のインターフェースのメソッド（`java.lang.Runnable#run()` など）への呼び出しは、宣言そのものが候補に入る。「jar の中にも実装がありうる」ことを候補に残すため（[P2]）。
   - 修飾する型で絞るのは、受け手の実行時の型がその部分型に限られるから（`DbDao db; db.find()` で `MemDao` の実装は動かない）。
   - `java.lang.Object` は親型として記録しない（[TYPE-2]）ので、`Object` 型のレシーバへの `toString()` が全クラスの上書きに広がることはない。
+  - `superinterfaces` は jar の型の先を辿らない（[GRAPH-4]）。そのため、jar のクラスを継承したソースのクラスの中から、その jar のクラスが実装する jar のインターフェースの default メソッドを修飾なしで呼ぶと（`class MyList extends AbstractList<String>` の中の `stream()`）、候補が 0 件になり、`UNEXPANDED:NO_IMPL` と `[EXTERNAL]` の付いた行になる。行は出るので欠けではない。ステップ 1 ではこのままにする。
 - **[SEL-6]** 選択の結果は経路に依らず、同じ辺には常に同じ結果を返す。メモ化してよい。
 - **[SEL-7]** `hasFunctionalImpl(m)`: m のキーが、関数型の実装の事実（[FN-1]）のキーの集合に入っているか。
 
@@ -479,7 +509,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 
 ### 9.3 起点
 
-- **[ROOT-1] 全体モード**（`entry.packages` が空）: ソースに宣言があり（hasSource）、本体を持ち（hasBody）、入次数が 0 のメソッドすべて。コンストラクタ・暗黙のコンストラクタ・`<clinit>`・匿名クラスのメソッドも対象になる。
+- **[ROOT-1] 全体モード**（`entry.packages` が空）: ソースに宣言があり（hasSource）、本体を持ち（hasBody）、入次数が 0 のメソッドすべて。コンストラクタ・暗黙のコンストラクタ・`<clinit>`・匿名クラスのメソッドも対象になる。入次数は [SEL-9] の値なので、自分自身や互いにだけ呼び合っているメソッド群は、ほかの誰からも呼ばれていなくても起点にならない（`call-hierarchy.csv` には出ず、`methods.csv` の `reachable` が 0 になることで分かる）。
 - **[ROOT-2] エントリモード**: ソースに宣言があり、ラムダのノードでなく、`entry.packages` のどれかのパターンに当たるメソッドすべて（本体の有無・入次数は問わない。型のパターンならその型のコンストラクタも入る）。
 - **[ROOT-3]** 起点が `exclude.packages` に当たっても起点にする（除外は呼び出し先にだけ効く）。
 
@@ -615,7 +645,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 
   | 列 | 内容 |
   |---|---|
-  | `method` | `<短いラベル>(<引数の短い名前を , で繋いだもの>)`。引数の短い名前は、キーの引数型の最後の `.` より後ろ（配列の `[]` は残す）。例: `Main.main(String[])`、`Repo.save(Object,int)`。メソッド表の中に `<typeFqn>.<表示メソッド名>(<引数の短い名前>)` が同じになる別のメソッドがあるときは、それらだけ引数をキーのままの完全な型名で書く |
+  | `method` | `<短いラベル>(<引数の短い名前を , で繋いだもの>)`。引数の短い名前は、キーの引数型の最後の `.` より後ろ（配列の `[]` は残す）。例: `Main.main(String[])`、`Repo.save(Object,int)`。メソッド表の全体（外部メソッド・コンストラクタ・合成した宣言を含む。`methods.csv` に載るものだけではない）の中に `<typeFqn>.<表示メソッド名>(<引数の短い名前>)` が同じになる別のメソッドがあるときは、それらだけ引数をキーのままの完全な型名で書く |
   | `declaringType` | typeFqn |
   | `typeKind` | その型の種別（[TYPE-1]） |
   | `file` | 宣言のあるファイル（project.root からの相対パス。`/` 区切り） |
@@ -640,7 +670,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 ### 9.8 ログ・終了コード
 
 - **[LOG-1]** ログは同じ行を標準出力と `run.log`（UTF-8）の両方に書く。警告の行は `[WARN] ` で始める。行頭に経過時間などの接頭辞を付けてよい。
-- **[LOG-2]** 次の行を、この文言で出す（`<...>` は値）。
+- **[LOG-2]** 次の行を、この文言で、この順に出す（`<...>` は値）。[LOG-3] の WARN は `Java files:` と `Collected:` の間、[LOG-4]・[LOG-5] の WARN は `Entry points:` と `methods=` の間に入る。`Output folder:` は実行ごとのフォルダ（[OUT-1]）。`Source folders:` の並びの書式は問わない。
 
   ```
   Config: <設定ファイルの絶対パス>
@@ -669,7 +699,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   ```
 
   3 つめの n は未解決の呼び出しの数。
-- **[LOG-4]** 走査の後に、展開しなかった呼び出し（[WALK-1]）があれば、呼び出し箇所（辺）の数 s、宣言上の呼び出し先の種類の数 m、`expand.max.candidates` の値 k で次を出す。続けて、呼び出し先ごとに 1 行（完全なシグネチャ、その呼び出し先で見た最大の候補数、呼び出し箇所の数）を出す。
+- **[LOG-4]** 走査の後に、展開しなかった呼び出し（[WALK-1]）があれば、呼び出し箇所（辺）の数 s、宣言上の呼び出し先の種類の数 m、`expand.max.candidates` の値 k で次を出す。続けて、呼び出し先ごとに 1 行（完全なシグネチャ、その呼び出し先で見た最大の候補数、呼び出し箇所の数）を出す。明細の行には `[WARN] ` を付けず、空白 6 つで字下げする。
 
   ```
   [WARN] <s> call site(s) to <m> method(s) have more than <k> runtime class candidates (expand.max.candidates), so the candidates are listed but not expanded. Raise expand.max.candidates to expand them
@@ -682,7 +712,7 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
   [WARN] Some calls have more than 20 CHA candidates. The rest are not written as rows (the note shows the count): <完全なシグネチャ>
   ```
 
-- **[LOG-5]** 行数の上限で止まったときは一度だけ `[WARN] The row limit (<max.rows>) was reached, so the output stops here` を出す。エントリモードで起点が 0 件のときは `[WARN] No method matches entry.packages. Check the patterns (package names, wildcards)` を出す。
+- **[LOG-5]** 行数の上限で止まったとき（[WALK-1] の `rowLimitReached`）は一度だけ WARN を出す。文言は、止まった原因で分ける。書いた行数が達した（`rows >= max.rows`）なら `[WARN] The row limit (<max.rows>) was reached, so the output stops here`、そうでなく行を書かずに通ったノードの数が達した（`silent >= max.rows`）なら `[WARN] The walk passed <max.rows> constructor calls and excluded methods (exclude.packages) in a row without writing a row, so the output stops here. This uses the same limit as max.rows`。素通しの入れ子が上限に達したとき（[WALK-1] の `passThrough`）は一度だけ `[WARN] Skipping excluded packages hit the depth cap (512), so nothing below it is followed` を出す。エントリモードで起点が 0 件のときは、`Entry points: 0` の次の行に `  * Check the entry.packages setting (package names, wildcards)`（先頭に空白 2 つ。`[WARN] ` は付けない）を出す。
 - **[LOG-6] 終了コード**: 正常終了は 0（WARN があっても 0）。設定のエラー・入出力のエラー・想定外の例外は、`[ERROR] ` で始まるメッセージを標準エラーに出して 1。引数が 1 つでないときは使い方を出して 1。
 
 ## 10. 作る順番
@@ -692,24 +722,24 @@ at shop.Main.run(Main.java:29),BaseDao.find,CANDIDATE:CHA,2,Main.main,Main.run,B
 | 段階 | 作るもの | 確認 |
 |---|---|---|
 | M1 | 骨組み: エントリ・設定（§6）・出力フォルダ・ログ。付録 A・B・C のファイルをそのまま作成 | 付録 E のハッシュが一致。不正な設定で終了コード 1。正しい設定でヘッダだけの CSV が 2 つできる |
-| M2 | 解析（§7）とメソッド表 | 付録の設定で `Collected: 24 types / 76 methods / 65 edges`、WARN が「2 file(s) have compile errors」「2 call(s) could not have their types resolved」 |
-| M3 | 型階層と選択（§8）、起点（§9.3） | `Entry points: 17`（whole）と `Entry points: 4`（entry） |
+| M2 | 解析（§7）とメソッド表 | 付録の設定で `Collected: 30 types / 89 methods / 78 edges`、WARN が「2 file(s) have compile errors」「2 call(s) could not have their types resolved」 |
+| M3 | 型階層と選択（§8）、起点（§9.3） | `Entry points: 21`（whole）と `Entry points: 4`（entry） |
 | M4 | 走査と `call-hierarchy.csv`（§9.4〜§9.6） | whole の `call-hierarchy.csv` が期待値と一致 |
 | M5 | `methods.csv`（§9.7） | whole の `methods.csv` が期待値と一致 |
 | M6 | 上限・エントリモード・BOM・ログの残り | §11 の検査がすべて通る |
 | M7 | 仕上げ: README、コメント、最終報告（§12） | — |
 
-M2 の 76 の内訳（参考）: `methods.csv` に載る 46 + コンストラクタ 19（明示 5、暗黙 14）+ ラムダのノード 2・`<clinit>` 2・匿名クラスのメソッド 1 + 外部メソッド 6。
+M2 の 89 の内訳（参考）: `methods.csv` に載る 52 + コンストラクタ 24（明示 5、暗黙 19）+ ラムダのノード 3・`<clinit>` 3・匿名クラスのメソッド 1 + 外部メソッド 6。
 
 ## 11. 受け入れ検査
 
 - **[TEST-1]** 付録 A のファイルを `test/demo/` の下に、付録 B を `test/regression/<ケース名>/jche.properties` に、付録 C を `test/regression/<ケース名>/expected/` に、**内容を 1 文字も変えずに**置く（付録 A は行番号が期待値に現れるので、空行も含めてそのまま。コンパイルエラーも直さない）。ファイルは UTF-8・改行 LF・末尾に改行 1 つ。この文書をファイルとして読めるなら、書き写さずにスクリプトで切り出す（切り出し方は付録の冒頭）。どちらの方法でも、付録 E のハッシュで一致を確かめる。
-- **[TEST-2]** `bash test/regression/run.sh` の 1 コマンドで全検査を実行し、すべて通れば終了コード 0、1 つでも失敗すれば差分を表示して 1 にする。ツールの起動コマンドは環境変数 `JCHE_CMD`（設定ファイルのパスを末尾に付けて実行する）で差し替えられるようにし、未指定なら `jbang src/jche/CallHierarchyExporter.java` を使う。
+- **[TEST-2]** `bash test/regression/run.sh` の 1 コマンドで全検査を実行し、すべて通れば終了コード 0、1 つでも失敗すれば差分を表示して 1 にする。ツールの起動コマンドは環境変数 `JCHE_CMD` で差し替えられるようにし、未指定なら `jbang src/jche/CallHierarchyExporter.java` を使う。`JCHE_CMD` は空白で区切った語の並びとして扱い、設定ファイルのパスを末尾に付けて実行する（bash なら `$JCHE_CMD "<設定ファイル>"`。`JCHE_CMD="java -cp <クラスパス> jche.CallHierarchyExporter"` のように、オプション付きのコマンドを渡せる）。
 - **[TEST-3]** 検査は次のとおり。各ケースは、実行前にそのケースの出力フォルダ（`out/`）を消し、実行後に `out/` の下にできた唯一のフォルダを見る。CSV の比較は、行末の CR を除いたうえでバイト単位で行う。
 
   | ケース | 設定 | 検査すること |
   |---|---|---|
-  | whole | 付録 B.1 | `call-hierarchy.csv`・`methods.csv` が `expected/` と一致。`run.log` に `Collected: 24 types / 76 methods / 65 edges`、`Entry points: 17`、`* 2 file(s) have compile errors`、`* 2 call(s) could not have their types resolved`、`1 call site(s) to 1 method(s) have more than 3 runtime class candidates` が含まれる。設定ファイルの複製がある。終了コード 0 |
+  | whole | 付録 B.1 | `call-hierarchy.csv`・`methods.csv` が `expected/` と一致。`run.log` に `Collected: 30 types / 89 methods / 78 edges`、`Entry points: 21`、`* 2 file(s) have compile errors`、`* 2 call(s) could not have their types resolved`、`1 call site(s) to 1 method(s) have more than 3 runtime class candidates` が含まれる。設定ファイルの複製がある。終了コード 0 |
   | entry | 付録 B.2 | 2 つの CSV が `expected/` と一致。`run.log` に `Entry points: 4`、`2 call site(s) to 1 method(s) have more than 1 runtime class candidates` が含まれる |
   | rows | whole の設定に `max.rows=5` の行を足したもの | `call-hierarchy.csv` が「whole の期待値の先頭 6 行（ヘッダ + 5 行）+ 末尾 2 行（未解決の 2 行）」に一致。`run.log` に `The row limit (5) was reached` と `(7 rows)` が含まれる |
   | bom | whole の設定から `output.encoding` の行を除いたもの | 2 つの CSV の先頭 3 バイトが `EF BB BF` で、それを除いた残りが whole の期待値と一致 |
@@ -727,7 +757,7 @@ M2 の 76 の内訳（参考）: `methods.csv` に載る 46 + コンストラク
 1. §11 の検査がすべて通る（実際に実行して確認する。実行できなかった検査があれば、理由とともにそう報告する）。
 2. §3.2 の機能を実装していない。
 3. [ENV-5] の依存方向が守られている（グラフ・出力の層に `org.eclipse.jdt` の import が無い）。
-4. `README.md` に、必要なもの（JDK 25、JBang か JDT の jar）・実行方法・検査の実行方法・出力ファイルの説明を短く書いてある。
+4. `README.md`（日本語）に、必要なもの（JDK 25、JBang か JDT の jar）・実行方法・検査の実行方法・出力ファイルの説明を短く書いてある。
 
 最終報告には次を書く。
 
@@ -747,7 +777,9 @@ M2 の 76 の内訳（参考）: `methods.csv` に載る 46 + コンストラク
 - ラムダの本体の呼び出しを、囲むメソッドの辺にする（生成の辺 1 本にし、本体の辺はラムダのノードに持たせる。[LAM-2]）。出次数が変わる。
 - enum・record・アノテーション型・匿名クラスの宣言を素通りする（[JDT-9]）。
 - `getMethodDeclaration()` を通さずにキーを作る（型引数を具体化したキーになり、宣言と呼び出しが繋がらない。[NAME-3]）。
-- 暗黙のコンストラクタを、使われたときだけ合成する（常に合成する。[DECL-2]）。逆に `<clinit>` を常に合成する（使われたときだけ。[DECL-4]）。
+- 暗黙のコンストラクタを、使われたときだけ合成する（常に合成する。[DECL-2]）。`<clinit>` を、すべての型に合成する、または中に呼び出しがあるときだけ合成する（static フィールドの宣言・static 初期化ブロック・enum 定数のどれかがあれば合成する。[DECL-4]）。
+- 匿名クラス・ローカルクラスのフィールド初期化子に書いたラムダを、外側のメソッドのものにする（その型の `<init>` のもの。[LAM-3]）。caller の列が変わる。
+- レシーバの由来を意味で決める（`super.f.m()` を FIELD にする等。AST ノードの種類で決める。[EDGE-8]）。注記の文言が変わる。
 - 外部メソッドを「本体なし」として扱う（[MODEL-1]）。jar のインターフェースの宣言が候補から消える。
 - `java.util.Properties` で設定を読む（[CFG-1]）。
 - バインディングが null の呼び出しを読み飛ばす（[JDT-7]）。
@@ -775,7 +807,7 @@ for m in re.finditer(r"^### `([^`\n]+)`\n\n```[a-z]*\n(.*?\n)```\n", text, re.S 
 
 ## 付録 A. 検査用プロジェクト（`test/demo/`）
 
-ステップ 1 の規則を 1 つずつ踏むように作った、15 ファイルの小さな Java プロジェクト。期待値に行番号が現れるので、空行を含めて 1 文字も変えない。
+ステップ 1 の規則を 1 つずつ踏むように作った、16 ファイルの小さな Java プロジェクト。期待値に行番号が現れるので、空行を含めて 1 文字も変えない。
 
 `Main.java` と `Tasks.java` は、**わざと**コンパイルエラーを含む（型 `Gateway` とメソッド `undefinedHook()` はどこにも無い）。型解決に失敗した呼び出しの検査に使うので、直さない。依存 jar は無い（`test/demo/lib` は作らない）。
 
@@ -1154,6 +1186,57 @@ public class Tasks {
 }
 ```
 
+### `test/demo/src/shop/view/Panel.java`
+
+```java
+package shop.view;
+
+import java.util.function.ToIntFunction;
+
+public class Panel extends Frame {
+    static int created;
+
+    void render() {
+        Object probe = new Object() {
+            final Runnable deferred = () -> log("deferred");
+        };
+        super.shape.area();
+        pick().area();
+        Shape local = pick();
+        local.area();
+        ToIntFunction<Shape> unbound = Shape::area;
+        new Dot().area();
+    }
+
+    Shape pick() {
+        return shape;
+    }
+
+    void log(String message) {
+    }
+}
+
+class Frame {
+    Shape shape = new Dot();
+}
+
+interface Shape {
+    int area();
+}
+
+final class Dot implements Shape {
+    public int area() {
+        return 1;
+    }
+}
+
+class Box implements Shape {
+    public int area() {
+        return 4;
+    }
+}
+```
+
 ## 付録 B. 設定ファイル
 
 `project.root=../../demo` は、設定ファイルのあるフォルダ（`test/regression/<ケース名>/`）から見た `test/demo`。出力は `test/regression/<ケース名>/out/` の下にできる。
@@ -1185,7 +1268,7 @@ output.folder=out
 
 ## 付録 C. 期待値
 
-参照実装が付録 A・B に対して実際に出力した CSV（`output.encoding=UTF-8` なので BOM は無い）。ヘッダを含む行数は、whole の `call-hierarchy.csv` が 75 行、whole の `methods.csv` が 47 行、entry の `call-hierarchy.csv` が 29 行、entry の `methods.csv` が 47 行。
+参照実装が付録 A・B に対して実際に出力した CSV（`output.encoding=UTF-8` なので BOM は無い）。ヘッダを含む行数は、whole の `call-hierarchy.csv` が 87 行、whole の `methods.csv` が 53 行、entry の `call-hierarchy.csv` が 29 行、entry の `methods.csv` が 53 行。
 
 ### `test/regression/whole/expected/call-hierarchy.csv`
 
@@ -1263,6 +1346,18 @@ at shop.Main.broadcast(Main.java:56),Node.getNodeName,RESOLVED:NO_OVERRIDE,1,Mai
 at shop.Main.stamp(Main.java:60),Clock.now,UNEXPANDED:NO_IMPL,1,Main.stamp,Clock.now,[UNEXPANDED:NO_IMPL] no implementation with a body in the source
 at shop.log.Audit.reset(Audit.java:15),Main.onAudit,RESOLVED:NO_OVERRIDE,1,Audit.reset,Main.onAudit
 at shop.Main.onAudit(Main.java:42),Settings.label,RESOLVED:STATIC_BOUND:STATIC,2,Audit.reset,Main.onAudit,Settings.label
+at shop.view.Panel$1.<init>(Panel.java:10),Panel.log,RESOLVED:NO_OVERRIDE,2,Panel.render,Panel$1.Panel$1,Panel.log
+at shop.view.Panel.render(Panel.java:12),Box.area,CANDIDATE:CHA,1,Panel.render,Box.area,[CANDIDATE:CHA] 2 candidates: receiver unknown
+at shop.view.Panel.render(Panel.java:12),Dot.area,CANDIDATE:CHA,1,Panel.render,Dot.area,[CANDIDATE:CHA] 2 candidates: receiver unknown
+at shop.view.Panel.render(Panel.java:13),Box.area,CANDIDATE:CHA,1,Panel.render,Box.area,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.)
+at shop.view.Panel.render(Panel.java:13),Dot.area,CANDIDATE:CHA,1,Panel.render,Dot.area,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.)
+at shop.view.Panel.render(Panel.java:13),Panel.pick,RESOLVED:NO_OVERRIDE,1,Panel.render,Panel.pick
+at shop.view.Panel.render(Panel.java:14),Panel.pick,RESOLVED:NO_OVERRIDE,1,Panel.render,Panel.pick
+at shop.view.Panel.render(Panel.java:15),Box.area,CANDIDATE:CHA,1,Panel.render,Box.area,[CANDIDATE:CHA] 2 candidates: local variable
+at shop.view.Panel.render(Panel.java:15),Dot.area,CANDIDATE:CHA,1,Panel.render,Dot.area,[CANDIDATE:CHA] 2 candidates: local variable
+at shop.view.Panel.render(Panel.java:16),Box.area,CANDIDATE:CHA,1,Panel.render,Box.area,[CANDIDATE:CHA] 2 candidates: type name (unbound method reference)
+at shop.view.Panel.render(Panel.java:16),Dot.area,CANDIDATE:CHA,1,Panel.render,Dot.area,[CANDIDATE:CHA] 2 candidates: type name (unbound method reference)
+at shop.view.Panel.render(Panel.java:17),Dot.area,RESOLVED:NOT_OVERRIDABLE:FINAL_CLASS,1,Panel.render,Dot.area
 at shop.Main.broken(Main.java:65),submit,UNRESOLVED:BINDING_FAILED,1,(unresolved),submit,type resolution failed (missing classpath / dynamic call / etc.)
 at shop.task.Tasks.runAll(Tasks.java:26),undefinedHook,UNRESOLVED:BINDING_FAILED,1,(unresolved),undefinedHook,type resolution failed (missing classpath / dynamic call / etc.)
 ```
@@ -1317,6 +1412,12 @@ Tasks.tick(Runnable),shop.task.Tasks,C,src/shop/task/Tasks.java,38,1,1,1,NORMAL,
 Tasks.step(String),shop.task.Tasks,C,src/shop/task/Tasks.java,42,1,2,0,LEAF,1,0,,1,
 Tasks.flush(),shop.task.Tasks,C,src/shop/task/Tasks.java,45,1,2,0,LEAF,1,0,,1,
 Tasks.sweep(),shop.task.Tasks,C,src/shop/task/Tasks.java,48,1,2,0,LEAF,1,0,,1,
+Panel.render(),shop.view.Panel,C,src/shop/view/Panel.java,8,1,0,9,ENTRY_CANDIDATE,1,4,[CANDIDATE:CHA] receiver unknown;[CANDIDATE:CHA] return value (factory method etc.);[CANDIDATE:CHA] local variable;[CANDIDATE:CHA] type name (unbound method reference),0,[NOT_REACHED] no caller row was emitted
+Panel.pick(),shop.view.Panel,C,src/shop/view/Panel.java,20,1,2,0,LEAF,1,0,,1,
+Panel.log(String),shop.view.Panel,C,src/shop/view/Panel.java,24,1,1,0,LEAF,1,0,,1,
+Shape.area(),shop.view.Shape,I,src/shop/view/Panel.java,33,0,0,0,ISOLATED,0,0,,0,[NOT_REACHED] no caller row was emitted
+Dot.area(),shop.view.Dot,C,src/shop/view/Panel.java,37,1,5,0,LEAF,1,0,,1,
+Box.area(),shop.view.Box,C,src/shop/view/Panel.java,43,1,4,0,LEAF,1,0,,1,
 ```
 
 ### `test/regression/entry/expected/call-hierarchy.csv`
@@ -1403,6 +1504,12 @@ Tasks.tick(Runnable),shop.task.Tasks,C,src/shop/task/Tasks.java,38,1,1,1,NORMAL,
 Tasks.step(String),shop.task.Tasks,C,src/shop/task/Tasks.java,42,1,2,0,LEAF,1,0,,1,
 Tasks.flush(),shop.task.Tasks,C,src/shop/task/Tasks.java,45,1,2,0,LEAF,1,0,,1,
 Tasks.sweep(),shop.task.Tasks,C,src/shop/task/Tasks.java,48,1,2,0,LEAF,1,0,,0,[NOT_REACHED] no caller row was emitted
+Panel.render(),shop.view.Panel,C,src/shop/view/Panel.java,8,1,0,9,ENTRY_CANDIDATE,0,4,[UNEXPANDED:CHA] receiver unknown;[UNEXPANDED:CHA] return value (factory method etc.);[UNEXPANDED:CHA] local variable;[UNEXPANDED:CHA] type name (unbound method reference),0,[NOT_REACHED] no caller row was emitted
+Panel.pick(),shop.view.Panel,C,src/shop/view/Panel.java,20,1,2,0,LEAF,0,0,,0,[NOT_REACHED] no caller row was emitted
+Panel.log(String),shop.view.Panel,C,src/shop/view/Panel.java,24,1,1,0,LEAF,0,0,,0,[NOT_REACHED] no caller row was emitted
+Shape.area(),shop.view.Shape,I,src/shop/view/Panel.java,33,0,0,0,ISOLATED,0,0,,0,[NOT_REACHED] no caller row was emitted
+Dot.area(),shop.view.Dot,C,src/shop/view/Panel.java,37,1,5,0,LEAF,0,0,,0,[NOT_REACHED] no caller row was emitted
+Box.area(),shop.view.Box,C,src/shop/view/Panel.java,43,1,4,0,LEAF,0,0,,0,[NOT_REACHED] no caller row was emitted
 ```
 
 ## 付録 D. 期待値の読み解き
@@ -1428,7 +1535,7 @@ Tasks.sweep(),shop.task.Tasks,C,src/shop/task/Tasks.java,48,1,2,0,LEAF,1,0,,0,[N
 | W35 | `new Tasks().runAll()`。`runAll` の辺が `new Tasks()` の辺より先（前順）。`new Tasks()` は行にならない | [EDGE-3] [WALK-5] |
 | W36〜W37 | `hook.fire()`。実装は匿名クラス `Tasks$1` の 1 件（`SINGLE_IMPL`）。匿名クラスの中の `step("hook")` の caller は `Tasks$1.fire` | [JDT-9] [NAME-1] [SEL-5] |
 | W38 | ラムダ `later` の本体の `step("lambda")`（24 行目）。ラムダは行にも段にもならず、`Tasks.runAll` の直下に出る。caller は「囲むメソッド + ラムダの中の行」 | [LAM-2] [LAM-3] [WALK-6] |
-| W39 | 入れ子のラムダ `inner` の本体の `flush()`（25 行目）も同じく畳まれる。26 行目の `undefinedHook()` は W75 | [LAM-2] [WALK-6] |
+| W39 | 入れ子のラムダ `inner` の本体の `flush()`（25 行目）も同じく畳まれる。26 行目の `undefinedHook()` は W87 | [LAM-2] [WALK-6] |
 | W40〜W42 | `run(later)` → `task.exec()`。実装クラスは `Cleanup` の 1 つだが、`Task` を実装するラムダ・メソッド参照がソースにあるので `UNEXPANDED:LAMBDA`（先へは降りる）。入れ子の型は、caller では `Tasks$Cleanup`、ラベルでは `Tasks.Cleanup` | [FN-1] [ROW-3] [NOTE-1] [NAME-6] |
 | W43〜W46 | `run(this::flush)`。`run` の辺が先で、メソッド参照の辺（W46。囲むメソッドから `Tasks.flush` への呼び出し）が後 | [EDGE-1] [EDGE-3] |
 | W47〜W49 | `run(new Cleanup())`。`new Cleanup()` は行にならない | [WALK-5] |
@@ -1441,20 +1548,27 @@ Tasks.sweep(),shop.task.Tasks,C,src/shop/task/Tasks.java,48,1,2,0,LEAF,1,0,,0,[N
 | W70 | `node.getNodeName()`（56 行目）。外側の `send` の辺より後。JDK のメソッドで除外対象でもないので、行になり `[EXTERNAL]` が付く | [EDGE-3] [NOTE-1] |
 | W71 | `clock.now()`。本体のある実装がソースに無い | [SEL-5] [ROW-3] |
 | W72〜W73 | `Audit.reset` は除外対象だが起点になる | [ROOT-3] |
-| W74〜W75 | 型解決に失敗した呼び出し。`g.submit(label)`（型 `Gateway` が無い）と、ラムダの中の `undefinedHook()`（caller は囲むメソッド `runAll` と 26 行目）。走査の行の後ろに、ファイルの順で出る | [UNR-1] [UROW-1] [UROW-2] [UROW-3] |
+| W74 | `Panel.render` の `new Object() { … }`。匿名クラスのコンストラクタ `Panel$1.Panel$1` は行にならず、経路に載る。そのフィールド初期化子に書いたラムダは、囲むメソッドが匿名クラスの `<init>`（外側の `render` ではない）なので、本体の `log("deferred")` の caller は `Panel$1.<init>` と 10 行目になる | [LAM-3] [NAME-6] [EDGE-2] [WALK-5] [WALK-6] |
+| W75〜W76 | `super.shape.area()`。宣言は本体の無い `Shape#area`、候補は `Box.area`・`Dot.area`。レシーバ `super.shape` は `SuperFieldAccess` なので、由来は FIELD ではなく OTHER（`receiver unknown`） | [EDGE-8] [SEL-5] [NOTE-2] |
+| W77〜W79 | `pick().area()`。`area` の辺が先（由来は RETURN）で、`pick` の辺が後 | [EDGE-3] [EDGE-8] |
+| W80〜W82 | `Shape local = pick(); local.area()`。由来は LOCAL | [EDGE-8] |
+| W83〜W84 | `Shape::area`。メソッド参照は、囲むメソッド `render` からの呼び出しとして出る。由来は TYPE | [EDGE-1] [EDGE-8] |
+| W85 | `new Dot().area()`。宣言は `Dot#area`。メソッドは `final` でないが、`Dot` が `final` クラスなので `NOT_OVERRIDABLE:FINAL_CLASS`。`new Dot()` は行にならない | [EDGE-6] [SEL-1] [WALK-5] |
+| W86〜W87 | 型解決に失敗した呼び出し。`g.submit(label)`（型 `Gateway` が無い）と、ラムダの中の `undefinedHook()`（caller は囲むメソッド `runAll` と 26 行目）。走査の行の後ろに、ファイルの順で出る | [UNR-1] [UROW-1] [UROW-2] [UROW-3] |
 
 行が無いことも期待値である。
 
 - コンストラクタの行（`Main.Main` などが callee の行）は 1 つも無い（[WALK-5]）。
 - `java.**`・`javax.**` の呼び出し先（`isEmpty`・`trim`・`name`・`StringBuilder` の生成）の行は無い（[WALK-4]）。
 - `Notifier.Format.plain` の行は無い。`send` の候補を展開していないため（[WALK-3]）。
-- 起点のうち `Main.broken`・`Settings.<init>`・`Audit.<init>`・`Notifier` の入れ子の型の暗黙のコンストラクタと `Channel.<clinit>`・`User.<init>`・`UserRepo.<init>` は、辺が無いか、先がコンストラクタだけなので行を出さない。
+- 起点のうち `Main.broken`・`Settings.<init>`・`Audit.<init>`・`Notifier` の入れ子の型の暗黙のコンストラクタと `Channel.<clinit>`・`User.<init>`・`UserRepo.<init>`・`Box.<init>`・`Panel.<init>`・`Panel.<clinit>` は、辺が無いか、先がコンストラクタだけなので行を出さない。
+- `Panel.<clinit>` は、初期化子の無い `static int created;` だけから合成される（辺は 1 本も無い）。行には現れないが、ログの `Collected:` のメソッド数と `Entry points:` に数えられる（[DECL-4]）。
 
 ### D.2 whole の `methods.csv`
 
 | 行（method の列） | 何が起きているか | 規則 |
 |---|---|---|
-| 全体 | コンストラクタ・`<clinit>`・ラムダのノード・匿名クラスのメソッド（`Tasks$1.fire`）は載らない。並びはファイルの相対パス順（`src/shop/Clock.java` → `src/shop/Main.java` → … → `src/shop/dao/…`。大文字が小文字より先） | [MCSV-2] [ORDER-3] |
+| 全体 | コンストラクタ・`<clinit>`・ラムダのノード・匿名クラスのメソッド（`Tasks$1.fire`）は載らない。並びはファイルの相対パス順（`src/shop/Clock.java` → `src/shop/Main.java` → … → `src/shop/dao/…` → … → `src/shop/view/Panel.java`。大文字が小文字より先）。1 つのファイルに型が複数あっても（`Panel.java`）、行は型ごとではなく宣言行の順 | [MCSV-2] [ORDER-3] |
 | `"Main.store(Repo,User)"` | `,` を含むセルは `"` で囲む | [CSV-2] |
 | `Main.main(String[])` | 出次数 5（`new Main`・`new DbDao`・`new MemDao`・`run`・`record`）。起点であるだけなので `inHierarchy` は 0 | [SEL-10] [MCSV-3] |
 | `Main.run(String)` | 出次数 6。絞れなかった呼び出しは `dao.find` の 1 件（`dao.findOrEmpty` は 1 件に決まる） | [MCSV-4] |
@@ -1467,6 +1581,9 @@ Tasks.sweep(),shop.task.Tasks,C,src/shop/task/Tasks.java,48,1,2,0,LEAF,1,0,,0,[N
 | `Tasks.runAll()` | 出次数 10: `new Hook(){}`・`hook.fire`・ラムダの生成・`run`・`run`・`this::flush`・`run`・`new Cleanup`・`tick`・`new Ticker`。ラムダの本体の呼び出しは数えない | [SEL-10] [LAM-2] |
 | `Tasks.run(Task)` | `unresolvedCause` の文言は階層の注記より短い | [MCSV-4] |
 | `Tasks.step(String)`・`Tasks.flush()` | 入次数 2。匿名クラスのメソッド・ラムダのノードからの辺も数える | [SEL-9] |
+| `Panel.render()` | 出次数 9。絞れなかった呼び出しは 4 件で、理由は辺の順に `;` で並ぶ（レシーバの由来が 4 種類） | [SEL-10] [MCSV-4] |
+| `Shape.area()` | 入次数も出次数も 0 で `ISOLATED`。呼び出しは候補の `Box.area`・`Dot.area` のほうに数える | [SEL-9] [MCSV-3] |
+| `Dot.area()` | 入次数 5: 候補として 4 回と、`new Dot().area()` | [SEL-9] |
 
 ### D.3 entry の出力（`max.depth=3`、`expand.max.candidates=1`、`shop.log.*` を除外しない）
 
@@ -1488,15 +1605,15 @@ Tasks.sweep(),shop.task.Tasks,C,src/shop/task/Tasks.java,48,1,2,0,LEAF,1,0,,0,[N
 
 | ログ | 内訳 |
 |---|---|
-| `Collected: 24 types / 76 methods / 65 edges` | 型 24 = 最上位の型 15 + 入れ子の型 8（`Notifier` の 6、`Tasks` の 2）+ 匿名クラス 1。メソッド 76 の内訳は §10 |
-| `Entry points: 17`（whole） | `Main.<clinit>`・`main`・`direct`・`store`・`broadcast`・`stamp`・`broken`、`Settings.<init>`、`Audit.<init>`・`Audit.reset`、`Notifier.Alert.<init>`・`Notifier.Channel.<clinit>`・`Notifier.Format.<init>`・`Notifier.Mail.<init>`・`Notifier.Push.<init>`、`User.<init>`、`UserRepo.<init>` |
-| `methods=46 entryCandidates=6 isolated=8 leaves=11 unreached=7 notInHierarchyCsv=17 withUnresolvedCalls=7 (19 constructors and 5 lambda / static initializer / anonymous class methods are not written)`（whole） | `methods.csv` の集計。entry では `unreached=21 notInHierarchyCsv=29` で、ほかは同じ |
+| `Collected: 30 types / 89 methods / 78 edges` | 型 30 = 最上位の型 20（`Panel.java` に 5 つ）+ 入れ子の型 8（`Notifier` の 6、`Tasks` の 2）+ 匿名クラス 2。メソッド 89 の内訳は §10 |
+| `Entry points: 21`（whole） | `Main.<clinit>`・`main`・`direct`・`store`・`broadcast`・`stamp`・`broken`、`Settings.<init>`、`Audit.<init>`・`Audit.reset`、`Notifier.Alert.<init>`・`Notifier.Channel.<clinit>`・`Notifier.Format.<init>`・`Notifier.Mail.<init>`・`Notifier.Push.<init>`、`User.<init>`、`UserRepo.<init>`、`Box.<init>`、`Panel.<init>`・`Panel.<clinit>`・`Panel.render` |
+| `methods=52 entryCandidates=7 isolated=9 leaves=15 unreached=8 notInHierarchyCsv=19 withUnresolvedCalls=8 (24 constructors and 7 lambda / static initializer / anonymous class methods are not written)`（whole） | `methods.csv` の集計。entry では `unreached=27 notInHierarchyCsv=35` で、ほかは同じ |
 | `[WARN] 1 call site(s) to 1 method(s) have more than 3 …`（whole） | `Main.broadcast` の `n.send`。続く行は `shop.notify.Notifier.send(java.lang.String) (5 candidates, 1 call site(s))` |
 | `[WARN] 2 call site(s) to 1 method(s) have more than 1 …`（entry） | `Main.run:29` と `Dao.findOrEmpty:7`。どちらも宣言上の呼び出し先は `Dao#find`。続く行は `shop.dao.Dao.find(java.lang.String) (2 candidates, 2 call site(s))` |
 
 ## 付録 E. 検査データのハッシュ
 
-付録 A〜C の 21 ファイルの SHA-256。作るリポジトリのルートで `sha256sum -c test/regression/SHA256SUMS` を実行すると照合できる（`sha256sum` が無い環境では同等の手段で確かめる）。一致しないファイルは、切り出し・書き写しをやり直す。
+付録 A〜C の 22 ファイルの SHA-256。作るリポジトリのルートで `sha256sum -c test/regression/SHA256SUMS` を実行すると照合できる（`sha256sum` が無い環境では同等の手段で確かめる）。一致しないファイルは、切り出し・書き写しをやり直す。
 
 ### `test/regression/SHA256SUMS`
 
@@ -1516,12 +1633,13 @@ fc879417e9d4a699c46400c2e89f640637defdbb424f0c5288822b06f418aa02  test/demo/src/
 59e2f7b623f33b9ecb54e23ecaeda620b29ed1509ad02cf09b2d3b411796ed46  test/demo/src/shop/task/Hook.java
 83106732953629cc710dfa8903d8543c7e907c49c198f53f6e52e2a47636224c  test/demo/src/shop/task/Task.java
 051e17d11e4bea17e0df4603435aef80d89dc1f8e9d5eee210d94ae2435b9282  test/demo/src/shop/task/Tasks.java
+0a47a155ee5e1b25ed1cbf2bfd7f48b642fc1c138810203eeaab289245668dc5  test/demo/src/shop/view/Panel.java
 26694a0c38e93e6d5411e7595c06e043388e2506b2de9c10da485591a3c69060  test/regression/whole/jche.properties
 f326168d66ddf26d5e65288c7c4b3a6c2aba38604bbca83fc45e8fc5048711b8  test/regression/entry/jche.properties
-2b54ca90c5ad431a87852ea994b3939685ad8d463d5c32b92a1add9ce9208043  test/regression/whole/expected/call-hierarchy.csv
-0272dd17d3c1cf1cae10ad8e4968f1af19e7ed079d4e1620ae26ebf4aab789da  test/regression/whole/expected/methods.csv
+8a76f549a74fe098aa27a148dc54e9638fccadda0388f94dc75c7e78943f3313  test/regression/whole/expected/call-hierarchy.csv
+65600837a564f69f716535251c2a61a3c91a9d7fc1ccae4d14f41bb2a7ab9472  test/regression/whole/expected/methods.csv
 23e896e9a678bee25e9bec3d510d604278f6db54c6b4de079878a4fb713cb1c3  test/regression/entry/expected/call-hierarchy.csv
-a2f7bf6df41a311a1fd10a2edf8ccb7daa86d52c7c99b287c7cdb4eedf927748  test/regression/entry/expected/methods.csv
+f38139b3514ad380fb96a679dccabee062a9c0966e19269c10141100d1f894d2  test/regression/entry/expected/methods.csv
 ```
 
 ## 最後に
