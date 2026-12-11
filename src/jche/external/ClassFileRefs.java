@@ -28,12 +28,8 @@ import jche.util.Messages;
  */
 final class ClassFileRefs {
 
-    /**
-     * 参照先メソッド1件
-     *
-     * @param descriptor 定数プールに書いてあるメソッドディスクリプタ（JVMS 4.3.3）そのもの
-     */
-    record MethodEntry(String ownerFqn, String name, String paramSig, String descriptor) {
+    /** 参照先メソッド1件 */
+    record MethodEntry(String ownerFqn, String name, String paramSig) {
     }
 
     /**
@@ -339,7 +335,7 @@ final class ClassFileRefs {
         if (owner == null || name == null || desc == null) {
             return null;
         }
-        return new MethodEntry(owner, name, String.join(",", parseParams(desc)), desc);
+        return new MethodEntry(owner, name, String.join(",", parseParams(desc)));
     }
 
     private String utf8At(int i) {

@@ -17,14 +17,14 @@ class ファイルの命令列を読むため、「どの jar・どのクラス�
 `caller` 列は呼び出し階層の行と同じスタックトレース形式なので、Eclipse の Java スタック・トレース・コンソールに貼れば
 （相手のソースがワークスペースにあれば）その行へ飛べます。起点も階層も無いので `call-hierarchy` の先頭の列（起点の列）には参照元の jar 名が入り、`resolved-by` は `EXTERNAL_USAGE:` で始まり、`depth` は `1` です。
 `location` 列はその jar があるフォルダ（`project.root` からの相対パス。jar の中の jar は外側の jar のフォルダ）、
-`invoked-method`・`descriptor`・`invocation-mode` は jar の `.class` に書いてある参照と命令そのもの、`note` 列は照合の種類です。
+`invoked-method`・`invocation-mode` は jar の `.class` に書いてある参照と命令そのもの、`note` 列は照合の種類です。
 ラムダ式やメソッド参照（`Counter::bump`）からの参照も、それを書いた行として出ます。
 
 ```csv
-caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at teamb.NightJob.run(NightJob.java:15),../team-b/lib,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
-at teamb.NightJob.run(NightJob.java:14),../team-b/lib,OrderService.OrderService,()V,invokespecial,DIRECT,OrderService.OrderService,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.OrderService
-at teamb.NoDebugJob.run(Unknown Source),../team-b/lib,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
+caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at teamb.NightJob.run(NightJob.java:15),../team-b/lib,OrderService.findOrder,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
+at teamb.NightJob.run(NightJob.java:14),../team-b/lib,OrderService.OrderService,invokespecial,DIRECT,OrderService.OrderService,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.OrderService
+at teamb.NoDebugJob.run(Unknown Source),../team-b/lib,OrderService.findOrder,invokevirtual,DIRECT,OrderService.findOrder,EXTERNAL_USAGE:EXACT,external-ref:EXACT,1,team-b-batch.jar,OrderService.findOrder
 ```
 
 行番号は相手の jar が行番号情報付きでビルドされている（`javac` の既定）ときだけ出ます。

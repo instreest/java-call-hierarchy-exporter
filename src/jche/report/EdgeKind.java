@@ -5,9 +5,9 @@ package jche.report;
  * call-hierarchy.csv の {@code edge-kind} 列の語彙。ソースに書いた呼び出し（{@code invoked-method} 列）から、
  * その行の実装（{@code implementation} 列）へ<b>どう届いたか</b>を表す。
  *
- * <p>{@link #DIRECT} の行だけが「書いた呼び出しそのものが実装に届く」行で、{@code descriptor} 列を JVM が実装を
- * 探すキー（JVMS 5.4.6 の選択）として読める。それ以外は、JVM の 1 回の呼び出しではなくツールが繋いだ辺で、
- * {@code invoked-method} と {@code implementation} は別のメソッド（名前もディスクリプタも対応しない）。
+ * <p>{@link #DIRECT} の行だけが「書いた呼び出しそのものが実装に届く」行（JVMS 5.4.6 の選択 1 回）。
+ * それ以外は、JVM の 1 回の呼び出しではなくツールが繋いだ辺で、
+ * {@code invoked-method} と {@code implementation} は別のメソッド（名前も引数も対応しない）。
  * 確度（{@link ResolvedBy}）とは別の軸なので列を分けてある（docs/call-hierarchy-semantic-columns-qa.md）。
  */
 final class EdgeKind {

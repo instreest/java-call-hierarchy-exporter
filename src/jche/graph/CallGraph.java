@@ -82,11 +82,6 @@ public final class CallGraph {
      * 値は値の表と同じ文字列の置き場（{@link StringPool}）の番号（型名は激しく重複するため）
      */
     int[] qualifierIds;
-    /**
-     * エッジ → 呼び出し箇所ごとのディスクリプタ（文字列の置き場の番号）。シグネチャ多相のメソッド
-     * （{@code MethodHandle#invokeExact} など。JLS 15.12.3）への辺だけが持つ。ごく少ないので配列にしない
-     */
-    final java.util.HashMap<Integer, Integer> siteDescriptorIds = new java.util.HashMap<>();
     /** "typeFqn" の集まり。コンストラクタ注入されたフィールドを持つ型（{@link #hasInjectedFields} が遅延して作る） */
     private Set<String> typesWithInjectedFields;
 
@@ -319,20 +314,6 @@ public final class CallGraph {
     public String qualifierOf(int edgeIndex) {
         int i = qualifierIds[edgeIndex];
         return (i < 0) ? null : values.strings().get(i);
-    }
-
-    /**
-     * メソッドディスクリプタ（JVMS 4.3.3）。ふつうは呼び出し先の宣言のもの（{@link MethodTable#descriptor}）で、
-     * シグネチャ多相のメソッドへの辺は呼び出し箇所のもの。分からなければ空文字列
-     */
-    public String descriptorOf(int edgeIndex) {
-        if (!siteDescriptorIds.isEmpty()) {
-            Integer site = siteDescriptorIds.get(edgeIndex);
-            if (site != null) {
-                return values.strings().get(site);
-            }
-        }
-        return methods.descriptor(calleeIds[edgeIndex]);
     }
 
     /** 値の表（呼び出し箇所・戻り値・フィールドへの代入・条件の値。{@link ValueStore}） */

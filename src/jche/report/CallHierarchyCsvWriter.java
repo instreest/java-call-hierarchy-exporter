@@ -15,7 +15,7 @@ import jche.graph.MethodTable;
  *
  * ヘッダー:
  * <pre>
- *   caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy...
+ *   caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy...
  * </pre>
  * 列は意味の範疇ごとに分けてある（docs/call-hierarchy-semantic-columns-qa.md）。
  * <ul>
@@ -25,7 +25,7 @@ import jche.graph.MethodTable;
  *       行番号は、呼び出し元が「このノードを呼んでいる行」＝呼び出し箇所。
  *       location は、その呼び出しを書いたファイルのソースフォルダ（project.root からの相対パス。
  *       パッケージのフォルダが始まる手前まで）。同じ完全修飾名のクラスが複数のプロジェクトにあっても見分けられる</li>
- *   <li><b>何を書いたか</b>（コンパイル時に決まる）: invoked-method / descriptor / invocation-mode
+ *   <li><b>何を書いたか</b>（コンパイル時に決まる）: invoked-method / invocation-mode
  *       （{@link InvokedMethod}）</li>
  *   <li><b>どう届いたか</b>: edge-kind（{@link EdgeKind}）</li>
  *   <li><b>何が動くか</b>（ツールの推定）: implementation は「クラス名.メソッド名」。Excel のフィルタで
@@ -58,7 +58,7 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
     public CallHierarchyCsvWriter(Path outputCsv, Charset encoding, boolean bom) throws IOException {
         this.writer = Csv.writer(outputCsv, encoding, bom);
         writer.write(String.join(Csv.DELIM,
-                "caller", "location", "invoked-method", "descriptor", "invocation-mode", "edge-kind",
+                "caller", "location", "invoked-method", "invocation-mode", "edge-kind",
                 "implementation", "resolved-by", "note", "depth", "call-hierarchy"));
         writer.newLine();
     }
@@ -96,7 +96,6 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
 
         // ソースに書いた呼び出し（コンパイル時に決まる 3 列）と、そこから実装への届き方
         cell(InvokedMethod.labelOf(g, frame.edge));
-        cell(InvokedMethod.descriptorOf(g, frame.edge));
         cell(InvokedMethod.modeOf(g, frame.edge));
         cell(frame.edgeKind);
 
@@ -135,7 +134,7 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
      *
      * 呼び出し「元」はソース上のメソッドなので分かるが、呼び出し「先」の型が
      * 特定できていない。よって invoked-method にはソースに書かれていた式（メソッド名）を
-     * そのまま置き、descriptor・invocation-mode・edge-kind・implementation は空にする（分からないものを埋めない）。
+     * そのまま置き、invocation-mode・edge-kind・implementation は空にする（分からないものを埋めない）。
      * call-hierarchy の先頭（起点の列）には起点が無いことを示す固定マーカーを入れる。
      * その列か resolved-by でフィルタすれば、型解決に失敗した箇所だけをまとめて見られる。
      *
@@ -158,7 +157,6 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
         cell("");
         cell("");
         cell("");
-        cell("");
         cell(resolvedBy);
         cell(reason);
         // 階層は無いが、階層列には式を1つ置くので depth は1。
@@ -174,7 +172,7 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
      * 被参照スキャンの1行。呼び出し階層とは意味が違うが、列は同じ意味で埋める。
      *
      * caller は呼び出し階層の行と同じスタックトレース形式（{@link #stackTrace(String, String, String, int)}）。
-     * invoked-method / descriptor / invocation-mode は jar の {@code .class} に書いてある値そのもの
+     * invoked-method / invocation-mode は jar の {@code .class} に書いてある値そのもの
      * （ソースから導いた値ではない）。起点も呼び出し階層も無いので、call-hierarchy の先頭（起点の列）には
      * 「どのjarから参照されているか」を入れる。
      *
@@ -182,20 +180,18 @@ public final class CallHierarchyCsvWriter implements AutoCloseable {
      *                       参照はクラス名だけ
      * @param jarFolder      参照元の jar があるフォルダ（project.root からの相対パス）。location 列
      * @param invoked        {@code .class} のメソッド参照の「クラスの単純名.メソッド名」
-     * @param descriptor     {@code .class} のメソッド参照のディスクリプタ
      * @param mode           呼び出し命令。命令列から辿れなかった参照は空
      * @param implementation 参照されている自分のメソッド（implementation 列と階層列の表記）
      * @param jarName        参照元のjar名
      * @param kind           照合の種類（EXACT / INHERITED / MISSING_NOARG_CTOR）
      */
-    public void writeExternalUsageRow(String caller, String jarFolder, String invoked, String descriptor,
+    public void writeExternalUsageRow(String caller, String jarFolder, String invoked,
                                       String mode, String implementation, String jarName, String kind)
             throws IOException {
         buf.setLength(0);
         cell(caller);
         cell(jarFolder);
         cell(invoked);
-        cell(descriptor);
         cell(mode);
         // メソッド参照・ラムダ式の実装として指している参照は、書いた呼び出しそのものではない
         cell(InvokedMethod.INVOKEDYNAMIC.equals(mode) ? EdgeKind.LAMBDA : EdgeKind.DIRECT);

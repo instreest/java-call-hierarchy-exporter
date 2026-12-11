@@ -53,7 +53,7 @@ final class PathFrame {
      */
     long[] captured;
     /**
-     * この段へ降りてきた辺（{@link jche.graph.CallGraph} のエッジの番号）。CSV の invoked-method / descriptor /
+     * この段へ降りてきた辺（{@link jche.graph.CallGraph} のエッジの番号）。CSV の invoked-method /
      * invocation-mode 列は、この辺の「ソースに書いた呼び出し」から作る。起点の段は -1
      */
     int edge = -1;

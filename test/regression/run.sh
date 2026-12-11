@@ -59,7 +59,7 @@
 #                          内部・匿名・ローカルクラスのバイナリ名。jche.properties（expected/）→ 同じ設定でキャッシュを再利用 →
 #                          config-exclude.properties（ラムダを実行する側のパッケージを除外。expected-exclude/）の順に実行する
 #   columns              … call-hierarchy.csv の意味論の列（columns/project。docs/call-hierarchy-semantic-columns-qa.md）。
-#                          Modes.java は invoked-method / descriptor / invocation-mode / edge-kind の題材（private・static・
+#                          Modes.java は invoked-method / invocation-mode / edge-kind の題材（private・static・
 #                          インターフェース・super・総称型の消去・拡張 for・try-with-resources・メソッド参照）、
 #                          ThisType.java は this の実行時クラスの持ち回り（new した型から、継承したメソッドの中の
 #                          this への呼び出しを 1 件に決める。RESOLVED:DATAFLOW_THIS）の題材。location 列が

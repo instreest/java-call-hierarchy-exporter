@@ -174,11 +174,11 @@ CI（`.github/workflows/smoke.yml`）と同じものを手元で実行できる�
 - 出力の行順は環境に依存しない決定的な並びを保つ（`docs/deterministic-row-order-qa.md`）。ソート順を変えると期待値が全部変わる
 - `call-hierarchy.csv` に固定列を足すときは `call-hierarchy` の左に入れる。最終列の `call-hierarchy` は可変長なので、
   後ろに足すと階層が途中で切れる。ヘッダーは
-  `caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy` で、
+  `caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy` で、
   `call-hierarchy` の見出しは先頭の 1 列（起点）にだけ付き、2 ノード目以降の列には付かない。
-  列は意味の範疇ごとに分けてある: ソースから決まる事実（`caller`・`location`／`invoked-method`・`descriptor`・`invocation-mode`）、
+  列は意味の範疇ごとに分けてある: ソースから決まる事実（`caller`・`location`／`invoked-method`・`invocation-mode`）、
   辺の種類（`edge-kind`）、ツールの推定（`implementation`・`resolved-by`）、補足（`note`）。事実の列に推定を混ぜない
-  （分からない列は空にする）。`invocation-mode` と `descriptor` は javac のクラスファイルと一致させる（`test/jls` が突き合わせる）
+  （分からない列は空にする）。`invoked-method` の型と `invocation-mode` は javac のクラスファイルと一致させる（`test/jls` が突き合わせる）
   （`docs/call-hierarchy-semantic-columns-qa.md`）。
   `resolved-by` の接頭辞は `RESOLVED:`（1 件に確定）・`CANDIDATE:`（候補のまま、候補ごとに先へ降りた）・
   `UNEXPANDED:`（候補のまま、降りなかった）で、候補のままの 2 つは候補の数と `expand.max.candidates` で分かれる。

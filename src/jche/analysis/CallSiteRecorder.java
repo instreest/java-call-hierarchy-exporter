@@ -123,17 +123,11 @@ final class CallSiteRecorder {
             }
             return;
         }
-        // クラスファイルのメソッド参照が持つディスクリプタ（出力の descriptor 列）。呼び出し先の宣言で決まる。
-        // シグネチャ多相のメソッド（JLS 15.12.3）だけは呼び出し箇所ごとに違うので、その印を付けて読み手に知らせる
-        String descriptor = BindingNames.descriptorOf(binding, node);
-        if (BindingNames.isSignaturePolymorphic(binding)) {
-            calleeMods = ModifierTokens.with(calleeMods, ModifierTokens.SITE_DESCRIPTOR);
-        }
         // 呼び出し元が複数（インスタンス初期化子等）でも全件をエッジにする。
         // 実際にコンパイル後それぞれから1回ずつ呼ばれるため、これは近似ではない
         for (MethodRef caller : callers) {
             out.callSites.add(new CallEdgeFact(caller, callee, line, calleeMods,
-                    recvKind, lambdaDepth, qualifier, descriptor));
+                    recvKind, lambdaDepth, qualifier));
             addValues(values, recvKey, guard);
         }
     }
@@ -351,7 +345,7 @@ final class CallSiteRecorder {
         }
         for (MethodRef caller : callers) {
             out.callSites.add(new CallEdgeFact(caller, callee, line, calleeMods,
-                    recvKind, lambdaDepth, "", ""));
+                    recvKind, lambdaDepth, ""));
             addValues(CallValues.NONE, "", guard);
         }
     }

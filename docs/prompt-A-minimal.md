@@ -53,9 +53,9 @@ CSV 2本。**BOM付きUTF-8、カンマ区切り**（Excelでダブルクリッ�
 ### 3.1 呼び出し階層（`call-hierarchy.csv`）
 
 ```csv
-caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at a.action.OrderAction.execute(OrderAction.java:50),src,OrderService.findOrder,(J)La/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
-at a.service.OrderService.findOrder(OrderService.java:25),src,OrderDao.selectById,(J)La/model/Order;,invokeinterface,DIRECT,OrderDao.selectById,UNEXPANDED:CHA,[UNEXPANDED:CHA] 3 candidates: field,2,OrderAction.execute,OrderService.findOrder,OrderDao.selectById
+caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at a.action.OrderAction.execute(OrderAction.java:50),src,OrderService.findOrder,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
+at a.service.OrderService.findOrder(OrderService.java:25),src,OrderDao.selectById,invokeinterface,DIRECT,OrderDao.selectById,UNEXPANDED:CHA,[UNEXPANDED:CHA] 3 candidates: field,2,OrderAction.execute,OrderService.findOrder,OrderDao.selectById
 ```
 
 - `caller` … `at バイナリ名.メソッド名(ファイル名:行)` の**Javaスタックトレース形式**（行は
@@ -63,8 +63,8 @@ at a.service.OrderService.findOrder(OrderService.java:25),src,OrderDao.selectByI
   **この形式が(a)の核**なので崩さない
 - `location` … 呼び出しを書いたファイルの**ソースフォルダ**（`project.root` からの相対パス。パッケージの
   フォルダが始まる手前まで。行番号は持たない）
-- `invoked-method` / `descriptor` / `invocation-mode` … **ソースに書いてある呼び出し**（コンパイル時に決まる事実）。
-  `修飾する型（JLS 13.1）の単純名.メソッド名`、JVM のメソッドディスクリプタ、呼び出し命令の名前
+- `invoked-method` / `invocation-mode` … **ソースに書いてある呼び出し**（コンパイル時に決まる事実）。
+  `修飾する型（JLS 13.1）の単純名.メソッド名` と、呼び出し命令の名前
   （`invokestatic` / `invokespecial` / `invokevirtual` / `invokeinterface` / `invokedynamic`。Java 25 の javac の形。
   `private` は `invokevirtual` / `invokeinterface`）。型が分からない行は空
 - `edge-kind` … 書いた呼び出しから実装への届き方。`DIRECT`（書いた呼び出しそのもの）/ `CALLBACK`（規則の呼び戻し）/

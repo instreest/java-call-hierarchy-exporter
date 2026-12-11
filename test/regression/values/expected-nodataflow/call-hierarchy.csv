@@ -1,32 +1,32 @@
-caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at Kind.main(Kind.java:7),src,Kind.check,(Ljava/lang/String;)V,invokestatic,DIRECT,Kind.check,RESOLVED:STATIC_BOUND:STATIC,,1,Kind.main,Kind.check
-at Kind.check(Kind.java:16),src,Kind.hitKind,()V,invokestatic,DIRECT,Kind.hitKind,RESOLVED:STATIC_BOUND:STATIC,,2,Kind.main,Kind.check,Kind.hitKind
-at Kind.main(Kind.java:7),src,Kind.make,()Ljava/lang/Object;,invokestatic,DIRECT,Kind.make,RESOLVED:STATIC_BOUND:STATIC,,1,Kind.main,Kind.make
-at vals.Brace.main(Brace.java:10),src,Brace.brace,(Ljava/lang/String;Ljava/lang/String;)V,invokestatic,DIRECT,Brace.brace,RESOLVED:STATIC_BOUND:STATIC,,1,Brace.main,Brace.brace
-at vals.Brace.brace(Brace.java:15),src,Brace.hitBrace,()V,invokestatic,DIRECT,Brace.hitBrace,RESOLVED:STATIC_BOUND:STATIC,,2,Brace.main,Brace.brace,Brace.hitBrace
-at vals.Brace.brace(Brace.java:18),src,Brace.braceMiss,()V,invokestatic,DIRECT,Brace.braceMiss,RESOLVED:STATIC_BOUND:STATIC,,2,Brace.main,Brace.brace,Brace.braceMiss
-at vals.Delim.main(Delim.java:10),src,Delim.parse,(Ljava/lang/String;Ljava/lang/String;)V,invokestatic,DIRECT,Delim.parse,RESOLVED:STATIC_BOUND:STATIC,,1,Delim.main,Delim.parse
-at vals.Delim.parse(Delim.java:19),src,Delim.semicolon,()V,invokestatic,DIRECT,Delim.semicolon,RESOLVED:STATIC_BOUND:STATIC,,2,Delim.main,Delim.parse,Delim.semicolon
-at vals.Delim.other(Delim.java:14),src,Delim.parse,(Ljava/lang/String;Ljava/lang/String;)V,invokestatic,DIRECT,Delim.parse,RESOLVED:STATIC_BOUND:STATIC,,1,Delim.other,Delim.parse
-at vals.Delim.parse(Delim.java:19),src,Delim.semicolon,()V,invokestatic,DIRECT,Delim.semicolon,RESOLVED:STATIC_BOUND:STATIC,,2,Delim.other,Delim.parse,Delim.semicolon
-at vals.Holder.main(Holder.java:29),src,Holder.run,()V,invokevirtual,DIRECT,Holder.run,RESOLVED:NO_OVERRIDE,,1,Holder.main,Holder.run
-at vals.Holder.run(Holder.java:15),src,Holder.helper,(Ljava/lang/String;)V,invokestatic,DIRECT,Holder.helper,RESOLVED:STATIC_BOUND:STATIC,,2,Holder.main,Holder.run,Holder.helper
-at vals.Holder.helper(Holder.java:20),src,Holder.hitHolder,()V,invokestatic,DIRECT,Holder.hitHolder,RESOLVED:STATIC_BOUND:STATIC,,3,Holder.main,Holder.run,Holder.helper,Holder.hitHolder
-at vals.Keys.v5s(Keys.java:10),src,Dao.find,()V,invokeinterface,DIRECT,OrderDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5s,OrderDaoImpl.find
-at vals.Keys.v5s(Keys.java:10),src,Dao.find,()V,invokeinterface,DIRECT,UserDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5s,UserDaoImpl.find
-at vals.Keys.v5s(Keys.java:10),src,DaoFactory.get,(Ljava/lang/String;)Lvals/Dao;,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,Keys.v5s,DaoFactory.get
-at vals.Keys.v5(Keys.java:14),src,Dao.find,()V,invokeinterface,DIRECT,OrderDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5,OrderDaoImpl.find
-at vals.Keys.v5(Keys.java:14),src,Dao.find,()V,invokeinterface,DIRECT,UserDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5,UserDaoImpl.find
-at vals.Keys.v5(Keys.java:14),src,DaoFactory.get,(Ljava/lang/String;)Lvals/Dao;,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,Keys.v5,DaoFactory.get
-at vals.Keys.v6(Keys.java:18),src,Dao.find,()V,invokeinterface,DIRECT,OrderDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v6,OrderDaoImpl.find
-at vals.Keys.v6(Keys.java:18),src,Dao.find,()V,invokeinterface,DIRECT,UserDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v6,UserDaoImpl.find
-at vals.Keys.v6(Keys.java:18),src,DaoFactory.get,(Ljava/lang/String;)Lvals/Dao;,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,Keys.v6,DaoFactory.get
-at vals.Pipe.main(Pipe.java:16),src,Pipe.parse2,(Ljava/lang/String;Ljava/lang/String;)V,invokestatic,DIRECT,Pipe.parse2,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.main,Pipe.parse2
-at vals.Pipe.parse2(Pipe.java:33),src,Pipe.notAb,()V,invokestatic,DIRECT,Pipe.notAb,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.main,Pipe.parse2,Pipe.notAb
-at vals.Pipe.mainB(Pipe.java:20),src,Pipe.parse2b,(Ljava/lang/String;Ljava/lang/String;)V,invokestatic,DIRECT,Pipe.parse2b,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.mainB,Pipe.parse2b
-at vals.Pipe.parse2b(Pipe.java:39),src,Pipe.notAbB,()V,invokestatic,DIRECT,Pipe.notAbB,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.mainB,Pipe.parse2b,Pipe.notAbB
-at vals.Pipe.mainEq(Pipe.java:24),src,Pipe.eq,(Ljava/lang/String;)V,invokestatic,DIRECT,Pipe.eq,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.mainEq,Pipe.eq
-at vals.Pipe.eq(Pipe.java:45),src,Pipe.hit,()V,invokestatic,DIRECT,Pipe.hit,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.mainEq,Pipe.eq,Pipe.hit
-at vals.Pipe.mainConst(Pipe.java:28),src,Pipe.konst,()V,invokestatic,DIRECT,Pipe.konst,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.mainConst,Pipe.konst
-at vals.Pipe.konst(Pipe.java:51),src,Pipe.hitConst,()V,invokestatic,DIRECT,Pipe.hitConst,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.mainConst,Pipe.konst,Pipe.hitConst
-at vals.Refl.main(Refl.java:24),src,Refl.run,(Ljava/lang/String;)V,invokevirtual,DIRECT,Refl.run,RESOLVED:NO_OVERRIDE,,1,Refl.main,Refl.run
+caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at Kind.main(Kind.java:7),src,Kind.check,invokestatic,DIRECT,Kind.check,RESOLVED:STATIC_BOUND:STATIC,,1,Kind.main,Kind.check
+at Kind.check(Kind.java:16),src,Kind.hitKind,invokestatic,DIRECT,Kind.hitKind,RESOLVED:STATIC_BOUND:STATIC,,2,Kind.main,Kind.check,Kind.hitKind
+at Kind.main(Kind.java:7),src,Kind.make,invokestatic,DIRECT,Kind.make,RESOLVED:STATIC_BOUND:STATIC,,1,Kind.main,Kind.make
+at vals.Brace.main(Brace.java:10),src,Brace.brace,invokestatic,DIRECT,Brace.brace,RESOLVED:STATIC_BOUND:STATIC,,1,Brace.main,Brace.brace
+at vals.Brace.brace(Brace.java:15),src,Brace.hitBrace,invokestatic,DIRECT,Brace.hitBrace,RESOLVED:STATIC_BOUND:STATIC,,2,Brace.main,Brace.brace,Brace.hitBrace
+at vals.Brace.brace(Brace.java:18),src,Brace.braceMiss,invokestatic,DIRECT,Brace.braceMiss,RESOLVED:STATIC_BOUND:STATIC,,2,Brace.main,Brace.brace,Brace.braceMiss
+at vals.Delim.main(Delim.java:10),src,Delim.parse,invokestatic,DIRECT,Delim.parse,RESOLVED:STATIC_BOUND:STATIC,,1,Delim.main,Delim.parse
+at vals.Delim.parse(Delim.java:19),src,Delim.semicolon,invokestatic,DIRECT,Delim.semicolon,RESOLVED:STATIC_BOUND:STATIC,,2,Delim.main,Delim.parse,Delim.semicolon
+at vals.Delim.other(Delim.java:14),src,Delim.parse,invokestatic,DIRECT,Delim.parse,RESOLVED:STATIC_BOUND:STATIC,,1,Delim.other,Delim.parse
+at vals.Delim.parse(Delim.java:19),src,Delim.semicolon,invokestatic,DIRECT,Delim.semicolon,RESOLVED:STATIC_BOUND:STATIC,,2,Delim.other,Delim.parse,Delim.semicolon
+at vals.Holder.main(Holder.java:29),src,Holder.run,invokevirtual,DIRECT,Holder.run,RESOLVED:NO_OVERRIDE,,1,Holder.main,Holder.run
+at vals.Holder.run(Holder.java:15),src,Holder.helper,invokestatic,DIRECT,Holder.helper,RESOLVED:STATIC_BOUND:STATIC,,2,Holder.main,Holder.run,Holder.helper
+at vals.Holder.helper(Holder.java:20),src,Holder.hitHolder,invokestatic,DIRECT,Holder.hitHolder,RESOLVED:STATIC_BOUND:STATIC,,3,Holder.main,Holder.run,Holder.helper,Holder.hitHolder
+at vals.Keys.v5s(Keys.java:10),src,Dao.find,invokeinterface,DIRECT,OrderDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5s,OrderDaoImpl.find
+at vals.Keys.v5s(Keys.java:10),src,Dao.find,invokeinterface,DIRECT,UserDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5s,UserDaoImpl.find
+at vals.Keys.v5s(Keys.java:10),src,DaoFactory.get,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,Keys.v5s,DaoFactory.get
+at vals.Keys.v5(Keys.java:14),src,Dao.find,invokeinterface,DIRECT,OrderDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5,OrderDaoImpl.find
+at vals.Keys.v5(Keys.java:14),src,Dao.find,invokeinterface,DIRECT,UserDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v5,UserDaoImpl.find
+at vals.Keys.v5(Keys.java:14),src,DaoFactory.get,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,Keys.v5,DaoFactory.get
+at vals.Keys.v6(Keys.java:18),src,Dao.find,invokeinterface,DIRECT,OrderDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v6,OrderDaoImpl.find
+at vals.Keys.v6(Keys.java:18),src,Dao.find,invokeinterface,DIRECT,UserDaoImpl.find,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: return value (factory method etc.),1,Keys.v6,UserDaoImpl.find
+at vals.Keys.v6(Keys.java:18),src,DaoFactory.get,invokestatic,DIRECT,DaoFactory.get,RESOLVED:STATIC_BOUND:STATIC,,1,Keys.v6,DaoFactory.get
+at vals.Pipe.main(Pipe.java:16),src,Pipe.parse2,invokestatic,DIRECT,Pipe.parse2,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.main,Pipe.parse2
+at vals.Pipe.parse2(Pipe.java:33),src,Pipe.notAb,invokestatic,DIRECT,Pipe.notAb,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.main,Pipe.parse2,Pipe.notAb
+at vals.Pipe.mainB(Pipe.java:20),src,Pipe.parse2b,invokestatic,DIRECT,Pipe.parse2b,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.mainB,Pipe.parse2b
+at vals.Pipe.parse2b(Pipe.java:39),src,Pipe.notAbB,invokestatic,DIRECT,Pipe.notAbB,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.mainB,Pipe.parse2b,Pipe.notAbB
+at vals.Pipe.mainEq(Pipe.java:24),src,Pipe.eq,invokestatic,DIRECT,Pipe.eq,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.mainEq,Pipe.eq
+at vals.Pipe.eq(Pipe.java:45),src,Pipe.hit,invokestatic,DIRECT,Pipe.hit,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.mainEq,Pipe.eq,Pipe.hit
+at vals.Pipe.mainConst(Pipe.java:28),src,Pipe.konst,invokestatic,DIRECT,Pipe.konst,RESOLVED:STATIC_BOUND:STATIC,,1,Pipe.mainConst,Pipe.konst
+at vals.Pipe.konst(Pipe.java:51),src,Pipe.hitConst,invokestatic,DIRECT,Pipe.hitConst,RESOLVED:STATIC_BOUND:STATIC,,2,Pipe.mainConst,Pipe.konst,Pipe.hitConst
+at vals.Refl.main(Refl.java:24),src,Refl.run,invokevirtual,DIRECT,Refl.run,RESOLVED:NO_OVERRIDE,,1,Refl.main,Refl.run

@@ -251,7 +251,7 @@ public final class ExternalUsageScanner {
         int id = resolveRef(owner, sig);
         if (id >= 0) {
             String kind = methods.typeFqn(id).equals(normalize(owner)) ? "EXACT" : "INHERITED";
-            out.writeExternalUsageRow(caller, jarFolder, invokedLabel(r), r.descriptor(), instruction,
+            out.writeExternalUsageRow(caller, jarFolder, invokedLabel(r), instruction,
                     methods.shortLabel(id), jarName, kind);
             if (refCount[id]++ == 0) {
                 stats.usedMethods++;
@@ -269,7 +269,7 @@ public final class ExternalUsageScanner {
             // 版違いであり、生成箇所として表記できないので未照合に数える
             String typeFqn = normalize(owner);
             String simple = Names.simpleOf(typeFqn);
-            out.writeExternalUsageRow(caller, jarFolder, invokedLabel(r), r.descriptor(), instruction,
+            out.writeExternalUsageRow(caller, jarFolder, invokedLabel(r), instruction,
                     simple + "." + simple, jarName, "MISSING_NOARG_CTOR");
             stats.missingNoArgCtors++;
         } else {

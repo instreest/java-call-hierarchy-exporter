@@ -1,151 +1,149 @@
-caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at col.Modes.all(Modes.java:73),src/main/java,Modes.secret,([I[Ljava/lang/String;)I,invokevirtual,DIRECT,Modes.secret,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.secret
-at col.Modes.all(Modes.java:74),src/main/java,Modes.twice,(J)J,invokestatic,DIRECT,Modes.twice,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.twice
-at col.Modes.all(Modes.java:75),src/main/java,Modes.hidden,()V,invokestatic,DIRECT,Modes.hidden,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.hidden
-at col.Modes.all(Modes.java:76),src/main/java,Modes.SubKit.util,()V,invokestatic,DIRECT,Modes.Kit.util,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Kit.util
-at col.Modes.all(Modes.java:77),src/main/java,Modes.Shape.area,()D,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),1,Modes.all,Modes.Square.area
-at col.Modes.all(Modes.java:78),src/main/java,Modes.Shape.describe,()Ljava/lang/String;,invokeinterface,DIRECT,Modes.Shape.describe,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Shape.describe
-at col.Modes$Shape.describe(Modes.java:15),src/main/java,Modes.Shape.name,()Ljava/lang/String;,invokeinterface,DIRECT,Modes.Shape.name,RESOLVED:STATIC_BOUND:PRIVATE,,2,Modes.all,Modes.Shape.describe,Modes.Shape.name
-at col.Modes$Shape.describe(Modes.java:15),src/main/java,Modes.Shape.area,()D,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),2,Modes.all,Modes.Shape.describe,Modes.Square.area
-at col.Modes.all(Modes.java:79),src/main/java,Modes.Shape.unit,()Lcol/Modes$Shape;,invokestatic,DIRECT,Modes.Shape.unit,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Shape.unit
-at col.Modes.all(Modes.java:80),src/main/java,Modes.Square.area,()D,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
-at col.Modes.all(Modes.java:81),src/main/java,Object.toString,()Ljava/lang/String;,invokevirtual,DIRECT,Object.toString,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Object.toString
-at col.Modes.all(Modes.java:82),src/main/java,Modes.Square.toString,()Ljava/lang/String;,invokevirtual,DIRECT,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
-at col.Modes.all(Modes.java:83),src/main/java,Comparable.compareTo,(Ljava/lang/Object;)I,invokeinterface,DIRECT,Comparable.compareTo,CANDIDATE:CHA,[EXTERNAL] no source to follow / [CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Comparable.compareTo
-at col.Modes.all(Modes.java:83),src/main/java,Comparable.compareTo,(Ljava/lang/Object;)I,invokeinterface,DIRECT,Modes.compareTo,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:84),src/main/java,Modes.compareTo,(Lcol/Modes;)I,invokevirtual,DIRECT,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:85),src/main/java,List.iterator,()Ljava/util/Iterator;,invokeinterface,DIRECT,List.iterator,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.iterator
-at col.Modes.all(Modes.java:85),src/main/java,Iterator.hasNext,()Z,invokeinterface,DIRECT,Iterator.hasNext,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.hasNext
-at col.Modes.all(Modes.java:85),src/main/java,Iterator.next,()Ljava/lang/Object;,invokeinterface,DIRECT,Iterator.next,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.next
-at col.Modes.all(Modes.java:86),src/main/java,Modes.Square.copy,()Lcol/Modes$Square;,invokevirtual,DIRECT,Modes.Square.copy,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.copy
-at col.Modes.all(Modes.java:89),src/main/java,Modes.Square.area,()D,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
-at col.Modes.all(Modes.java:88),src/main/java,Modes.Square.close,()V,invokevirtual,DIRECT,Modes.Square.close,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.close
-at col.Modes.all(Modes.java:91),src/main/java,Modes.Square.toString,()Ljava/lang/String;,invokedynamic,LAMBDA,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
-at col.Modes.all(Modes.java:92),src/main/java,Supplier.get,()Ljava/lang/Object;,invokeinterface,LAMBDA,Modes.Square.toString,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.Square.toString
-at col.Modes.all(Modes.java:93),src/main/java,Modes.compareTo,(Lcol/Modes;)I,invokedynamic,LAMBDA,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:94),src/main/java,Comparator.compare,(Ljava/lang/Object;Ljava/lang/Object;)I,invokeinterface,LAMBDA,Modes.compareTo,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.compareTo
-at col.Modes.all(Modes.java:96),src/main/java,List.add,(Ljava/lang/Object;)Z,invokeinterface,DIRECT,List.add,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.add
-at col.Modes.all(Modes.java:97),src/main/java,Object.hashCode,()I,invokespecial,DIRECT,Object.hashCode,RESOLVED:STATIC_BOUND:SUPER,[EXTERNAL] no source to follow,1,Modes.all,Object.hashCode
-at col.Modes.special(Modes.java:102),src/main/java,int[].clone,()Ljava/lang/Object;,invokevirtual,DIRECT,Object.clone,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.special,Object.clone
-at col.Modes.special(Modes.java:103),src/main/java,String[][].clone,()Ljava/lang/Object;,invokevirtual,DIRECT,Object.clone,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.special,Object.clone
-at col.Modes.special(Modes.java:104),src/main/java,MethodHandle.invokeExact,(ILjava/lang/String;)V,invokevirtual,DIRECT,MethodHandle.invokeExact,RESOLVED:NOT_OVERRIDABLE:FINAL_METHOD,[EXTERNAL] no source to follow,1,Modes.special,MethodHandle.invokeExact
-at col.Modes.special(Modes.java:105),src/main/java,MethodHandle.invoke,([[Ljava/lang/String;)Ljava/lang/String;,invokevirtual,DIRECT,MethodHandle.invoke,RESOLVED:NOT_OVERRIDABLE:FINAL_METHOD,[EXTERNAL] no source to follow,1,Modes.special,MethodHandle.invoke
-at col.Modes.special(Modes.java:106),src/main/java,MethodHandle.invoke,()Ljava/lang/Object;,invokevirtual,DIRECT,MethodHandle.invoke,RESOLVED:NOT_OVERRIDABLE:FINAL_METHOD,[EXTERNAL] no source to follow,1,Modes.special,MethodHandle.invoke
-at col.ThisType.direct(ThisType.java:8),src/main/java,A.run,()V,invokevirtual,DIRECT,Base.run,RESOLVED:NO_OVERRIDE,,1,ThisType.direct,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,2,ThisType.direct,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.direct,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.direct,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.direct,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.direct,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.direct,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.direct,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,2,ThisType.direct,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,2,ThisType.direct,Base.run,Base.log
-at col.Base.<init>(Base.java:7),src/main/java,Base.init,()V,invokevirtual,DIRECT,A.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.direct,A.A,Base.Base,A.init
-at col.Base.<init>(Base.java:7),src/main/java,Base.init,()V,invokevirtual,DIRECT,Base.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.B,Base.Base,Base.init
-at col.ThisType.viaSuper(ThisType.java:14),src/main/java,Base.run,()V,invokevirtual,DIRECT,B.run,RESOLVED:LOCAL_NEW,,1,ThisType.viaSuper,B.run
-at col.B.run(B.java:11),src/main/java,Base.run,()V,invokespecial,DIRECT,Base.run,RESOLVED:STATIC_BOUND:SUPER,,2,ThisType.viaSuper,B.run,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.run,Base.run,B.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.run,Base.run,B.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.run,Base.run,B.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,3,ThisType.viaSuper,B.run,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaSuper,B.run,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaSuper,B.run,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaSuper,B.run,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaSuper,B.run,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaSuper,B.run,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaSuper,B.run,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,3,ThisType.viaSuper,B.run,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,3,ThisType.viaSuper,B.run,Base.run,Base.log
-at col.ThisType.viaParam(ThisType.java:19),src/main/java,ThisType.go,(Lcol/Base;)V,invokevirtual,DIRECT,ThisType.go,RESOLVED:STATIC_BOUND:PRIVATE,,1,ThisType.viaParam,ThisType.go
-at col.ThisType.go(ThisType.java:24),src/main/java,Base.run,()V,invokevirtual,DIRECT,Base.run,RESOLVED:DATAFLOW_PARAM,,2,ThisType.viaParam,ThisType.go,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,ThisType.go,Base.run,A.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,ThisType.go,Base.run,A.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,ThisType.go,Base.run,A.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,3,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaParam,ThisType.go,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaParam,ThisType.go,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaParam,ThisType.go,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,3,ThisType.viaParam,ThisType.go,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,3,ThisType.viaParam,ThisType.go,Base.run,Base.log
-at col.Base.<init>(Base.java:7),src/main/java,Base.init,()V,invokevirtual,DIRECT,A.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,A.A,Base.Base,A.init
-at col.ThisType.viaParam(ThisType.java:20),src/main/java,ThisType.go,(Lcol/Base;)V,invokevirtual,DIRECT,ThisType.go,RESOLVED:STATIC_BOUND:PRIVATE,,1,ThisType.viaParam,ThisType.go
-at col.ThisType.go(ThisType.java:24),src/main/java,Base.run,()V,invokevirtual,DIRECT,B.run,RESOLVED:DATAFLOW_PARAM,,2,ThisType.viaParam,ThisType.go,B.run
-at col.B.run(B.java:11),src/main/java,Base.run,()V,invokespecial,DIRECT,Base.run,RESOLVED:STATIC_BOUND:SUPER,,3,ThisType.viaParam,ThisType.go,B.run,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),5,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),5,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),5,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),4,ThisType.viaParam,ThisType.go,B.run,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),4,ThisType.viaParam,ThisType.go,B.run,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.log
-at col.Base.<init>(Base.java:7),src/main/java,Base.init,()V,invokevirtual,DIRECT,Base.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,B.B,Base.Base,Base.init
-at col.Base.<init>(Base.java:7),src/main/java,Base.init,()V,invokevirtual,DIRECT,Base.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.anonymous,ThisType$1.ThisType$1,Base.Base,Base.init
-at col.ThisType.anonymous(ThisType.java:34),src/main/java,Base.run,()V,invokevirtual,DIRECT,Base.run,RESOLVED:LOCAL_NEW,,1,ThisType.anonymous,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.anonymous,Base.run,ThisType$1.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.anonymous,Base.run,ThisType$1.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.anonymous,Base.run,ThisType$1.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,2,ThisType.anonymous,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.anonymous,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.anonymous,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.anonymous,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.anonymous,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.anonymous,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.anonymous,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,2,ThisType.anonymous,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,2,ThisType.anonymous,Base.run,Base.log
-at col.ThisType.unknown(ThisType.java:39),src/main/java,Base.run,()V,invokevirtual,DIRECT,Base.run,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,ThisType.unknown,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,A.step
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,B.step
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,ThisType$1.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,A.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,B.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,ThisType$1.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,A.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,B.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,ThisType$1.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,2,ThisType.unknown,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.unknown,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.unknown,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.unknown,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,2,ThisType.unknown,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,2,ThisType.unknown,Base.run,Base.log
-at col.ThisType.unknown(ThisType.java:39),src/main/java,Base.run,()V,invokevirtual,DIRECT,B.run,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,ThisType.unknown,B.run
-at col.B.run(B.java:11),src/main/java,Base.run,()V,invokespecial,DIRECT,Base.run,RESOLVED:STATIC_BOUND:SUPER,,2,ThisType.unknown,B.run,Base.run
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,A.step
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,B.step
-at col.Base.run(Base.java:14),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,A.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,B.step
-at col.Base.run(Base.java:15),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,A.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,B.step
-at col.Base.run(Base.java:16),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
-at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,()V,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,3,ThisType.unknown,B.run,Base.run,Base.Helper.help
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.unknown,B.run,Base.run,Base.Helper.help,A.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.unknown,B.run,Base.run,Base.Helper.help,B.step
-at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.unknown,B.run,Base.run,Base.Helper.help,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.unknown,B.run,Base.run,A.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.unknown,B.run,Base.run,B.step
-at col.Base.run(Base.java:19),src/main/java,Base.step,()V,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
-at col.Base.run(Base.java:19),src/main/java,Base.other,()Lcol/Base;,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,3,ThisType.unknown,B.run,Base.run,Base.other
-at col.Base.run(Base.java:20),src/main/java,Base.log,()V,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,3,ThisType.unknown,B.run,Base.run,Base.log
-at col.ThisType.enumBody(ThisType.java:44),src/main/java,ThisType.Mode.label,()Ljava/lang/String;,invokevirtual,DIRECT,ThisType.Mode.label,RESOLVED:NO_OVERRIDE,,1,ThisType.enumBody,ThisType.Mode.label
-at col.ThisType$Mode.label(ThisType.java:68),src/main/java,ThisType.Mode.text,()Ljava/lang/String;,invokevirtual,DIRECT,ThisType$Mode$1.text,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: own class (this),2,ThisType.enumBody,ThisType.Mode.label,ThisType$Mode$1.text
-at col.ThisType$Mode.label(ThisType.java:68),src/main/java,ThisType.Mode.text,()Ljava/lang/String;,invokevirtual,DIRECT,ThisType$Mode$2.text,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: own class (this),2,ThisType.enumBody,ThisType.Mode.label,ThisType$Mode$2.text
-at col.ThisType$Mode.<init>(ThisType.java:62),src/main/java,ThisType.Mode.text,()Ljava/lang/String;,invokevirtual,DIRECT,ThisType$Mode$1.text,RESOLVED:DATAFLOW_THIS,,3,ThisType.Mode.<clinit>,ThisType$Mode$1.ThisType$Mode$1,ThisType.Mode.Mode,ThisType$Mode$1.text
-at col.ThisType$Mode.<init>(ThisType.java:62),src/main/java,ThisType.Mode.text,()Ljava/lang/String;,invokevirtual,DIRECT,ThisType$Mode$2.text,RESOLVED:DATAFLOW_THIS,,3,ThisType.Mode.<clinit>,ThisType$Mode$2.ThisType$Mode$2,ThisType.Mode.Mode,ThisType$Mode$2.text
+caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at col.Modes.all(Modes.java:73),src/main/java,Modes.secret,invokevirtual,DIRECT,Modes.secret,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.secret
+at col.Modes.all(Modes.java:74),src/main/java,Modes.twice,invokestatic,DIRECT,Modes.twice,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.twice
+at col.Modes.all(Modes.java:75),src/main/java,Modes.hidden,invokestatic,DIRECT,Modes.hidden,RESOLVED:STATIC_BOUND:PRIVATE,,1,Modes.all,Modes.hidden
+at col.Modes.all(Modes.java:76),src/main/java,Modes.SubKit.util,invokestatic,DIRECT,Modes.Kit.util,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Kit.util
+at col.Modes.all(Modes.java:77),src/main/java,Modes.Shape.area,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),1,Modes.all,Modes.Square.area
+at col.Modes.all(Modes.java:78),src/main/java,Modes.Shape.describe,invokeinterface,DIRECT,Modes.Shape.describe,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Shape.describe
+at col.Modes$Shape.describe(Modes.java:15),src/main/java,Modes.Shape.name,invokeinterface,DIRECT,Modes.Shape.name,RESOLVED:STATIC_BOUND:PRIVATE,,2,Modes.all,Modes.Shape.describe,Modes.Shape.name
+at col.Modes$Shape.describe(Modes.java:15),src/main/java,Modes.Shape.area,invokeinterface,DIRECT,Modes.Square.area,UNEXPANDED:LAMBDA,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined),2,Modes.all,Modes.Shape.describe,Modes.Square.area
+at col.Modes.all(Modes.java:79),src/main/java,Modes.Shape.unit,invokestatic,DIRECT,Modes.Shape.unit,RESOLVED:STATIC_BOUND:STATIC,,1,Modes.all,Modes.Shape.unit
+at col.Modes.all(Modes.java:80),src/main/java,Modes.Square.area,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
+at col.Modes.all(Modes.java:81),src/main/java,Object.toString,invokevirtual,DIRECT,Object.toString,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Object.toString
+at col.Modes.all(Modes.java:82),src/main/java,Modes.Square.toString,invokevirtual,DIRECT,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
+at col.Modes.all(Modes.java:83),src/main/java,Comparable.compareTo,invokeinterface,DIRECT,Comparable.compareTo,CANDIDATE:CHA,[EXTERNAL] no source to follow / [CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Comparable.compareTo
+at col.Modes.all(Modes.java:83),src/main/java,Comparable.compareTo,invokeinterface,DIRECT,Modes.compareTo,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:84),src/main/java,Modes.compareTo,invokevirtual,DIRECT,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:85),src/main/java,List.iterator,invokeinterface,DIRECT,List.iterator,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.iterator
+at col.Modes.all(Modes.java:85),src/main/java,Iterator.hasNext,invokeinterface,DIRECT,Iterator.hasNext,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.hasNext
+at col.Modes.all(Modes.java:85),src/main/java,Iterator.next,invokeinterface,DIRECT,Iterator.next,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,Iterator.next
+at col.Modes.all(Modes.java:86),src/main/java,Modes.Square.copy,invokevirtual,DIRECT,Modes.Square.copy,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.copy
+at col.Modes.all(Modes.java:89),src/main/java,Modes.Square.area,invokevirtual,DIRECT,Modes.Square.area,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.area
+at col.Modes.all(Modes.java:88),src/main/java,Modes.Square.close,invokevirtual,DIRECT,Modes.Square.close,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.close
+at col.Modes.all(Modes.java:91),src/main/java,Modes.Square.toString,invokedynamic,LAMBDA,Modes.Square.toString,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.Square.toString
+at col.Modes.all(Modes.java:92),src/main/java,Supplier.get,invokeinterface,LAMBDA,Modes.Square.toString,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.Square.toString
+at col.Modes.all(Modes.java:93),src/main/java,Modes.compareTo,invokedynamic,LAMBDA,Modes.compareTo,RESOLVED:NO_OVERRIDE,,1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:94),src/main/java,Comparator.compare,invokeinterface,LAMBDA,Modes.compareTo,RESOLVED:DATAFLOW_LAMBDA,,1,Modes.all,Modes.compareTo
+at col.Modes.all(Modes.java:96),src/main/java,List.add,invokeinterface,DIRECT,List.add,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.all,List.add
+at col.Modes.all(Modes.java:97),src/main/java,Object.hashCode,invokespecial,DIRECT,Object.hashCode,RESOLVED:STATIC_BOUND:SUPER,[EXTERNAL] no source to follow,1,Modes.all,Object.hashCode
+at col.Modes.arrays(Modes.java:102),src/main/java,int[].clone,invokevirtual,DIRECT,Object.clone,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.arrays,Object.clone
+at col.Modes.arrays(Modes.java:103),src/main/java,String[][].clone,invokevirtual,DIRECT,Object.clone,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.arrays,Object.clone
+at col.Modes.arrays(Modes.java:104),src/main/java,Object.toString,invokevirtual,DIRECT,Object.toString,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,1,Modes.arrays,Object.toString
+at col.ThisType.direct(ThisType.java:8),src/main/java,A.run,invokevirtual,DIRECT,Base.run,RESOLVED:NO_OVERRIDE,,1,ThisType.direct,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.direct,Base.run,A.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,2,ThisType.direct,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.direct,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.direct,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.direct,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.direct,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.direct,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.direct,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,2,ThisType.direct,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,2,ThisType.direct,Base.run,Base.log
+at col.Base.<init>(Base.java:7),src/main/java,Base.init,invokevirtual,DIRECT,A.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.direct,A.A,Base.Base,A.init
+at col.Base.<init>(Base.java:7),src/main/java,Base.init,invokevirtual,DIRECT,Base.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.B,Base.Base,Base.init
+at col.ThisType.viaSuper(ThisType.java:14),src/main/java,Base.run,invokevirtual,DIRECT,B.run,RESOLVED:LOCAL_NEW,,1,ThisType.viaSuper,B.run
+at col.B.run(B.java:11),src/main/java,Base.run,invokespecial,DIRECT,Base.run,RESOLVED:STATIC_BOUND:SUPER,,2,ThisType.viaSuper,B.run,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.run,Base.run,B.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.run,Base.run,B.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaSuper,B.run,Base.run,B.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,3,ThisType.viaSuper,B.run,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaSuper,B.run,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaSuper,B.run,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaSuper,B.run,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaSuper,B.run,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaSuper,B.run,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaSuper,B.run,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,3,ThisType.viaSuper,B.run,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,3,ThisType.viaSuper,B.run,Base.run,Base.log
+at col.ThisType.viaParam(ThisType.java:19),src/main/java,ThisType.go,invokevirtual,DIRECT,ThisType.go,RESOLVED:STATIC_BOUND:PRIVATE,,1,ThisType.viaParam,ThisType.go
+at col.ThisType.go(ThisType.java:24),src/main/java,Base.run,invokevirtual,DIRECT,Base.run,RESOLVED:DATAFLOW_PARAM,,2,ThisType.viaParam,ThisType.go,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,ThisType.go,Base.run,A.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,ThisType.go,Base.run,A.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,A.step,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,ThisType.go,Base.run,A.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,3,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.viaParam,ThisType.go,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaParam,ThisType.go,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaParam,ThisType.go,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.viaParam,ThisType.go,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,3,ThisType.viaParam,ThisType.go,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,3,ThisType.viaParam,ThisType.go,Base.run,Base.log
+at col.Base.<init>(Base.java:7),src/main/java,Base.init,invokevirtual,DIRECT,A.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,A.A,Base.Base,A.init
+at col.ThisType.viaParam(ThisType.java:20),src/main/java,ThisType.go,invokevirtual,DIRECT,ThisType.go,RESOLVED:STATIC_BOUND:PRIVATE,,1,ThisType.viaParam,ThisType.go
+at col.ThisType.go(ThisType.java:24),src/main/java,Base.run,invokevirtual,DIRECT,B.run,RESOLVED:DATAFLOW_PARAM,,2,ThisType.viaParam,ThisType.go,B.run
+at col.B.run(B.java:11),src/main/java,Base.run,invokespecial,DIRECT,Base.run,RESOLVED:STATIC_BOUND:SUPER,,3,ThisType.viaParam,ThisType.go,B.run,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,B.step,RESOLVED:DATAFLOW_THIS,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),5,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),5,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),5,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),4,ThisType.viaParam,ThisType.go,B.run,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),4,ThisType.viaParam,ThisType.go,B.run,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),4,ThisType.viaParam,ThisType.go,B.run,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,4,ThisType.viaParam,ThisType.go,B.run,Base.run,Base.log
+at col.Base.<init>(Base.java:7),src/main/java,Base.init,invokevirtual,DIRECT,Base.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.viaParam,B.B,Base.Base,Base.init
+at col.Base.<init>(Base.java:7),src/main/java,Base.init,invokevirtual,DIRECT,Base.init,RESOLVED:DATAFLOW_THIS,,3,ThisType.anonymous,ThisType$1.ThisType$1,Base.Base,Base.init
+at col.ThisType.anonymous(ThisType.java:34),src/main/java,Base.run,invokevirtual,DIRECT,Base.run,RESOLVED:LOCAL_NEW,,1,ThisType.anonymous,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.anonymous,Base.run,ThisType$1.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.anonymous,Base.run,ThisType$1.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,RESOLVED:DATAFLOW_THIS,,2,ThisType.anonymous,Base.run,ThisType$1.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,2,ThisType.anonymous,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.anonymous,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.anonymous,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.anonymous,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.anonymous,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.anonymous,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.anonymous,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,2,ThisType.anonymous,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,2,ThisType.anonymous,Base.run,Base.log
+at col.ThisType.unknown(ThisType.java:39),src/main/java,Base.run,invokevirtual,DIRECT,Base.run,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,ThisType.unknown,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,A.step
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,B.step
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,ThisType$1.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,A.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,B.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,ThisType$1.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,A.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,B.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),2,ThisType.unknown,Base.run,ThisType$1.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,2,ThisType.unknown,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.unknown,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.unknown,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),2,ThisType.unknown,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,2,ThisType.unknown,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,2,ThisType.unknown,Base.run,Base.log
+at col.ThisType.unknown(ThisType.java:39),src/main/java,Base.run,invokevirtual,DIRECT,B.run,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: parameter (passed in from outside the method),1,ThisType.unknown,B.run
+at col.B.run(B.java:11),src/main/java,Base.run,invokespecial,DIRECT,Base.run,RESOLVED:STATIC_BOUND:SUPER,,2,ThisType.unknown,B.run,Base.run
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,A.step
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,B.step
+at col.Base.run(Base.java:14),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,A.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,B.step
+at col.Base.run(Base.java:15),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,A.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,B.step
+at col.Base.run(Base.java:16),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
+at col.Base.run(Base.java:18),src/main/java,Base.Helper.help,invokevirtual,DIRECT,Base.Helper.help,RESOLVED:NO_OVERRIDE,,3,ThisType.unknown,B.run,Base.run,Base.Helper.help
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.unknown,B.run,Base.run,Base.Helper.help,A.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.unknown,B.run,Base.run,Base.Helper.help,B.step
+at col.Base$Helper.help(Base.java:36),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: own class (this),4,ThisType.unknown,B.run,Base.run,Base.Helper.help,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,A.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.unknown,B.run,Base.run,A.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,B.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.unknown,B.run,Base.run,B.step
+at col.Base.run(Base.java:19),src/main/java,Base.step,invokevirtual,DIRECT,ThisType$1.step,CANDIDATE:CHA,[CANDIDATE:CHA] 3 candidates: return value (factory method etc.),3,ThisType.unknown,B.run,Base.run,ThisType$1.step
+at col.Base.run(Base.java:19),src/main/java,Base.other,invokevirtual,DIRECT,Base.other,RESOLVED:NO_OVERRIDE,,3,ThisType.unknown,B.run,Base.run,Base.other
+at col.Base.run(Base.java:20),src/main/java,Base.log,invokevirtual,DIRECT,Base.log,RESOLVED:STATIC_BOUND:PRIVATE,,3,ThisType.unknown,B.run,Base.run,Base.log
+at col.ThisType.enumBody(ThisType.java:44),src/main/java,ThisType.Mode.label,invokevirtual,DIRECT,ThisType.Mode.label,RESOLVED:NO_OVERRIDE,,1,ThisType.enumBody,ThisType.Mode.label
+at col.ThisType$Mode.label(ThisType.java:68),src/main/java,ThisType.Mode.text,invokevirtual,DIRECT,ThisType$Mode$1.text,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: own class (this),2,ThisType.enumBody,ThisType.Mode.label,ThisType$Mode$1.text
+at col.ThisType$Mode.label(ThisType.java:68),src/main/java,ThisType.Mode.text,invokevirtual,DIRECT,ThisType$Mode$2.text,CANDIDATE:CHA,[CANDIDATE:CHA] 2 candidates: own class (this),2,ThisType.enumBody,ThisType.Mode.label,ThisType$Mode$2.text
+at col.ThisType$Mode.<init>(ThisType.java:62),src/main/java,ThisType.Mode.text,invokevirtual,DIRECT,ThisType$Mode$1.text,RESOLVED:DATAFLOW_THIS,,3,ThisType.Mode.<clinit>,ThisType$Mode$1.ThisType$Mode$1,ThisType.Mode.Mode,ThisType$Mode$1.text
+at col.ThisType$Mode.<init>(ThisType.java:62),src/main/java,ThisType.Mode.text,invokevirtual,DIRECT,ThisType$Mode$2.text,RESOLVED:DATAFLOW_THIS,,3,ThisType.Mode.<clinit>,ThisType$Mode$2.ThisType$Mode$2,ThisType.Mode.Mode,ThisType$Mode$2.text

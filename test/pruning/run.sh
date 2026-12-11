@@ -4084,13 +4084,13 @@ else
     ok "call-hierarchy.csv にラムダの合成メソッド（lambda\$…）が出ない"
 fi
 
-# 呼び出し元（Class.method）から呼び出し先（Class.method）への行。implementation は 7 列目、resolved-by は 8 列目、depth は 10 列目、起点は 11 列目
+# 呼び出し元（Class.method）から呼び出し先（Class.method）への行。implementation は 6 列目、resolved-by は 7 列目、depth は 9 列目、起点は 10 列目
 # 呼び出し元・呼び出し先が / で始まれば無名パッケージのクラス
 rows_of() {
     local c="at pr.$1(" d=$2
     [ "${1#/}" != "$1" ] && c="at ${1#/}("
     d=${d#/}
-    awk -F, -v c="$c" -v d="$d" 'index($1, c) == 1 && $7 == d' "$CSV"
+    awk -F, -v c="$c" -v d="$d" 'index($1, c) == 1 && $6 == d' "$CSV"
 }
 
 for c in "${CASES[@]}"; do
@@ -4102,16 +4102,16 @@ for c in "${CASES[@]}"; do
         rest=${expect#via:}
         through=${rest%%:*}
         expect=${rest#*:}
-        rows=$(awk -F, -v m="$through" '{ for (i = 11; i <= NF; i++) if ($i == m) { print; next } }' <<< "$rows")
+        rows=$(awk -F, -v m="$through" '{ for (i = 10; i <= NF; i++) if ($i == m) { print; next } }' <<< "$rows")
         label="$label（$through を通る経路）"
     fi
     if [ "${expect#under:}" != "$expect" ]; then
         # under:<Class.method>:<期待> … call-hierarchy 列で呼び出し先の直前の段が <Class.method> の行だけで <期待> を見る。
-        # 列は …,depth,起点,ノード1,…,ノードdepth（＝呼び出し先）で depth が 10 列目なので、直前の段は 10+depth 列目
+        # 列は …,depth,起点,ノード1,…,ノードdepth（＝呼び出し先）で depth が 9 列目なので、直前の段は 9+depth 列目
         rest=${expect#under:}
         parent=${rest%%:*}
         expect=${rest#*:}
-        rows=$(awk -F, -v m="$parent" '$10 ~ /^[0-9]+$/ && $(10 + $10) == m' <<< "$rows")
+        rows=$(awk -F, -v m="$parent" '$9 ~ /^[0-9]+$/ && $(9 + $9) == m' <<< "$rows")
         label="$label（木の親が $parent）"
     fi
     if [ "$expect" = absent ]; then
@@ -4154,7 +4154,7 @@ for c in "${CASES[@]}"; do
             fi ;;
         from:*)
             want=${expect#from:}
-            if awk -F, -v r="$want" '$11 == r { f = 1 } END { exit !f }' <<< "$rows"; then
+            if awk -F, -v r="$want" '$10 == r { f = 1 } END { exit !f }' <<< "$rows"; then
                 ok "$label"
             else
                 ng "$label（起点が $want の行がありません）"
@@ -4162,7 +4162,7 @@ for c in "${CASES[@]}"; do
             fi ;;
         resolved:*)
             want=${expect#resolved:}
-            got=$(head -1 <<< "$rows" | cut -d, -f8)
+            got=$(head -1 <<< "$rows" | cut -d, -f7)
             [ "$got" = "$want" ] && ok "$label" \
                 || { ng "$label（resolved-by が $got。期待は $want）"; echo "       $(head -1 <<< "$rows")"; } ;;
         *)
@@ -4316,7 +4316,7 @@ EOF
 ( cd "$NODF" && "$JAVA_BIN" -cp "$CLASSES:$CP" jche.CallHierarchyExporter jche.properties ) > "$NODF/run.log" 2>&1
 NCSV=$(ls -d "$NODF"/out/*/ 2>/dev/null | sort | tail -1)call-hierarchy.csv
 nd_rows() {   # $1=呼び出し元 Class.method  $2=呼び出し先 Class.method
-    awk -F, -v c="at nd.$1(" -v d="$2" 'index($1, c) == 1 && $7 == d' "$NCSV" 2>/dev/null
+    awk -F, -v c="at nd.$1(" -v d="$2" 'index($1, c) == 1 && $6 == d' "$NCSV" 2>/dev/null
 }
 if [ ! -f "$NCSV" ]; then
     ng "値を読まない指定: 解析できませんでした（test/pruning/$NODF/run.log）"
@@ -4339,7 +4339,7 @@ else
             grep "^at nd.Plain.proc(" "$NCSV" | head -2
         fi
     done
-    got=$(nd_rows Notifier.run MailA.send | head -1 | cut -d, -f8)
+    got=$(nd_rows Notifier.run MailA.send | head -1 | cut -d, -f7)
     if [ "$got" = RESOLVED:SPRING_DI ] && [ -z "$(nd_rows Notifier.run MailB.send)" ]; then
         ok "値を読まない指定: 対照 Notifier.run -> MailA.send は段 5 で絞る（RESOLVED:SPRING_DI）"
     else
@@ -4358,7 +4358,7 @@ else
             fi
         done
     done
-    got=$(nd_rows NdMixed.run MailA.send | head -1 | cut -d, -f8)
+    got=$(nd_rows NdMixed.run MailA.send | head -1 | cut -d, -f7)
     if [ "$got" = RESOLVED:SPRING_DI ] && [ -z "$(nd_rows NdMixed.run MailB.send)" ]; then
         ok "値を読まない指定: 対照 NdMixed.run -> MailA.send は、型の当たらないフィールドの new に引きずられず段 5 で絞る"
     else
@@ -4481,7 +4481,7 @@ if "$JAVAC_BIN" -nowarn -encoding UTF-8 -d "$EXTU/extcls" \
 fi
 ECSV=$(ls -d "$EXTU"/out/*/ 2>/dev/null | sort | tail -1)call-hierarchy.csv
 ext_rows() {   # $1=呼び出し元 Client.method  $2=呼び出し先 Class.method
-    awk -F, -v c="at ext.$1(" -v d="$2" 'index($1, c) == 1 && $7 == d' "$ECSV" 2>/dev/null
+    awk -F, -v c="at ext.$1(" -v d="$2" 'index($1, c) == 1 && $6 == d' "$ECSV" 2>/dev/null
 }
 if [ ! -f "$ECSV" ]; then
     ng "外部の jar からの被参照: 解析できませんでした（test/pruning/$EXTU/run.log・javac.log）"

@@ -12,13 +12,13 @@ this の実行時クラスを経路で持ち回って実装を絞るようにし
 ヘッダーは次の 11 列（最後の `call-hierarchy` だけ可変長）。
 
 ```
-caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
 ```
 
 | 範疇 | 列 | 何で決まるか |
 |---|---|---|
 | どこで | `caller`・`location` | ソースの位置（事実） |
-| 何を書いたか | `invoked-method`・`descriptor`・`invocation-mode` | コンパイル時に決まる（JLS 15.12.3・13.1。事実） |
+| 何を書いたか | `invoked-method`・`invocation-mode` | コンパイル時に決まる（JLS 15.12.3・13.1。事実） |
 | どう届いたか | `edge-kind` | 書いた呼び出しそのものか、ツールが繋いだ辺か |
 | 何が動くか | `implementation`・`resolved-by` | ツールの推定（JVMS 5.4.6 の選択を静的に近似したもの）と、その確度 |
 | 補足 | `note` | ほかの列に無いこと（打ち切りの理由・候補の件数・繋いだ規則） |
@@ -28,7 +28,7 @@ caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementati
   1 つの列に混ざって読めたのを、2 つの列に分けた
 - 注記は `call-hierarchy` の末尾から固定列 `note` に移した。`call-hierarchy` の最後の列は必ずその行のノードになる
 - 実装を絞る読み手に `DATAFLOW_THIS`（this の実行時クラスの持ち回り）を足した。**出力の列には実行時クラスを出さない**
-- キャッシュの形式は `jche-cache-v48`（C 行の末尾にディスクリプタ、修飾子に `viainterface`・`methodref`・`ctorinvocation`）。v49 で static の呼び出しにも修飾する型を書く（Q2）。v50 で交差型の受け手・配列の `clone()`・シグネチャ多相のメソッドを javac に合わせた（Q2・Q3）
+- キャッシュの形式は `jche-cache-v51`。C 行の修飾子に `viainterface`・`methodref`・`ctorinvocation`（v48）、static の呼び出しにも修飾する型（v49。Q2）、交差型の受け手・配列の `clone()` を javac に合わせた修飾する型（v50。Q2）。v48〜v50 で C 行の末尾に持っていたディスクリプタは、`descriptor` 列を取りやめたので v51 で外した（Q3）
 
 ## Q&A — 列
 
@@ -71,34 +71,20 @@ static の分も書くようにした。当初は宣言したクラスで出し�
 
 クラス名は `implementation` と同じ単純名（入れ子は `Outer.Inner`）。パッケージ違いの同名クラスは `caller` と `location` で見分ける。
 
-### Q3. `descriptor` はなぜ `invoked-method` の隣で、`implementation` の隣ではないのか
+### Q3. `descriptor` 列（JVM のメソッドディスクリプタ）はなぜ取りやめたのか
 
-ディスクリプタは「書いた呼び出し」の一部で、JVM が実装を探すときのキーだから（JVMS 5.4.6 は名前とディスクリプタで選ぶ）。
-実装の宣言のディスクリプタとは食い違うことがある。
+一度は `invoked-method` の隣に `descriptor` 列（`(Ljava/lang/String;I)V`。JVMS 4.3.3）を出していた。書いた呼び出し先の
+オーバーロードを見分けられ、クラスファイルのメソッド参照（修飾する型・名前・ディスクリプタ）がそのまま揃う、というのが理由だった。
+取りやめたのは、引数にクラスがあると完全修飾名が並んで長くなり（`(Ljp/co/example/model/Order;Z)V`）、Excel で読む列として
+重すぎたため。キャッシュの C 行に持っていたディスクリプタも、読むものが無くなったので外した（v51）。
 
-```java
-interface Repo<T> { void save(T t); }          // 消去すると save(Object)
-class UserRepo implements Repo<User> { public void save(User u) { … } }
-repo.save(user);
-```
+オーバーロードを見分けたいときは、`implementation` の側を `methods.csv` の `method` 列（`Repo.save(Order,boolean)`）と
+`caller` の行番号で確かめる。短い形（単純名の引数型や変数名）で列にする案は、Excel でのフィルタの使い勝手を見てから決める
+（未定）。
 
-この行は `invoked-method` が `Repo.save`、`descriptor` が `(Ljava/lang/Object;)V`、`implementation` が `UserRepo.save`。
-クラスファイルでは `UserRepo` にブリッジメソッド `save(Object)` があり、JVM はそれを選んでから `save(User)` を呼ぶ。
-ブリッジはソースに無いので行にしない（共変の戻り値も同じ）。`implementation` 側のディスクリプタが要るときは
-`methods.csv` の `method` 列（引数型付き）を使う。
-
-ディスクリプタは宣言の消去形から作る（`BindingNames#descriptorOf`）。型を解決できなかった行と、ラムダ式を書いた箇所の辺
-（書いた呼び出しが無い）は空。コンストラクタは持たない（クラスファイルのコンストラクタには、外側のインスタンス・enum の
-`name`/`ordinal`・取り込んだ変数が引数に足され、ソースからは決まらない。コンストラクタは行にもならない）。
-
-**宣言のディスクリプタにならない形が 2 つある**（どちらもクラスファイルのメソッド参照に合わせた。v50）。
-
-- 配列の `clone()` は `()Ljava/lang/Object;`。言語の上では戻り値が配列の型（JLS 10.7）だが、クラスファイルは
-  `Object.clone` のディスクリプタで参照する。
-- シグネチャ多相のメソッド（`MethodHandle.invokeExact` / `invoke`、`VarHandle` のアクセスメソッド。JLS 15.12.3、JVMS 2.9.3）は
-  呼び出し箇所ごとに違う。引数は実引数の式の型（`null` は `java.lang.Void`）、戻り値は式文なら `V`、キャストの中なら
-  キャストの型、ほかは宣言の戻り値の型。`mh.invokeExact(1, "a");` は `(ILjava/lang/String;)V` になる。
-  同じ呼び出し先でも行ごとに違うので、読み手は呼び出し先ではなく辺に持つ（C 行の calleeMods の `sitedescriptor`）。
+総称型では、書いた呼び出し先と動く実装の引数型が食い違うことがある（`Repo<T>.save(T)` を `UserRepo.save(User)` が実装。
+クラスファイルでは `UserRepo` にブリッジメソッド `save(Object)` があり、JVM はそれを選んでから `save(User)` を呼ぶ）。
+ブリッジはソースに無いので行にしない（共変の戻り値も同じ）。
 
 ### Q4. `invocation-mode` はなぜバイトコードの命令名なのか
 
@@ -124,12 +110,11 @@ Java 11 以降の javac は、`private` のインスタンスメソッドを `in
 1 つに決まっているほうが読み手に説明しやすい。動くメソッドは命令に関係なく宣言そのもの（`resolved-by` は
 `RESOLVED:STATIC_BOUND:PRIVATE`）。
 
-### Q6. クラスファイルを読んでいないのに、命令とディスクリプタは正しいのか
+### Q6. クラスファイルを読んでいないのに、命令は正しいのか
 
-ソースから言語仕様のとおりに導いている（修飾する型がインターフェースかどうかを C 行の修飾子 `viainterface` に、
-ディスクリプタを C 行の末尾に、書き手が記録する）。正しさは `test/jls` が見る。同じソースを javac でコンパイルした
-クラスファイルの invoke 命令と、C 行から導いた命令・ディスクリプタを、呼び出し 1 件ずつ突き合わせている
-（`JlsCheck` の「命令とディスクリプタ」）。
+ソースから言語仕様のとおりに導いている（修飾する型がインターフェースかどうかを、書き手が C 行の修飾子 `viainterface` に記録する）。
+正しさは `test/jls` が見る。同じソースを javac でコンパイルしたクラスファイルの invoke 命令と所有型を、
+C 行から導いた命令・修飾する型と、呼び出し 1 件ずつ突き合わせている（`JlsCheck` の「修飾する型」「命令」）。
 
 javac と形が違うのは次のものだけで、どれも訳し方の都合である。
 - `super::m` などのメソッド参照を、javac は合成メソッドに訳してその中から `invokespecial` で呼ぶ。
@@ -143,7 +128,7 @@ jar からの被参照の行（`EXTERNAL_USAGE:*`）だけは、jar の `.class`
 
 `resolved-by` は**確度と手法**（1 つに決まったか、どう決めたか）、`edge-kind` は**辺の種類**（JVM の 1 回の呼び出しか、
 ツールが繋いだ辺か）で、別の軸である。`DIRECT` 以外の行は `invoked-method` と `implementation` が別のメソッドになり、
-名前もディスクリプタも対応しない。
+名前も引数も対応しない。
 
 | 行 | `invoked-method` | `implementation` | `edge-kind` |
 |---|---|---|---|
@@ -153,7 +138,7 @@ jar からの被参照の行（`EXTERNAL_USAGE:*`）だけは、jar の `.class`
 | `r.run()`（渡ってきたラムダが分かった） | `Runnable.run` | ラムダを書いたメソッド | `LAMBDA` |
 | `list.forEach(this::print)` の `this::print` | `Printer.print` | `Printer.print` | `LAMBDA` |
 
-この列が無いと、`DIRECT` の行でだけ成り立つ読み方（「`descriptor` は実装を探すキー」）を、どの行にも当ててしまう。
+この列が無いと、`DIRECT` の行でだけ成り立つ読み方（「`invoked-method` を上書きしたものが `implementation`」）を、どの行にも当ててしまう。
 `resolved-by` の `RESOLVED:CALLBACK`・`RESOLVED:REFLECTION` からも分かるが、候補が複数のとき（`CANDIDATE:CHA` など）は
 手法のラベルが変わるので、辺の種類だけで絞れる列を別に持つ。
 
@@ -187,7 +172,7 @@ jar からの被参照の行は、**jar があるフォルダ**（同じく `pro
 
 **分からない列は空にする**（推定で埋めない）。
 
-| 行 | `location` | `invoked-method` | `descriptor`・`invocation-mode` | `edge-kind` | `implementation` | `note` |
+| 行 | `location` | `invoked-method` | `invocation-mode` | `edge-kind` | `implementation` | `note` |
 |---|---|---|---|---|---|---|
 | `UNRESOLVED:*` | ファイルのソースフォルダ | ソースに書いてあった名前 | 空 | 空 | 空 | 理由 |
 | `RESOLVED:EXTERNAL_GUESS` | 同上 | 推定した `クラス名.メソッド名` | 空 | `DIRECT` | 推定した名前 | `[EXTERNAL] type guessed …` |
@@ -199,6 +184,7 @@ jar からの被参照の行は、**jar があるフォルダ**（同じく `pro
 
 ### Q11. 見送った列
 
+- **`descriptor` 列**（JVM のメソッドディスクリプタ）。一度出したが、長くなるので取りやめた（Q3）
 - **実行時クラスの列**。「このメソッドを実行しているオブジェクトのクラス」を出す案。値が入るのは `new` まで追えた経路だけで、
   ほとんどの行は空（分からない）になり、空の意味（不明）が「該当なし」と読み違えられる。絞り込みの**材料**としては有用なので、
   出力はせず内部で持ち回ることにした（下の Q12〜）
@@ -272,12 +258,12 @@ this の実行時クラスは読み手（選択の層）だけの話で、キャ
 
 | 何 | どこ |
 |---|---|
-| ディスクリプタ・修飾子の記録（書き手） | `BindingNames#descriptorOf`、`CallSiteRecorder#callModsOf`、`FactVisitor`、`ModifierTokens` |
-| C 行の形式（v48〜v50） | `CallEdgeFact`、`CacheFormat` |
-| 辺の印・メソッドごとのディスクリプタ（読み手） | `CallGraph#edgeFlagsOf`、`MethodTable#descriptor` |
+| 修飾する型・修飾子の記録（書き手） | `CallSiteRecorder#qualifierOf` / `callModsOf`、`FactVisitor`、`ModifierTokens` |
+| C 行の形式（v48〜v51） | `CallEdgeFact`、`CacheFormat` |
+| 辺の印（読み手） | `CallGraph#edgeFlagsOf` |
 | 書いた呼び出しの 3 列 | `jche.report.InvokedMethod` |
 | `edge-kind` の語彙 | `jche.report.EdgeKind`、`StreamingTreeWalker#edgeKindOf` |
 | this の実行時クラス | `PathFrame#thisType`、`StreamingTreeWalker#thisTypeFor`、`CallResolver#resolveOnPath`・`callsOnSameObject`・`exactReceiverTypeOf` |
 | 行の組み立て | `CallHierarchyCsvWriter` |
-| jar の命令・ディスクリプタ・フォルダ | `ClassFileRefs`、`ExternalUsageScanner` |
-| 検査 | `test/regression/columns`（列と持ち回りの題材）、`test/jls`（javac の命令・ディスクリプタとの突き合わせ） |
+| jar の命令・フォルダ | `ClassFileRefs`、`ExternalUsageScanner` |
+| 検査 | `test/regression/columns`（列と持ち回りの題材）、`test/jls`（javac の命令・所有型との突き合わせ） |

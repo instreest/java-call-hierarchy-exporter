@@ -146,9 +146,9 @@ jp.co.**.dao.*                      途中の ** は任意の 0 階層以上（j
 ### 4.1 `call-hierarchy.csv` — 呼び出し階層
 
 ```csv
-caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at jp.co.example.action.OrderAction.execute(OrderAction.java:50),src/main/java,OrderService.findOrder,(J)Ljp/co/example/model/Order;,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
-at jp.co.example.service.OrderService.findOrder(OrderService.java:25),src/main/java,OrderDao.selectById,(J)Ljp/co/example/model/Order;,invokeinterface,DIRECT,OrderDaoImpl.selectById,RESOLVED:SPRING_DI,,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
+caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at jp.co.example.action.OrderAction.execute(OrderAction.java:50),src/main/java,OrderService.findOrder,invokevirtual,DIRECT,OrderService.findOrder,RESOLVED:NO_OVERRIDE,,1,OrderAction.execute,OrderService.findOrder
+at jp.co.example.service.OrderService.findOrder(OrderService.java:25),src/main/java,OrderDao.selectById,invokeinterface,DIRECT,OrderDaoImpl.selectById,RESOLVED:SPRING_DI,,2,OrderAction.execute,OrderService.findOrder,OrderDaoImpl.selectById
 ```
 
 | 列 | 内容 | この形にする目的 |
@@ -156,7 +156,6 @@ at jp.co.example.service.OrderService.findOrder(OrderService.java:25),src/main/j
 | `caller` | 呼び出し元。`at バイナリ名.メソッド名(ファイル名:行)` の**Javaスタックトレース形式**。行番号は**呼び出し箇所**の行 | Eclipseの「Javaスタック・トレース・コンソール」に貼ると `(ファイル:行)` がリンクになりソースへ飛べる。内部クラスは `Outer$Inner`、コンストラクタは `<init>` で書く（コンソールが解釈する形式に合わせる） |
 | `location` | 呼び出しを書いたファイルの**ソースフォルダ**。`project.root` からの相対パス（`/` 区切り）で、パッケージのフォルダが始まる手前まで（`src/main/java`、ワークスペースの他のプロジェクトは `../app-batch/src`、`project.root` そのものなら `.`）。行番号は持たない | `caller` に無い「どのソースフォルダ・どのプロジェクトのファイルか」を 1 セルで。同じ完全修飾名のクラスが複数のプロジェクトにあっても見分けられる |
 | `invoked-method` | **ソースに書いてある呼び出し先**（コンパイル時に決まる）。`修飾する型（JLS 13.1）の単純名.メソッド名`。`static`・`private` のメソッドは宣言した型。ラムダ式を書いた箇所の辺は空 | 「何を呼ぶと書いてあるか」（事実）を、「何が動くか」（推定。`implementation`）と分ける。クラスファイルのメソッド参照（JVMS 4.4.2）の型と名前に当たる |
-| `descriptor` | `invoked-method` の JVM のメソッドディスクリプタ（JVMS 4.3.3。宣言の消去形）。型が分からない行・コンストラクタ・ラムダ式を書いた箇所の辺は空 | 書いた呼び出しのオーバーロードを見分ける。JVM が実装を探すキー（JVMS 5.4.6）なので `invoked-method` の隣に置く。実装の宣言のディスクリプタとは、総称型のブリッジ・共変の戻り値で食い違う |
 | `invocation-mode` | 呼び出し命令の名前。`invokestatic`（static）/ `invokespecial`（`super.m()`）/ `invokevirtual`（クラスの型を通す。`private` も）/ `invokeinterface`（インターフェースの型を通す。インターフェースの `private` も）/ `invokedynamic`（メソッド参照・ラムダ式を書いた箇所）。型が分からない行は空 | `javap -c` と突き合わせられる語彙。**Java 25 の javac が出す形**に固定する（`private` は Java 11 以降 `invokespecial` ではない。JEP 181）。クラスファイルは読まず、修飾する型がインターフェースかどうかから導く |
 | `edge-kind` | `invoked-method` から `implementation` への届き方。`DIRECT`（書いた呼び出しそのもの。拡張 for の `iterator()` などコンパイラが足す呼び出しも）/ `CALLBACK`（規則の呼び戻し）/ `REFLECTION` / `CLASS_INIT`（`Class.forName` から `<clinit>`）/ `LAMBDA`（渡ってきたラムダ・メソッド参照の先、ラムダ・メソッド参照を書いた箇所の辺） | `DIRECT` 以外は書いた呼び出しと実装が別のメソッドで、名前もディスクリプタも対応しない。確度（`resolved-by`）とは別の軸なので列を分ける |
 | `implementation` | **実際に動くメソッド**（ツールが決めた実装）。**クラス単純名.メソッド名**（引数は付けない）。内部クラスは `Outer.Inner`、コンストラクタはクラス名 | Excelのフィルタで呼び出し先を選ぶための短い表記。引数を付けないのでオーバーロードは同じ表記にまとまる。行番号は混ぜない（フィルタの選択肢が散らばる） |
@@ -226,11 +225,11 @@ grep で一括で拾えるようにする。`[EXTERNAL]`（呼び出し先が自
 さらに、同じファイルに性質の違う2種類の行を追記する。`call-hierarchy` の先頭の列（起点の列）で区別できる。
 
 - **型解決に失敗した呼び出し**: `caller` はスタックトレース形式、`location` はファイルのソースフォルダ、
-  `invoked-method` はソースに書かれたメソッド名、`descriptor`・`invocation-mode`・`edge-kind`・`implementation` は空
+  `invoked-method` はソースに書かれたメソッド名、`invocation-mode`・`edge-kind`・`implementation` は空
   （分からないものを埋めない）、`call-hierarchy` の先頭 = `(unresolved)`、階層列にメソッド名、`note` に理由
   `type resolution failed (missing classpath / dynamic call / etc.)`。**静かに消さないための行**
 - **外部jarからの被参照**（`external.library.folders` 指定時）: `caller` = 参照している側の
-  クラス名、`location` = その jar があるフォルダ（`project.root` からの相対パス）、`invoked-method`・`descriptor`・
+  クラス名、`location` = その jar があるフォルダ（`project.root` からの相対パス）、`invoked-method`・
   `invocation-mode` = jar の `.class` に書いてある参照と命令そのもの、`edge-kind` = `DIRECT`（メソッド参照からの参照は `LAMBDA`）、
   `implementation` = 自分のメソッド（ほかの行と同じ表記）、`call-hierarchy` の先頭 = jar名（FatJar の中の jar なら
   `外側.jar!/BOOT-INF/lib/中.jar` のように jar URL と同じ `!/` 区切りで場所まで）、階層列に短縮表記、
@@ -1028,7 +1027,7 @@ primitive・void・配列・`String` のメソッドの return は記録しな�
   文字（匿名クラスの内部キーに紛れる記号等）で例外にしない
 - 既定は UTF-8 に BOM（`EF BB BF`）。無いと Excel が文字化けする
 - 区切りはカンマ。タブにすると `.csv` を Excel がカンマ区切りとして開いて壊れる
-- 注記（`note` 列）にカンマが入ると、ダブルクォートで囲まれて出る（`descriptor` はカンマを含まない）
+- 注記（`note` 列）にカンマが入ると、ダブルクォートで囲まれて出る
 - 標準出力の文字コードは指定しない（`-Dfile.encoding` も `chcp` も使わない）。
   JDK 19 以降の `System.out` はコンソール自身の文字コードで書く
 - キャッシュの値にタブ・改行が混ざると行の形式が壊れるので、どの列も同じ 1 つの規則で符号化する
@@ -1299,11 +1298,10 @@ D  記号  declLine  hasBody(1/0)  mods  アノテーション  endLine  [return
 O  記号  上書き先のキー（; 区切り）
 V  typeFqn  fieldName  mods  declType  アノテーション
 C  呼び出し元の記号  呼び出し先の記号  callLine  calleeMods  recvKind(M/P/F/L/T/S/O)  lambda  qualifier
-   recv  args  guard  hints  descriptor
+   recv  args  guard  hints
    calleeMods: 呼び出し先の修飾子。D の語彙に加えて finalclass（宣言クラスが final）、super、
      呼び出しの形の語 viainterface（修飾する型がインターフェース＝invokeinterface）、
      methodref（メソッド参照から張った辺＝invokedynamic）、ctorinvocation（this(...) / super(...)。new ではない）
-   descriptor: 呼び出し先の宣言の JVM メソッドディスクリプタ（消去形）。コンストラクタ・型を解決できなかったものは空
    lambda: 呼び出し箇所を囲む「合成メソッドにできなかったラムダ」の深さ（合成した本体の中は 0）
    qualifier: 呼び出しを修飾する型（JLS 13.1。CHA の候補を数え始める型）
    recv / args: レシーバ・実引数のノード番号。guard: G 行のガード番号（無ければ -1）

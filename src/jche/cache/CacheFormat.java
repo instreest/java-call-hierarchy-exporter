@@ -201,9 +201,8 @@ import java.util.Set;
  *   O  記号  上書き先のキー(;区切り)                          {@link OverrideFact}。D 行より後
  *   V  typeFqn  fieldName  mods  declType  アノテーション      {@link FieldDeclFact}
  *   C  呼び出し元の記号  呼び出し先の記号  callLine  calleeMods  recvKind  lambdaDepth  qualifier
- *      recv  args  guard  hints  descriptor                  {@link CallEdgeFact} と、その呼び出し箇所の値
- *                                                          （{@link CallSiteValues.Row}）。最後の列は呼び出し先の
- *                                                          メソッドディスクリプタ（JVMS 4.3.3）
+ *      recv  args  guard  hints                              {@link CallEdgeFact} と、その呼び出し箇所の値
+ *                                                          （{@link CallSiteValues.Row}）
  *   U  line  呼び出し元の記号  expr  reason  candidate  recvKind  lambdaDepth  recv  args  guard  hints
  *                                                          {@link UnresolvedCallFact} と、その呼び出し箇所の値。
  *                                                          C 行と U 行はソース上の順のまま混ざって並ぶ
@@ -535,9 +534,12 @@ public final class CacheFormat {
      *       キャストして {@code invokeinterface I.m}）。配列の {@code clone()} は qualifier に配列の型（{@code int[]}）、
      *       ディスクリプタに {@code ()Ljava/lang/Object;} を書く。シグネチャ多相のメソッド（JLS 15.12.3）はディスクリプタを
      *       呼び出し箇所の型で書き、calleeMods に {@code sitedescriptor} を足す（読み手は辺ごとに持つ）</li>
+     *   <li>v51 C 行の最後の列（呼び出し先のメソッドディスクリプタ）と calleeMods の {@code sitedescriptor} をやめた。
+     *       出力の {@code descriptor} 列を取りやめ、読むものが無くなったため。v48 で足した修飾子の語
+     *       （{@code viainterface} / {@code methodref} / {@code ctorinvocation}）と、v49・v50 の qualifier は残る</li>
      * </ul>
      */
-    public static final String VERSION = "jche-cache-v50";
+    public static final String VERSION = "jche-cache-v51";
 
     // 行の種別（各行の先頭1文字）
     public static final char ROW_SOURCES = 'T';

@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** 呼び出し命令（invocation-mode）とディスクリプタ（descriptor）の題材 */
+/** 書いた呼び出し先（invoked-method）と呼び出し命令（invocation-mode）の題材 */
 public class Modes implements Comparable<Modes> {
 
     interface Shape {
@@ -97,12 +97,10 @@ public class Modes implements Comparable<Modes> {
         super.hashCode();                   // super
     }
 
-    /** クラスファイルのメソッド参照が、呼び出し先の宣言のままにならない形 */
-    public Object special(int[] ints, String[][] names, java.lang.invoke.MethodHandle mh) throws Throwable {
-        ints.clone();                       // 配列の clone は配列の型で参照する（[I.clone ()Ljava/lang/Object;）
+    /** 配列の clone() だけは、配列の型で参照する（invokevirtual [I.clone。invoked-method は int[].clone） */
+    public void arrays(int[] ints, String[][] names) {
+        ints.clone();
         names.clone();
-        mh.invokeExact(1, "a");             // シグネチャ多相: 呼び出し箇所の型（式文は void）
-        String s = (String) mh.invoke(names);   // キャストの型が戻り値
-        return mh.invoke();                 // ほかは Object
+        ints.toString();                    // ほかの Object のメソッドは Object.toString
     }
 }

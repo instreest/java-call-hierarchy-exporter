@@ -1,10 +1,10 @@
-﻿caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
-at sample.app.App.main(App.java:6),src/main/java,Service.run,(Ljava/lang/String;)V,invokevirtual,DIRECT,Service.run,RESOLVED:NO_OVERRIDE,,1,App.main,Service.run
-at sample.app.Service.run(Service.java:19),src/main/java,Greeter.of,(Ljava/lang/String;)Lsample/deps/Greeter;,invokestatic,DIRECT,Greeter.of,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,2,App.main,Service.run,Greeter.of
-at sample.app.Service.run(Service.java:20),src/main/java,Formatter.wrap,(Ljava/lang/String;)Ljava/lang/String;,invokevirtual,DIRECT,Formatter.wrap,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,App.main,Service.run,Formatter.wrap
-at sample.app.Service.run(Service.java:20),src/main/java,Greeter.formatter,()Lsample/deps/Formatter;,invokevirtual,DIRECT,Greeter.formatter,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,App.main,Service.run,Greeter.formatter
-at sample.app.Service.run(Service.java:20),src/main/java,Greeter.greet,()Ljava/lang/String;,invokevirtual,DIRECT,Greeter.greet,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,App.main,Service.run,Greeter.greet
-at sample.app.Service.run(Service.java:21),src/main/java,Handler.handle,(Ljava/lang/String;)V,invokeinterface,DIRECT,LogHandler.handle,RESOLVED:DATAFLOW_FIELD,,2,App.main,Service.run,LogHandler.handle
-at sample.app.LogHandler.handle(LogHandler.java:9),src/main/java,Util.count,(Ljava/lang/String;)V,invokestatic,DIRECT,Util.count,RESOLVED:STATIC_BOUND:STATIC,,3,App.main,Service.run,LogHandler.handle,Util.count
-at sample.app.Service.run(Service.java:21),src/main/java,Strings.upper,(Ljava/lang/String;)Ljava/lang/String;,invokestatic,DIRECT,Strings.upper,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,2,App.main,Service.run,Strings.upper
-at sample.app.Service.run(Service.java:22),src/main/java,Util.count,(Ljava/lang/String;)V,invokestatic,DIRECT,Util.count,RESOLVED:STATIC_BOUND:STATIC,,2,App.main,Service.run,Util.count
+﻿caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy
+at sample.app.App.main(App.java:6),src/main/java,Service.run,invokevirtual,DIRECT,Service.run,RESOLVED:NO_OVERRIDE,,1,App.main,Service.run
+at sample.app.Service.run(Service.java:19),src/main/java,Greeter.of,invokestatic,DIRECT,Greeter.of,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,2,App.main,Service.run,Greeter.of
+at sample.app.Service.run(Service.java:20),src/main/java,Formatter.wrap,invokevirtual,DIRECT,Formatter.wrap,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,App.main,Service.run,Formatter.wrap
+at sample.app.Service.run(Service.java:20),src/main/java,Greeter.formatter,invokevirtual,DIRECT,Greeter.formatter,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,App.main,Service.run,Greeter.formatter
+at sample.app.Service.run(Service.java:20),src/main/java,Greeter.greet,invokevirtual,DIRECT,Greeter.greet,RESOLVED:NO_OVERRIDE,[EXTERNAL] no source to follow,2,App.main,Service.run,Greeter.greet
+at sample.app.Service.run(Service.java:21),src/main/java,Handler.handle,invokeinterface,DIRECT,LogHandler.handle,RESOLVED:DATAFLOW_FIELD,,2,App.main,Service.run,LogHandler.handle
+at sample.app.LogHandler.handle(LogHandler.java:9),src/main/java,Util.count,invokestatic,DIRECT,Util.count,RESOLVED:STATIC_BOUND:STATIC,,3,App.main,Service.run,LogHandler.handle,Util.count
+at sample.app.Service.run(Service.java:21),src/main/java,Strings.upper,invokestatic,DIRECT,Strings.upper,RESOLVED:STATIC_BOUND:STATIC,[EXTERNAL] no source to follow,2,App.main,Service.run,Strings.upper
+at sample.app.Service.run(Service.java:22),src/main/java,Util.count,invokestatic,DIRECT,Util.count,RESOLVED:STATIC_BOUND:STATIC,,2,App.main,Service.run,Util.count

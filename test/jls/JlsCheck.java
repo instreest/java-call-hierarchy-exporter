@@ -71,9 +71,9 @@ import java.util.stream.Stream;
  *       ラムダそのものは（囲む本物のメソッド・行）で照合する</li>
  *   <li>呼び出しを修飾する型（JLS 13.1）: invokevirtual / invokeinterface / invokestatic の所有型が、C 行の qualifier
  *       （空なら呼び出し先を宣言した型）と同じであること。CHA の候補はこの型の部分型から引く</li>
- *   <li>呼び出し命令とディスクリプタ: javac が書いた命令（invokestatic / invokespecial / invokevirtual /
- *       invokeinterface、メソッド参照は invokedynamic）とメソッドディスクリプタ（JVMS 4.3.3）が、C 行から導いたもの
- *       （call-hierarchy.csv の invocation-mode / descriptor 列）と同じであること</li>
+ *   <li>呼び出し命令: javac が書いた命令（invokestatic / invokespecial / invokevirtual / invokeinterface、
+ *       メソッド参照は invokedynamic）が、C 行から導いたもの（call-hierarchy.csv の invocation-mode 列）と
+ *       同じであること</li>
  *   <li>ブリッジメソッド: javac が消去後のシグネチャの違う上書きのために作ったブリッジ（JLS 15.12.4.5）には、
  *       対応する O 行があること。親クラスから継承したメソッドがインターフェースのメソッドを実装するためのブリッジ
  *       （{@code class UserRepo extends BaseRepo implements Repo<User>}）なら、ブリッジを置いた型の H 行の
@@ -399,9 +399,9 @@ public final class JlsCheck {
             }
         }
 
-        // --- 呼び出し命令とディスクリプタ（call-hierarchy.csv の invocation-mode / descriptor 列の元） ---
-        // ツールはクラスファイルを読まず、C 行の修飾子（static・super・viainterface・methodref）とディスクリプタから
-        // 命令を導く。javac が実際に書いた命令・ディスクリプタと同じであること
+        // --- 呼び出し命令（call-hierarchy.csv の invocation-mode 列の元） ---
+        // ツールはクラスファイルを読まず、C 行の修飾子（static・super・viainterface・methodref）から
+        // 命令を導く。javac が実際に書いた命令と同じであること
         Map<Edge, Set<String>> toolInvocations = tool.invocations(javacTypes);
         for (Map.Entry<Edge, Set<String>> e : javac.invocations().entrySet()) {
             Set<String> mine = toolInvocations.get(e.getKey());
@@ -413,9 +413,9 @@ public final class JlsCheck {
             // javac はメソッド参照の一部（super::m など）を合成メソッドに訳し、その中から invokespecial などで呼ぶ。
             // ソースに書いてあるのはメソッド参照で、ツールは invokedynamic と書く（合成メソッドの中の命令は訳し方の都合）
             boolean translatedRef = tool.methodRefSites().contains(e.getKey().caller + "@" + e.getKey().line)
-                    && mine.stream().allMatch(m -> m.startsWith("invokedynamic "));
+                    && mine.stream().allMatch(m -> m.equals("invokedynamic"));
             if (!mine.equals(e.getValue()) && !translatedRef) {
-                problems.get(s).add("呼び出し命令かディスクリプタが違う（javac は " + e.getValue() + "、ツールは " + mine
+                problems.get(s).add("呼び出し命令が違う（javac は " + e.getValue() + "、ツールは " + mine
                         + "）: " + e.getKey());
             }
         }
@@ -459,7 +459,7 @@ public final class JlsCheck {
             String s = e.getKey();
             int[] n = counts.getOrDefault(s, new int[6]);
             String summary = String.format(
-                    "型 %d・宣言 %d・呼び出し %d（修飾する型 %d・命令とディスクリプタ %d）・ラムダ %d 件が javac と一致",
+                    "型 %d・宣言 %d・呼び出し %d（修飾する型 %d・命令 %d）・ラムダ %d 件が javac と一致",
                     n[0], n[1], n[2], n[4], n[5], n[3]);
             String id = "javac-" + s.replace('.', '_');
             if (e.getValue().isEmpty()) {
@@ -629,7 +629,7 @@ public final class JlsCheck {
                     case "O" -> t.overrides.put(key(c[2], c[3], c[4]), List.of(c[5].split(";")));
                     case "C" -> t.calls.add(new String[] {
                             key(c[2], c[3], c[4]), key(c[6], c[7], c[8]), c[9], c[10],
-                            c.length > 13 ? c[13] : "", c.length > 18 ? c[18] : ""});
+                            c.length > 13 ? c[13] : ""});
                     case "M" -> t.functionals.add(new String[] {key(c[3], c[4], c[5]), c[1], c[7]});
                     case "F" -> t.fileErrors.put(c[1], Integer.parseInt(c[3]));
                     default -> {
@@ -641,8 +641,8 @@ public final class JlsCheck {
                 if (caller.startsWith("at ") && caller.indexOf('(') > 0) {
                     caller = caller.substring(3, caller.indexOf('('));
                 }
-                t.csv.add(new String[] {caller, row.get(6), row.get(7)});
-                t.paths.add(row.subList(10, row.size()));
+                t.csv.add(new String[] {caller, row.get(5), row.get(6)});
+                t.paths.add(row.subList(9, row.size()));
             }
             for (List<String> row : readCsv(outDir.resolve("methods.csv"))) {
                 t.roles.put(row.get(0), row.get(8));
@@ -750,10 +750,9 @@ public final class JlsCheck {
         }
 
         /**
-         * 呼び出しごとの「命令 ディスクリプタ」。命令は、ツールの出力（invocation-mode 列）と同じ決め方で C 行の
-         * 修飾子から導く（jche.report.InvokedMethod#modeOf）。コンストラクタは除く（クラスファイルのコンストラクタの
-         * 引数には、外側のインスタンス・enum の name/ordinal・取り込んだ変数が足され、ソースからは決まらないので、
-         * ツールはディスクリプタを持たない）。呼び出し先がソースの型（javac が作った型）のものだけ
+         * 呼び出しごとの命令。ツールの出力（invocation-mode 列）と同じ決め方で C 行の修飾子から導く
+         * （jche.report.InvokedMethod#modeOf）。コンストラクタは除く（どれも invokespecial で、行にもならない）。
+         * 呼び出し先がソースの型（javac が作った型）のものだけ
          */
         Map<Edge, Set<String>> invocations(Set<String> sourceTypes) {
             Map<String, Set<String>> parents = lambdaParents();
@@ -776,7 +775,7 @@ public final class JlsCheck {
                 }
                 for (String root : roots(c[0], parents)) {
                     out.computeIfAbsent(new Edge(root, Integer.parseInt(c[2]), c[1]), k -> new TreeSet<>())
-                            .add(mode + " " + c[5]);
+                            .add(mode);
                 }
             }
             return out;
@@ -1321,7 +1320,7 @@ public final class JlsCheck {
             return out;
         }
 
-        /** 呼び出しごとの「命令 ディスクリプタ」。コンストラクタは除く（ツールがディスクリプタを持たない） */
+        /** 呼び出しごとの命令。コンストラクタは除く */
         Map<Edge, Set<String>> invocations() {
             Map<Method, Set<Method>> parents = lambdaParents();
             Map<Edge, Set<String>> out = new HashMap<>();
@@ -1331,7 +1330,7 @@ public final class JlsCheck {
                 }
                 for (String root : roots(s.caller, parents)) {
                     out.computeIfAbsent(new Edge(root, s.line, s.callee.key()), k -> new TreeSet<>())
-                            .add(s.invocation);
+                            .add(s.invocation.substring(0, s.invocation.indexOf(' ')));
                 }
             }
             return out;

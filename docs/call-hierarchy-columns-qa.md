@@ -6,7 +6,7 @@
 [prompt-B-detailed.md](prompt-B-detailed.md) 4.1（列の仕様）。
 
 > **その後の変更**: 列は [call-hierarchy-semantic-columns-qa.md](call-hierarchy-semantic-columns-qa.md) で意味論の範疇ごとに組み替えた。
-> ヘッダーは `caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
+> ヘッダーは `caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
 > `callee` 列は `implementation` に名前が変わり（中身は同じ）、注記は `call-hierarchy` の末尾から固定列 `note` に移った。
 > 下の Q&A の「注記は階層の末尾」「`callee` の隣」は当時の列での話として読む。固定列を `call-hierarchy` の左に入れる決まり（Q1）は今も有効。
 

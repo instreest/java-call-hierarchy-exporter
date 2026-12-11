@@ -11,9 +11,9 @@
 > `callee` 列についての判断（Q1・Q2）は今も有効。
 >
 > **その後の変更**: 列は [call-hierarchy-semantic-columns-qa.md](call-hierarchy-semantic-columns-qa.md) で意味論の範疇ごとに組み替えた。
-> ヘッダーは `caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
+> ヘッダーは `caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
 > `callee` 列は `implementation` に名前が変わり（中身は同じ）、注記は `call-hierarchy` の末尾から固定列 `note` に移った。
-> 引数型を付けない判断は `implementation` 列にそのまま引き継いだ。書いた呼び出し先のオーバーロードは、新しい `descriptor` 列で見分けられる。
+> 引数型を付けない判断は `implementation` 列にそのまま引き継いだ。オーバーロードを見分ける列（JVM のディスクリプタの `descriptor`）は一度足したが、長くなるので取りやめた。
 
 ## 結論
 

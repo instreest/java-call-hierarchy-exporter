@@ -21,8 +21,8 @@
 文章で書けます。ツールはこのライブラリ呼び出し規則を持ち、jar の中を読まずに `start` の先へ辺を張ります。
 
 ```csv
-at fx.lambda.Starter.viaThread(Starter.java:20),src,Thread.start,()V,invokevirtual,CALLBACK,Starter.Job.run,RESOLVED:CALLBACK,[RESOLVED:CALLBACK] rule: Thread#start() calls run(),1,Starter.viaThread,Starter.Job.run
-at fx.lambda.Starter$Job.run(Starter.java:50),src,Dao.findById,(J)Ljava/lang/Object;,invokeinterface,DIRECT,OrderDaoImpl.findById,UNEXPANDED:CHA,[UNEXPANDED:CHA] 2 candidates: field,2,Starter.viaThread,Starter.Job.run,OrderDaoImpl.findById
+at fx.lambda.Starter.viaThread(Starter.java:20),src,Thread.start,invokevirtual,CALLBACK,Starter.Job.run,RESOLVED:CALLBACK,[RESOLVED:CALLBACK] rule: Thread#start() calls run(),1,Starter.viaThread,Starter.Job.run
+at fx.lambda.Starter$Job.run(Starter.java:50),src,Dao.findById,invokeinterface,DIRECT,OrderDaoImpl.findById,UNEXPANDED:CHA,[UNEXPANDED:CHA] 2 candidates: field,2,Starter.viaThread,Starter.Job.run,OrderDaoImpl.findById
 ```
 
 `caller` 列は `start()` を呼んでいる行、`invoked-method` 列は書いてある呼び出し（`Thread.start`）、`implementation` 列は呼び戻される側で、

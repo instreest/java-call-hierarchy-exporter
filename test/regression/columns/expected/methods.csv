@@ -23,7 +23,7 @@ Modes.hidden(),col.Modes,C,src/main/java/col/Modes.java,56,1,1,0,LEAF,1,0,,1,
 Modes.Kit.util(),col.Modes.Kit,C,src/main/java/col/Modes.java,60,1,1,0,LEAF,1,0,,1,
 Modes.compareTo(Modes),col.Modes,C,src/main/java/col/Modes.java,68,1,4,0,LEAF,1,0,,1,
 "Modes.all(Shape,Square,List,Comparable)",col.Modes,C,src/main/java/col/Modes.java,72,1,0,26,ENTRY_CANDIDATE,1,4,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference;[CANDIDATE:CHA] parameter (passed in from outside the method),0,[NOT_REACHED] no caller row was emitted
-"Modes.special(int[],String[][],MethodHandle)",col.Modes,C,src/main/java/col/Modes.java,101,1,0,5,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
+"Modes.arrays(int[],String[][])",col.Modes,C,src/main/java/col/Modes.java,101,1,0,3,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
 ThisType.direct(),col.ThisType,C,src/main/java/col/ThisType.java,7,1,0,2,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
 ThisType.viaSuper(),col.ThisType,C,src/main/java/col/ThisType.java,12,1,0,2,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
 ThisType.viaParam(),col.ThisType,C,src/main/java/col/ThisType.java,18,1,0,4,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted

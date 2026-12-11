@@ -12,7 +12,7 @@
 > 列の値もそのタグをそのまま使っている。
 >
 > **その後の変更**: 列は [call-hierarchy-semantic-columns-qa.md](call-hierarchy-semantic-columns-qa.md) で意味論の範疇ごとに組み替えた。
-> ヘッダーは `caller,location,invoked-method,descriptor,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
+> ヘッダーは `caller,location,invoked-method,invocation-mode,edge-kind,implementation,resolved-by,note,depth,call-hierarchy`。
 > `callee` 列は `implementation` に名前が変わり（中身は同じ）、注記は `call-hierarchy` の末尾から固定列 `note` に移った。
 > タグと文言は変えていない。
 
