@@ -6043,6 +6043,48 @@ edit_cj_anon_shape() {
 }
 case_of "jar の無名クラスの形が変わる" edit_cj_anon_shape yes setup_class_jar_anon
 class_jar_parsed 1 "解析し直したのは、無名クラスを囲む B を使う UseB だけ"
+
+# --- 変わった jar に触れていたファイルからの連鎖（BlockWriter#libraryDriven）---
+# jar の変化で解析し直したファイルの型は、変わった jar の型を継承しているときだけ変わった型にする。
+# cj.Holder は A を本体の中でだけ使い、cj.UseHolder は Holder だけを使う。cj.Field は A を宣言（フィールドの型）に使い、
+# cj.UseField は Field のフィールド越しに A のメソッドを呼ぶ（UseField の I 行には式の型として A も載る）
+setup_class_jar_users() {
+    setup_class_jar
+    printf 'package cj;\npublic class Holder { public void run() { org.lib.a.A.foo("x"); } }\n' | jfile cj/Holder.java
+    printf 'package cj;\npublic class UseHolder { void go(Holder h) { h.run(); } }\n' | jfile cj/UseHolder.java
+    printf 'package cj;\npublic class Field { public org.lib.a.A a; }\n' | jfile cj/Field.java
+    printf 'package cj;\npublic class UseField { void go(Field f) { f.a.foo("x"); } }\n' | jfile cj/UseField.java
+    printf 'package cj;\npublic class UseFieldOnly { Field f; }\n' | jfile cj/UseFieldOnly.java
+}
+case_of "jar の型を本体でだけ使うファイルからは連鎖しない" edit_cj_overload yes setup_class_jar_users
+class_jar_parsed 4 "解析し直したのは A を使う UseA・Holder・Field・UseField だけ（Holder・Field だけを使うファイルは再利用）"
+
+# 無名クラスだけが変わった jar の型を継承している。囲む型（Anon）は継承していないので、Anon だけを使う UseAnon は再利用する
+setup_class_jar_anon_user() {
+    setup_class_jar
+    printf 'package cj;\npublic class Anon { public Object make() { return new org.lib.c.Base() { }; } }\n' | jfile cj/Anon.java
+    printf 'package cj;\npublic class UseAnon { void go(Anon a) { a.make(); } }\n' | jfile cj/UseAnon.java
+}
+case_of "無名クラスだけが変わった jar の型を継承する" edit_cj_parent yes setup_class_jar_anon_user
+class_jar_parsed 4 "解析し直したのは UseSub・Mine・UseMine と、無名クラスが Base を継ぐ Anon だけ"
+
+# ソースの型を 2 段はさんで jar の型を継承する（Mine2 extends Mine extends jar の Sub extends Base）。
+# Mine が変わった型になると、部分型の Mine2 も変わった型になり、Mine2 だけを使う UseMine2 に届く
+setup_class_jar_deep() {
+    setup_class_jar
+    printf 'package cj;\npublic class Mine2 extends Mine { public void m(Object o) { } }\n' | jfile cj/Mine2.java
+    printf 'package cj;\npublic class UseMine2 { void go(Mine2 m) { m.m("x"); } }\n' | jfile cj/UseMine2.java
+}
+case_of "ソースの型をはさんで jar の親を継承する型を使うファイル" edit_cj_parent yes setup_class_jar_deep
+class_jar_parsed 5 "解析し直したのは UseSub・Mine・UseMine・Mine2・UseMine2"
+
+# jar の型を親に持つ型のファイルで、その jar からクラスを消す（型解決に失敗するようになる）。必ず連鎖させる
+edit_cj_remove_base() {
+    rm jarsrc/cj/org/lib/c/Base.java jarsrc/cj/org/lib/c/Sub.java
+    lib_jar cj
+}
+case_of "継承していた jar の型が無くなる" edit_cj_remove_base yes setup_class_jar
+class_jar_parsed 3 "解析し直したのは、Sub を使う UseSub・Mine と、Mine を使う UseMine"
 fi   # -- 依存 jar をクラスごとに比べる（型索引）
 
 # --- 型解決の状態の記録（F 行の解決状態と X 行。jche.cache.FileAnalysis#resolutionFailed・jche.cache.ResolutionFailure） ---

@@ -382,7 +382,7 @@ final class StaleTypes {
 
     /**
      * I 行が変わった jar のパッケージか、中身の変わった jar の型に触れるか。{@link #touches} の jar の側で、ソースの
-     * 変化に触れるかとは別に見る（解析し直したときに連鎖させるか。{@link BlockWriter#jarDriven}）
+     * 変化に触れるかとは別に見る（解析し直したときに連鎖させるかの判定に使う。{@link BlockWriter#libraryDriven}）
      */
     boolean touchesLibrary(String depsCsv, String ownPackage) {
         return touchesPackages(depsCsv, ownPackage, libraryPackages, libraryPrefixes)
@@ -428,8 +428,44 @@ final class StaleTypes {
     }
 
     /**
+     * 型が、変わった jar の型か、変わった jar のパッケージの型を<b>継承しているか</b>（H 行の親型・親クラスの連鎖・
+     * jar の型の推移的な親型のどれかが当たるか。{@link BlockWriter#libraryDriven}）。
+     *
+     * <p>jar の変化で解析し直したファイルの型を使う側（その型だけを I 行に持つファイル）の事実が変わるのは、
+     * その型の宣言が変わったとき（宣言の指紋。{@link ReanalysisCascade#WHEN_DECLARATIONS_CHANGED}）と、その型が jar の
+     * 親から継承するものが変わったときだけである（docs/cache-unification-qa.md の Q84 の {@code Sub extends l1.Mid}、
+     * {@code Mid extends l2.Top}）。継承するものが変わるなら、親を辿った先のどれかのクラスの形（親の一覧を含む）が
+     * 変わっているか、クラスの名前が増えた・減ったパッケージにあるので、H 行の名前と照らせば分かる。
+     * 本体の中でだけ jar の型を使っているファイルは当たらない。
+     *
+     * <p>自分のパッケージでは当てない（{@link #touchesLibrary} との違い）。同じパッケージに足された jar の型が宣言の
+     * 名前を隠したなら、宣言の指紋が変わる
+     */
+    boolean inheritsChangedLibrary(TypeFact t) {
+        if (libraryPackages.isEmpty() && libraryTypes.isEmpty()) {
+            return false;
+        }
+        StringBuilder names = new StringBuilder();
+        for (String s : t.superTypes()) {
+            names.append(s).append(',');
+        }
+        for (String s : t.superclasses()) {
+            names.append(s).append(',');
+        }
+        for (String pair : t.binarySupertypes()) {
+            // 「jar の型>親型」。どちらの側も、この型から親を辿って着く jar の型
+            names.append(pair.replace('>', ',')).append(',');
+        }
+        String csv = names.toString();
+        return touchesPackages(csv, NO_PACKAGE, libraryPackages, libraryPrefixes) || touchesLibraryType(csv);
+    }
+
+    /** どのパッケージとも一致しない、自分のパッケージの代わり（{@link #inheritsChangedLibrary}） */
+    private static final String NO_PACKAGE = "\u0000";
+
+    /**
      * I 行が中身の分からないパッケージ（{@link #opaquePackages}）に触れるか。触れていたブロックは、変わった jar に
-     * 触れていたブロックと同じく、解析し直したら宣言する型を変わった型にする（{@link BlockWriter#jarDriven}）
+     * 触れていたブロックは、解析し直したら宣言する型を必ず変わった型にする（{@link BlockWriter#jarDriven}）
      */
     boolean touchesOpaque(String depsCsv, String ownPackage) {
         return touchesPackages(depsCsv, ownPackage, opaquePackages, opaquePrefixes);

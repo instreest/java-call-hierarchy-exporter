@@ -93,12 +93,24 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     /** 解析した理由。集計の内訳にだけ使う（UNTOUCHED は「自分が変わった・新規」。連鎖の判定には使わない） */
     ReanalysisReason countAs = ReanalysisReason.UNTOUCHED;
     /**
-     * 旧キャッシュの I 行が、変わった jar のパッケージか中身の分からないパッケージ
-     * （{@link StaleTypes#addOpaque}。解析に失敗したファイルの）に触れていたファイル（相対パス）。
-     * どの理由で選ばれたか（{@link #countAs}）に依らず、解析し直したら宣言する型を「変わった型」に加える（Q84）。
+     * 解析し直したら、宣言する型を必ず「変わった型」に加えるファイル（相対パス）。旧キャッシュの I 行が中身の分からない
+     * パッケージ（{@link StaleTypes#addOpaque}。解析に失敗したファイルの）に触れていたファイルと、型解決に失敗していて
+     * 変わった jar に触れていたファイル。どの理由で選ばれたか（{@link #countAs}）に依らない（Q84）。
      * 理由で決めると、同じファイルがソースの変化にも触れていたときに連鎖を落とす（Q89）
      */
     final Set<String> jarDriven = new HashSet<>();
+    /**
+     * 旧キャッシュの I 行が、変わった jar の型かパッケージに触れていた、型解決に失敗していなかったファイル（相対パス。
+     * {@link #jarDriven} に入れたものは除く）。解析し直したら、宣言する型のうち<b>変わった jar の型を継承しているもの</b>
+     * （{@link StaleTypes#inheritsChangedLibrary}）があるときだけ、宣言する型を「変わった型」に加える。
+     *
+     * <p>以前は {@link #jarDriven} と同じく必ず加えていた（Q84。jar の親の親から継承したものは宣言の指紋に入らない）。
+     * 継承したものが変わるのは、H 行に載っている jar の祖先のどれかが変わったときだけなので、それを直接見る。
+     * jar の型を本体の中でだけ使うファイル（宣言も祖先も変わらない）からは連鎖しない。解析し直した結果が型解決に
+     * 失敗しているときは、祖先が H 行に載っていないことがあるので必ず加える。無名クラス・ローカルクラスだけが
+     * 継承しているときは、その型だけを加える（ほかのファイルからは名前にできない）
+     */
+    final Set<String> libraryDriven = new HashSet<>();
     private long done;
 
     BlockWriter(BufferedWriter cacheOut, CachePhaseResult result, Progress progress,
@@ -159,9 +171,10 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
 
     /**
      * 解析したファイルが宣言する型を「変わった型」に加えるか。
-     * パス4 では、旧キャッシュでそのファイルが変わった jar のパッケージに触れていたとき（{@link #jarDriven}）と、
+     * パス4 では、必ず連鎖させるファイル（{@link #jarDriven}）と、
      * sealed な型かアノテーション型を宣言しているとき（{@link FileAnalysis#cascadesWhenReanalysed}）と、
-     * 自分の宣言の指紋が旧キャッシュと違うときだけ加える。
+     * 自分の宣言の指紋が旧キャッシュと違うときだけ加える（変わった jar に触れていたファイルは、これとは別に
+     * {@link #inheritsChangedLibrary(SourceFile, FileAnalysis)} でも見る）。
      * このファイルの旧キャッシュと解析結果だけで決まり、ほかのファイルをどの順に解析し直したか
      * （「変わった型」がその時点で何を含むか）にも、どの理由で選ばれたかにも依らない
      */
@@ -169,6 +182,25 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
         return cascade == ReanalysisCascade.ALWAYS || jarDriven.contains(file.relativePath())
                 || fa.cascadesWhenReanalysed
                 || !oldDeclarations.getOrDefault(file.relativePath(), "").equals(declarationsDigestOf(fa));
+    }
+
+    /**
+     * 変わった jar に触れていたファイル（{@link #libraryDriven}）の、宣言する型すべてを「変わった型」に加えるか。
+     * 型解決に失敗しているか、名前のある型（無名クラス・ローカルクラス以外）のどれかが変わった jar の型を継承していれば加える
+     */
+    private boolean inheritsChangedLibrary(SourceFile file, FileAnalysis fa) {
+        if (!libraryDriven.contains(file.relativePath())) {
+            return false;
+        }
+        if (fa.resolutionFailed()) {
+            return true;
+        }
+        for (TypeFact t : fa.types) {
+            if (!isLocalOrAnonymous(t.typeFqn()) && stale.inheritsChangedLibrary(t)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -202,7 +234,16 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
                 hierarchyChanged = file.relativePath();
             }
         }
-        if (stale != null && shouldCascade(file, fa)) {
+        boolean all = stale != null && (shouldCascade(file, fa) || inheritsChangedLibrary(file, fa));
+        if (stale != null && !all && libraryDriven.contains(file.relativePath())) {
+            // 変わった jar の型を継承しているのは無名クラス・ローカルクラスだけ（か、どれも継承していない）
+            for (TypeFact t : fa.types) {
+                if (stale.inheritsChangedLibrary(t)) {
+                    stale.add(t.typeFqn(), t.pkg());
+                }
+            }
+        }
+        if (all) {
             for (TypeFact t : fa.types) {
                 if (cascade == ReanalysisCascade.ALWAYS && countAs == ReanalysisReason.UNTOUCHED) {
                     // ファイル自身が変わった・増えた。新しい型かも見る（jar の追加で解析し直すファイルは

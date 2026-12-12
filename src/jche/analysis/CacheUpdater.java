@@ -206,10 +206,12 @@ import jche.util.Warnings;
  * {@link jche.cache.FileAnalysis#declarationKeys} と TypeContextTracker#recordDeclarations）を
  * 書き、パス4 で解析し直した結果がこれと違えば、そのファイルが宣言する型も「変わった型」に加えてパス3からやり直す
  * （docs/cache-unification-qa.md の Q83）。継承したものは入れない（親の変化は「親型の連鎖」で届く）。
- * 旧キャッシュの I 行（か解決できなかった名前）が変わった jar のパッケージ（か、解析に失敗したファイルの中身の分からない
- * パッケージ）に触れていたファイルの型は、指紋に関わらず、
+ * 旧キャッシュの I 行が変わった jar の型かパッケージに触れていたファイルは、解析し直した型が変わった jar の型を
+ * 継承していれば（H 行の jar の祖先が、変わった jar の型かクラスの名前が増減したパッケージの型。
+ * {@link StaleTypes#inheritsChangedLibrary}）、指紋に関わらず、
  * どの理由で選ばれたか（ソースの変化にも触れていた・名前が当たった・同じ名前のファイルの組）にも関わらず
- * 「変わった型」に加える（jar の親の親から継承したものは指紋にも H 行にも現れない。Q84・Q89）。
+ * 「変わった型」に加える（jar の親の親から継承したものは指紋に入らない。Q84・Q89・Q144）。型解決に失敗していた・
+ * しているファイルと、解析に失敗したファイルの中身の分からないパッケージに触れていたファイルの型は、必ず加える。
  * sealed な型かアノテーション型を宣言するファイルも、解析し直したら指紋に関わらず「変わった型」に加える。使う側の
  * 事実（switch の網羅性・キャストと instanceof・注釈を付けられる場所と繰り返し）は、許した部分型（入れ子の sealed の
  * 先まで）の宣言やメタ注釈の解決先・{@code @Repeatable} の入れ物の型に依るが、それらの名前を書いているのは宣言した
@@ -1695,7 +1697,7 @@ public final class CacheUpdater {
             }
             // 型解決に失敗していたブロックは、名前を照合せず必ず解析し直す（クラスの説明「型解決に失敗していたファイル」）。
             // 無い型・見えない型の名前は依存（I 行の型）に残らないので、依存では見つけられない。ここに来るのは何かが
-            // 変わった実行だけ（isEmpty なら上で返している）。連鎖させるか（jarDriven）は I 行から決める（下の select）
+            // 変わった実行だけ（isEmpty なら上で返している）。連鎖させるか（jarDriven・libraryDriven）は I 行から決める（下の select）
             for (int i = old.unresolvedTypes.nextSetBit(0); i >= 0; i = old.unresolvedTypes.nextSetBit(i + 1)) {
                 if (valid.remove(old.paths[i])) {
                     (stale.hasSourceChanges() ? dependents : libraryDependents).add(old.paths[i]);
@@ -1705,9 +1707,13 @@ public final class CacheUpdater {
                 String rel = old.paths[index];
                 // jar（か中身の分からないパッケージ）に触れていたかは、ほかの理由で選ばれた（名前が当たった・ソースの変化にも
                 // 触れた・同じ名前のファイルの組として引き込まれた）ファイルでも見る。連鎖は選ばれた理由ではなくこれで決める（Q89）
-                if (stale.touchesLibrary(depsCsv, old.packages[index])
-                        || stale.touchesOpaque(depsCsv, old.packages[index])) {
+                // 変わった jar に触れていただけのファイルは、解析し直した型が変わった jar の型を継承しているときだけ連鎖させる
+                // （BlockWriter#libraryDriven）。中身の分からないパッケージに触れていたファイルと、型解決に失敗していた
+                // ファイルは、今までどおり必ず連鎖させる
+                if (stale.touchesOpaque(depsCsv, old.packages[index])) {
                     writer.jarDriven.add(rel);
+                } else if (stale.touchesLibrary(depsCsv, old.packages[index])) {
+                    (old.unresolvedTypes.get(index) ? writer.jarDriven : writer.libraryDriven).add(rel);
                 }
                 if (!valid.contains(rel)) {
                     return;   // すでに再解析に回した
