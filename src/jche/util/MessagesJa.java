@@ -475,7 +475,7 @@ final class MessagesJa {
         return new String[] {
             "analysis.javaFileCount", "Javaファイル数: {0}",
             "analysis.progress.parse", "ソース解析",
-            "analysis.libraryChanged", "[cache] 依存jarの変更を検知: {0}。それらのパッケージを参照するファイルと、型解決に失敗していたファイルを解析し直します",
+            "analysis.libraryChanged", "[cache] 依存jarの変更を検知: {0}。それらのパッケージ・型を参照するファイルと、型解決に失敗していたファイルを解析し直します",
             "analysis.syntaxError", "構文エラーのため本体を読めませんでした: {0}（エラー {1} 件。このファイルの呼び出しは出力に出ません）",
             "analysis.fileFailed", "解析失敗（スキップ）: {0} ({1})",
             "analysis.tooDeep", "式の入れ子が深すぎて Java のパーサのスタックが溢れました（数千段つないだメソッド呼び出しなど）。このファイルの呼び出しは出力に出ません。式を分けるか、スレッドのスタックを大きくして解析してください（例: JDK_JAVA_OPTIONS=-Xss16m）",
@@ -496,7 +496,6 @@ final class MessagesJa {
             "analysis.resume.librariesChanged", "[cache] 中断した前回の実行から依存jarが変わっているため引き継ぎません: {0}",
             "analysis.cache.truncated", "[cache] 既存キャッシュが途中で切れているため破棄して全件解析します（ファイル {0} 件ぶんを読みましたが、最後まで書き終えた印がありません）",
             "analysis.cache.damagedBlocks", "[cache] キャッシュの {0} ブロックが検査値と合わないため再利用しません（それらのファイルは解析し直します）",
-            "analysis.cache.hierarchyChanged", "[cache] {0} の型階層がキャッシュと違うため、差分更新をやめて残りの {1} ファイルを解析し直します（階層の変化の影響先は依存からは確実に決められないので、安全網として全件にします）",
             "analysis.cache.legacyDeleted", "[cache] 以前の版が残した {0} を消しました（キャッシュは 1 ファイルになりました）",
             "analysis.cache.legacyNotDeleted", "[cache] 以前の版が残した {0} を消せません（もう使わないので手で消して構いません）: {1}",
             "analysis.cache.unchanged", "[cache] 何も変わっていないため、キャッシュはそのまま使います",
@@ -527,7 +526,8 @@ final class MessagesJa {
             "analysis.packageMismatch", "{0} はパッケージ {1} を宣言していますが、フォルダから決まるパッケージは {2} です。このようなファイルの型は、ほかのファイルと一緒に解析したときにしか Java のパーサに見つけられないので、その型の呼び出しが出力に出ないことも、同じ名前の別の型に解決されることもあり、実行によって（たとえば全件解析と差分更新とで）結果が変わりえます。ファイルをパッケージのフォルダへ移してください。多くのファイルが挙がるなら、source.folders が 1 段ずれています（src/main/java のつもりで src を書いた、など）。source.folders を直してください",
             "analysis.packageMismatch.more", "ほかにもパッケージの宣言がフォルダと合わないファイルがあります（全 {1} 件のうち、先頭の {0} 件だけを挙げました）",
             "analysis.packageMismatch.default", "（既定のパッケージ）",
-            "analysis.libraryDiff", "追加={0} 変更={1} 削除={2} 並び替え={3}（影響するパッケージ {4} 件）",
+            "analysis.libraryDiff", "追加={0} 変更={1} 削除={2} 並び替え={3}（影響するパッケージ {4} 件、型 {5} 件）",
+            "analysis.libraryIndexNotWritten", "依存jarの型索引 {0} を書けませんでした（次に依存jarが変わったとき、その jar のパッケージすべてを解析し直します。結果は変わりません）: {1}",
             "analysis.libraryUnreadable", "依存jarを読み取れません（毎回「変わった」とみなします）: {0} ({1})",
             "analysis.libraryStaleInProcess", "依存jar {0} が、このプロセスが前の中身を開いたまま、同じ更新時刻で上書きされました。Java のパーサが前の中身を読み続けるかもしれません。解析サーバー（または IDE）を起動し直してから解析し直してください（この実行で解析したファイルは次の実行で解析し直します）",
         };

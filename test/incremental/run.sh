@@ -264,12 +264,12 @@ blocks_sorted() {   # $1=キャッシュ  $2=外す行種別（grep -E の文字
 }
 normalized() { blocks_sorted "$1" ""; }
 
-# F 行のエラー数（と、それを含む検査値）を伏せたもの。依存 jar に無いクラスで JDT が打ち切る題材では、見つからない
+# F 行のエラー数（と、それで決まる解決状態・それらを含む検査値）を伏せたもの。依存 jar に無いクラスで JDT が打ち切る題材では、見つからない
 # クラスのエラーが 1 回の JDT の呼び出しで最初に出会ったファイルにだけ付くので、エラー数はバッチの組み方で移る
 # （docs/cache-unification-qa.md の Q129 の (b)）。型解決に失敗していたブロックは差分更新で必ず解析し直す（Q131）ので、
 # 全件解析と別の組で解析したそれらのブロックのエラー数は一致しない。事実（ほかの行）は一致しなければならない
 normalized_noerr() {
-    awk -F'\t' -v OFS='\t' 'substr($0, 1, 1) == "F" { $4 = "?"; $8 = "?" } { print }' "$1" > "$1.noerr"
+    awk -F'\t' -v OFS='\t' 'substr($0, 1, 1) == "F" { $4 = "?"; $8 = "?"; $9 = "?" } { print }' "$1" > "$1.noerr"
     blocks_sorted "$1.noerr" ""
 }
 
@@ -281,16 +281,16 @@ normalized_facts() { blocks_sorted "$1" "FT"; }
 # 行頭が既知の種別で、F 行の直後が必ず I 行であること。
 # 値に紛れ込んだタブ・改行で行が割れると、ここで引っかかる。
 # ブロックの中の行の並び（CacheFormat の「行の種別と列」の順。読み手がこの並びに依存している）:
-#   F, I, S*, N*, G*, R*, H*, D*, O*, V*, C と U（ソース上の順で混ざる）, M*, A*, K*, J*
+#   F, I, X*, S*, N*, G*, R*, H*, D*, O*, V*, C と U（ソース上の順で混ざる）, M*, A*, K*, J*
 # ある種別の行が、それより後ろに並ぶべき種別の行より後に出てこないこと。L・T 行はブロックより前、Z 行は最後
 check_rows() {   # $1=キャッシュ  $2=ラベル
     local bad
-    bad=$(awk 'BEGIN { split("F I S N G R H D O V C M A K J", order, " ")
+    bad=$(awk 'BEGIN { split("F I X S N G R H D O V C M A K J", order, " ")
                        for (i in order) rank[order[i]] = i + 0   # 添字は文字列なので数に直す
                        rank["U"] = rank["C"] }
                NR == 1 { next }
                { kind = substr($0, 1, 1) }
-               { if (index("TLFISNGRHDOVCUMAKJZ", kind) == 0) { print NR": 未知の行種別: "$0; next } }
+               { if (index("TLFIXSNGRHDOVCUMAKJZ", kind) == 0) { print NR": 未知の行種別: "$0; next } }
                prev == "F" && kind != "I" { print NR": F 行の次が I 行ではありません: "$0 }
                ended { print NR": Z 行（最終行）の後に行があります: "$0 }
                kind == "Z" { ended = 1 }
@@ -896,8 +896,8 @@ fi   # -- I 行に載らない依存（部分型のパスの並び・式の型�
 if section "I 行に載らない依存（新しい型と型階層・Doma・親の付け替え）"; then
 # 型解決に失敗しているブロック（Fail・Caller2）は、何かが変わった実行では名前を照合せず必ず解析し直す。
 # 新しいトップレベルの型（Foo2）ができたパッケージ（ntn）のブロックは、I 行に何かあれば解析し直す（名前の隠蔽。
-# どの名前が隠されるかは見ない）。入れ子の型を足すと型階層（H 行）が変わるので、残りをすべて解析し直す（安全網）。
-# 無名クラスは階層に数えない（docs/cache-unification-qa.md の Q131）
+# どの名前が隠されるかは見ない）。入れ子の型を足して型階層（H 行）が変わっても、全件解析には切り替えない
+# （docs/cache-unification-qa.md の Q145。以前は安全網として残りをすべて解析し直していた。Q131）
 setup_new_type_names() {
     jfile ntn/Fail.java <<'EOF'
 package ntn;
@@ -931,13 +931,12 @@ public class Main {
 }
 EOF
 }
-case_of "無名クラス・入れ子の型を足す（型階層が変わったので残りをすべて解析し直す）" \
+case_of "無名クラス・入れ子の型を足す（型階層が変わっても全件にしない）" \
     edit_new_type_anon yes setup_new_type_names
-ntn_total=$(find work/src -name '*.java' | wc -l)
-if [ "$INC_PARSED" = "$ntn_total" ] && grep -q -F "type hierarchy" inc.log; then
-    echo "  OK   入れ子の型を足したので全件（$ntn_total 件）を解析し直した（新規解析=$INC_PARSED）"
+if [ "$INC_PARSED" = 3 ]; then
+    echo "  OK   解析し直したのは書き換えた Main と、失敗している Fail・Caller2 の 3 件（新規解析=$INC_PARSED）"
 else
-    echo "  NG   入れ子の型を足したのに全件になっていません（新規解析=$INC_PARSED。期待は $ntn_total）"; fail=1
+    echo "  NG   入れ子の型を足しただけで、ほかのブロックも解析し直しています（新規解析=$INC_PARSED。期待は 3）"; fail=1
 fi
 edit_new_type_anon_only() {
     jfile ntn/Main.java <<'EOF'
@@ -971,9 +970,6 @@ if [ "$INC_PARSED" = 4 ]; then
     echo "  OK   解析し直したのは足した Foo2 と、同じパッケージの Main と、失敗している Fail・Caller2 の 4 件（新規解析=$INC_PARSED）"
 else
     echo "  NG   新しい型のパッケージの外のブロックも解析し直しています（新規解析=$INC_PARSED。期待は 4）"; fail=1
-fi
-if grep -q -F "type hierarchy" inc.log; then
-    echo "  NG   新しいファイルを足しただけで、型階層が変わったとして全件解析に切り替わっています"; fail=1
 fi
 
 # Doma のように、生成される実装（UserDaoImpl）をソースが名指さないフレームワークでは、生成物が無くても
@@ -1031,7 +1027,9 @@ else
     echo "  NG   @Dao の呼び出しに「実装は生成される（Doma）」の注記がありません"; fail=1
 fi
 
-# 親を付け替える（型階層が変わる）と、差分更新をやめて残りをすべて解析し直す（安全網。docs/cache-unification-qa.md の Q131）
+# 親を付け替える（型階層が変わる）。全件解析には切り替えず、付け替えた型とその部分型を使うファイルだけを解析し直す
+# （docs/cache-unification-qa.md の Q145）。C の親を P から Q に変えると、C・C の部分型 D・それらを使う UseC・UseD の
+# 呼び出し先（c.m() は P#m から Q#m へ）が変わる。P・Q だけを使う UseP は解析し直さない
 setup_hierarchy_net() {
     jfile hn/P.java <<'EOF'
 package hn;
@@ -1045,16 +1043,68 @@ EOF
 package hn;
 public class C extends P { }
 EOF
+    jfile hn/D.java <<'EOF'
+package hn;
+public class D extends C { }
+EOF
+    jfile hn/UseC.java <<'EOF'
+package hn;
+public class UseC { void go(C c) { c.m(); } }
+EOF
+    jfile hn/UseD.java <<'EOF'
+package hn;
+public class UseD { void go(D d) { d.m(); } }
+EOF
+    jfile hn/UseP.java <<'EOF'
+package hn;
+public class UseP { void go(P p, Q q) { p.m(); q.m(); } }
+EOF
 }
 edit_hierarchy_net() {
     sed -i 's/public class C extends P/public class C extends Q/' work/src/hn/C.java
 }
-case_of "親を付け替える（型階層が変わったので残りをすべて解析し直す）" edit_hierarchy_net yes setup_hierarchy_net
-hn_total=$(find work/src -name '*.java' | wc -l)
-if [ "$INC_PARSED" = "$hn_total" ] && grep -q -F "type hierarchy" inc.log; then
-    echo "  OK   親を付け替えたので全件（$hn_total 件）を解析し直した（新規解析=$INC_PARSED）"
+case_of "親を付け替える（型階層が変わっても全件にしない）" edit_hierarchy_net yes setup_hierarchy_net
+if [ "$INC_PARSED" = 4 ]; then
+    echo "  OK   解析し直したのは付け替えた C と、部分型の D、それらを使う UseC・UseD の 4 件（新規解析=$INC_PARSED）"
 else
-    echo "  NG   親を付け替えたのに全件になっていません（新規解析=$INC_PARSED。期待は $hn_total）"; fail=1
+    echo "  NG   親を付け替えたときの解析し直しが 4 件ではありません（新規解析=$INC_PARSED）"; fail=1
+fi
+
+# 中間のインターフェースを足す（I を J の子にする）。I を実装する型とその利用者だけを解析し直す
+setup_hierarchy_iface() {
+    jfile hi/J.java <<'EOF'
+package hi;
+public interface J { default void j() { } }
+EOF
+    jfile hi/I.java <<'EOF'
+package hi;
+public interface I { void i(); }
+EOF
+    jfile hi/Impl.java <<'EOF'
+package hi;
+public class Impl implements I { public void i() { } }
+EOF
+    jfile hi/UseImpl.java <<'EOF'
+package hi;
+public class UseImpl {
+    void take(J j) { j.j(); }
+    void take(Object o) { }
+    void go(Impl x) { take(x); }
+}
+EOF
+    jfile hi/UseJ.java <<'EOF'
+package hi;
+public class UseJ { void go(J j) { j.j(); } }
+EOF
+}
+edit_hierarchy_iface() {
+    sed -i 's/public interface I {/public interface I extends J {/' work/src/hi/I.java
+}
+case_of "インターフェースに親を足す（選ばれるオーバーロードが変わる）" edit_hierarchy_iface yes setup_hierarchy_iface
+if [ "$INC_PARSED" = 3 ]; then
+    echo "  OK   解析し直したのは親を足した I と、実装する Impl、Impl を使う UseImpl の 3 件（新規解析=$INC_PARSED）"
+else
+    echo "  NG   インターフェースに親を足したときの解析し直しが 3 件ではありません（新規解析=$INC_PARSED）"; fail=1
 fi
 fi   # -- I 行に載らない依存（新しい型と型階層・Doma・親の付け替え）
 
@@ -5794,6 +5844,400 @@ abort_limit_case() {
 if section "打ち切りのあとの印のブロック"; then
 abort_limit_case
 fi   # -- 打ち切りのあとの印のブロック
+
+# --- 依存 jar をクラスごとに比べる（依存 jar の型索引。jche.analysis.LibraryDiff の「クラスごとに比べる」） ---
+# 依存 jar が変わったとき、前回の実行が残した型索引（library-index.tsv）と今回のクラスの一覧を比べ、中身の変わった型を
+# 名前にするファイルと、クラスの名前が増えた・減ったパッケージに触れるファイルだけを解析し直す。どのケースも
+# 全件解析と同じになること（case_of）に加えて、解析し直した件数を見る（狭まっていること・狭めすぎていないこと）。
+# jar: org.lib.a.A・org.lib.a.A2・org.lib.b.B・org.lib.c.Base・org.lib.c.Sub（Base の子）・org.lib.d.Outer（と Inner）
+# ソース: それぞれを 1 つずつ使う cj.UseA・UseA2・UseB・UseSub・UseInner と、Sub を継ぐ cj.Mine・それを使う cj.UseMine
+setup_class_jar() {
+    rm -rf jarsrc
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(Object o) { }\n}\n' | jsrc cj/org/lib/a/A.java
+    printf 'package org.lib.a;\npublic class A2 {\n    public static void bar() { }\n}\n' | jsrc cj/org/lib/a/A2.java
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { }\n}\n' | jsrc cj/org/lib/b/B.java
+    printf 'package org.lib.c;\npublic class Base {\n    public void m(Object o) { }\n}\n' | jsrc cj/org/lib/c/Base.java
+    printf 'package org.lib.c;\npublic class Sub extends Base {\n}\n' | jsrc cj/org/lib/c/Sub.java
+    printf 'package org.lib.d;\npublic class Outer {\n    public static void n(Object o) { }\n    public static class Inner extends Outer {\n    }\n}\n' \
+        | jsrc cj/org/lib/d/Outer.java
+    lib_jar cj
+    printf 'package cj;\npublic class UseA { void go() { org.lib.a.A.foo("x"); } }\n' | jfile cj/UseA.java
+    printf 'package cj;\npublic class UseA2 { void go() { org.lib.a.A2.bar(); } }\n' | jfile cj/UseA2.java
+    printf 'package cj;\npublic class UseB { void go() { org.lib.b.B.baz("x"); } }\n' | jfile cj/UseB.java
+    printf 'package cj;\npublic class UseSub { void go() { new org.lib.c.Sub().m("x"); } }\n' | jfile cj/UseSub.java
+    printf 'package cj;\npublic class UseInner { void go() { org.lib.d.Outer.Inner.n("x"); } }\n' | jfile cj/UseInner.java
+    printf 'package cj;\npublic class Mine extends org.lib.c.Sub { }\n' | jfile cj/Mine.java
+    printf 'package cj;\npublic class UseMine { void go(Mine m) { m.m("x"); } }\n' | jfile cj/UseMine.java
+}
+class_jar_parsed() {   # $1=期待する新規解析の件数  $2=説明
+    if [ "$INC_PARSED" = "$1" ]; then
+        echo "  OK   $2（新規解析=$INC_PARSED）"
+    else
+        echo "  NG   $2 のはずが、新規解析=$INC_PARSED です（期待は $1）"; grep -a -F "[cache]" inc.log | head -3; fail=1
+    fi
+}
+class_jar_index() {   # 型索引がキャッシュの隣に残っていること
+    if ls .cache/*/library-index.tsv > /dev/null 2>&1; then
+        echo "  OK   $1 依存 jar の型索引（library-index.tsv）が残っている"
+    else
+        echo "  NG   $1 依存 jar の型索引（library-index.tsv）がありません"; fail=1
+    fi
+}
+
+if section "依存 jar をクラスごとに比べる（型索引）"; then
+# case_of の 3 つ目の引数はどれも yes（jar を作り直すと L 行の指紋が変わるので、ブロックの事実が変わらないケースでも
+# キャッシュは書き換え前と違う。ブロックが変わらないことは、解析し直した件数と全件解析との一致で見る）
+# jar のクラス 1 つにオーバーロードを足す。同じ jar のほかのクラス（同じパッケージの A2 も）を使うファイルは解析し直さない
+edit_cj_overload() {
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(Object o) { }\n    public static void foo(String s) { }\n}\n' \
+        | jsrc cj/org/lib/a/A.java
+    lib_jar cj
+}
+case_of "jar のクラス 1 つにオーバーロードを足す" edit_cj_overload yes setup_class_jar
+class_jar_parsed 1 "解析し直したのは、変わったクラス A を使う UseA だけ"
+class_jar_index "jar のクラス 1 つにオーバーロードを足す"
+
+# メソッドの本体だけを変える。クラスファイルの大きさと CRC は変わるが、形の指紋（本体を除いた中身のハッシュ。
+# jche.analysis.ClassShape）は変わらないので、そのクラスを使うファイルも解析し直さない
+edit_cj_body() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { System.out.println(o); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar のクラス 1 つの本体だけを変える" edit_cj_body yes setup_class_jar
+class_jar_parsed 0 "形の変わったクラスが無いので、どのファイルも解析し直さない"
+
+# 本体にラムダを足す。コンパイラが private なメソッド（lambda$baz$0）を足すので形が変わったことになる（多めに当てる側）
+edit_cj_lambda() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { Runnable r = () -> { }; r.run(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar のクラス 1 つの本体にラムダを足す" edit_cj_lambda yes setup_class_jar
+class_jar_parsed 1 "合成メソッドが増えて形が変わった B を使う UseB だけを解析し直した"
+
+# 定数の値だけを変える（宣言の並びも記述子も同じ。値は使う側に焼き込まれるので、解析し直さないと古い値が残る）
+setup_class_jar_const() {
+    setup_class_jar
+    printf 'package org.lib.b;\npublic class B {\n    public static final String MODE = "ALPHA";\n    public static void baz(Object o) { }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+    printf 'package cj;\npublic class UseB { static final String M = org.lib.b.B.MODE; void go() { org.lib.b.B.baz(M); } }\n' | jfile cj/UseB.java
+}
+edit_cj_const() {
+    printf 'package org.lib.b;\npublic class B {\n    public static final String MODE = "OMEGA";\n    public static void baz(Object o) { }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar の定数の値だけを変える" edit_cj_const yes setup_class_jar_const
+class_jar_parsed 1 "定数の値が変わった B を使う UseB だけを解析し直した"
+
+# throws だけを変える（記述子は同じ。Exceptions 属性が変わる）
+edit_cj_throws() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) throws java.io.IOException { }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar のメソッドの throws だけを変える" edit_cj_throws yes setup_class_jar
+class_jar_parsed 1 "throws が変わった B を使う UseB だけを解析し直した"
+
+# 変わっていない jar の索引は、前回の型索引から写す（クラスを読み直さない）。写した索引でも次の実行で比べられること。
+# 何も変えずに 1 回（どの jar も写す）、jar を 1 つだけ変えてもう 1 回（変わっていない co.jar は写す）
+setup_class_jar_two() {
+    setup_class_jar
+    printf 'package org.other;\npublic class O {\n    public static void o() { }\n}\n' | jsrc co/org/other/O.java
+    lib_jar co
+    printf 'package cj;\npublic class UseO { void go() { org.other.O.o(); } }\n' | jfile cj/UseO.java
+}
+edit_cj_copied() {
+    run mid.tsv || return
+    class_jar_shapes "何も変えない実行のあと" 8
+    edit_cj_body
+    run mid.tsv || return
+    class_jar_shapes "本体だけを変えた実行のあと" 8
+    rm -f mid.tsv
+    edit_cj_overload
+}
+class_jar_shapes() {   # $1=ラベル  $2=形の指紋の付いた E 行の件数
+    local n
+    n=$(awk -F'\t' '$1 == "E" && $4 != ""' .cache/*/library-index.tsv | wc -l | tr -d ' ')
+    if [ "$n" = "$2" ]; then
+        echo "  OK   $1 型索引のどのクラスにも形の指紋がある（$n 件）"
+    else
+        echo "  NG   $1 型索引の形の指紋の付いた行が $n 件です（期待は $2）"; fail=1
+    fi
+}
+case_of "前回の型索引から写した索引で比べる" edit_cj_copied yes setup_class_jar_two
+class_jar_parsed 1 "写した索引と比べて、解析し直したのは変わったクラス A を使う UseA だけ"
+class_jar_shapes "前回の型索引から写した索引で比べる" 8
+
+# jar の中の親（Base）にオーバーロードを足す。子（Sub）のクラスファイルは変わらないが、Sub を名前にするファイルの
+# I 行には親の Base も載っているので当たる。Sub を継ぐソースの型（Mine）は解析し直すと変わった型になり、UseMine に連鎖する
+edit_cj_parent() {
+    printf 'package org.lib.c;\npublic class Base {\n    public void m(Object o) { }\n    public void m(String s) { }\n}\n' \
+        | jsrc cj/org/lib/c/Base.java
+    lib_jar cj
+}
+case_of "jar の親のクラスにオーバーロードを足す（子のクラスは変わらない）" edit_cj_parent yes setup_class_jar
+class_jar_parsed 3 "解析し直したのは、親が変わった Sub を使う UseSub・Mine と、Mine を使う UseMine"
+
+# 外側の型（Outer）だけにオーバーロードを足す。入れ子の型（Outer.Inner）を名前にするファイルにも当たる
+edit_cj_outer() {
+    printf 'package org.lib.d;\npublic class Outer {\n    public static void n(Object o) { }\n    public static void n(String s) { }\n    public static class Inner extends Outer {\n    }\n}\n' \
+        | jsrc cj/org/lib/d/Outer.java
+    lib_jar cj
+}
+case_of "jar の外側の型にオーバーロードを足す（入れ子の型を使うファイル）" edit_cj_outer yes setup_class_jar
+class_jar_parsed 1 "解析し直したのは、Outer.Inner を使う UseInner だけ"
+
+# jar にクラスを足す。名前が増えたパッケージ（org.lib.a）は、今までどおりパッケージの単位で当てる
+edit_cj_add() {
+    printf 'package org.lib.a;\npublic class A3 {\n}\n' | jsrc cj/org/lib/a/A3.java
+    lib_jar cj
+}
+case_of "jar にクラスを足す（パッケージの単位で当てる）" edit_cj_add yes setup_class_jar
+class_jar_parsed 2 "解析し直したのは、クラスが増えたパッケージ org.lib.a を使う UseA・UseA2"
+
+# jar からクラスを消す。使っていたファイルは型解決に失敗するようになる
+edit_cj_remove() {
+    rm jarsrc/cj/org/lib/a/A2.java
+    lib_jar cj
+}
+case_of "jar からクラスを消す（パッケージの単位で当てる）" edit_cj_remove yes setup_class_jar
+class_jar_parsed 2 "解析し直したのは、クラスが減ったパッケージ org.lib.a を使う UseA・UseA2"
+
+# jar のファイル名が変わる版上げ（削除と追加になる）。前回・今回のクラスの表どうしを比べるので、同じように狭まる
+edit_cj_rename() {
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(Object o) { }\n    public static void foo(String s) { }\n}\n' \
+        | jsrc cj/org/lib/a/A.java
+    lib_jar cj
+    mv work/lib/cj.jar work/lib/cj-1.1.jar
+}
+case_of "jar のファイル名が変わる版上げ" edit_cj_rename yes setup_class_jar
+class_jar_parsed 1 "jar の名前が変わっても、解析し直したのは変わったクラス A を使う UseA だけ"
+
+# 中身の同じ jar を別の名前に変えただけ（クラスは 1 つも変わっていない）
+edit_cj_rename_only() {
+    mv work/lib/cj.jar work/lib/cj-renamed.jar
+}
+case_of "jar のファイル名だけを変える" edit_cj_rename_only yes setup_class_jar
+class_jar_parsed 0 "クラスが 1 つも変わっていないので、どのファイルも解析し直さない"
+
+# 型索引が無い（前の版のキャッシュ・消された）ときは、今までどおり jar のパッケージすべてを当てる
+edit_cj_no_index() {
+    rm -f .cache/*/library-index.tsv
+    edit_cj_overload
+}
+case_of "型索引が無いときはパッケージの単位に戻る" edit_cj_no_index yes setup_class_jar
+class_jar_parsed 7 "型索引が無いので、jar を使うファイルをすべて解析し直した"
+class_jar_index "型索引が無かった実行のあとにも"
+
+# 型索引が壊れている（途中で切れている）ときも同じ
+edit_cj_broken_index() {
+    local index
+    index=$(ls .cache/*/library-index.tsv)
+    head -c $(( $(wc -c < "$index") / 2 )) "$index" > "$index.cut" && mv "$index.cut" "$index"
+    edit_cj_overload
+}
+case_of "型索引が途中で切れているときはパッケージの単位に戻る" edit_cj_broken_index yes setup_class_jar
+class_jar_parsed 7 "型索引が読めないので、jar を使うファイルをすべて解析し直した"
+
+# 型索引が別の中身の jar のもの（旧キャッシュの L 行の指紋と合わない）なら使わない。
+# 索引だけを書き換え後の jar のものにすり替える（前回と今回が同じに見えて、何も解析し直さないと取りこぼす）
+edit_cj_foreign_index() {
+    local index
+    index=$(ls .cache/*/library-index.tsv)
+    edit_cj_overload
+    # 今回の jar の一覧（大きさと CRC）から索引の E 行の値を作り直すのは手間なので、いちど別のキャッシュで解析して作らせる
+    rm -rf foreign && mkdir -p foreign/p/src/x foreign/p/lib
+    cp work/lib/cj.jar foreign/p/lib/cj.jar
+    printf 'package x;\npublic class X { }\n' > foreign/p/src/x/X.java
+    sed -e "s#^project.root=.*#project.root=./p#" -e "s#^entry.packages=.*#entry.packages=x.X#" jche.properties > foreign/jche.properties
+    "$JAVA_BIN" -Dstdout.encoding=UTF-8 -cp "$CP" jche.CallHierarchyExporter foreign/jche.properties > foreign/out.log 2>&1 \
+        || { echo "  NG   すり替える索引を作れませんでした"; tail -3 foreign/out.log; fail=1; }
+    cp foreign/.cache/*/library-index.tsv "$index"
+    rm -rf foreign
+}
+case_of "型索引が旧キャッシュの jar と合わないときは使わない" edit_cj_foreign_index yes setup_class_jar
+class_jar_parsed 7 "指紋の合わない索引は使わず、jar を使うファイルをすべて解析し直した"
+
+# 同じパッケージが 2 つの jar にあるとき（どちらのクラスが使われるかは並びで決まる）は、パッケージの単位で当てる。
+# 先に並ぶ jar（ca）に同じ名前のクラス org.lib.a.A を足すと、A の解決先が変わる
+edit_cj_shadow() {
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(String s) { }\n}\n' | jsrc ca/org/lib/a/A.java
+    lib_jar ca
+}
+case_of "同じ名前のクラスを持つ jar を足す（2 つの jar にあるパッケージ）" edit_cj_shadow yes setup_class_jar
+class_jar_parsed 2 "解析し直したのは、2 つの jar にあるパッケージ org.lib.a を使う UseA・UseA2"
+
+# 無名クラスの本体だけが変わる（B$1）。形は変わらないので解析し直さない
+setup_class_jar_anon() {
+    setup_class_jar
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "a"; } }.toString(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+edit_cj_anon() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "b"; } }.toString(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar の無名クラスだけが変わる" edit_cj_anon yes setup_class_jar_anon
+class_jar_parsed 0 "無名クラスの形も変わっていないので、どのファイルも解析し直さない"
+
+# 無名クラスの形が変わる（メソッドが増える）。ほかのファイルからは名前にできないので、囲む型を変わった型として当てる
+edit_cj_anon_shape() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "a"; } public int hashCode() { return 1; } }.toString(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar の無名クラスの形が変わる" edit_cj_anon_shape yes setup_class_jar_anon
+class_jar_parsed 1 "解析し直したのは、無名クラスを囲む B を使う UseB だけ"
+
+# --- 変わった jar に触れていたファイルからの連鎖（BlockWriter#libraryDriven）---
+# jar の変化で解析し直したファイルの型は、変わった jar の型を継承しているときだけ変わった型にする。
+# cj.Holder は A を本体の中でだけ使い、cj.UseHolder は Holder だけを使う。cj.Field は A を宣言（フィールドの型）に使い、
+# cj.UseField は Field のフィールド越しに A のメソッドを呼ぶ（UseField の I 行には式の型として A も載る）
+setup_class_jar_users() {
+    setup_class_jar
+    printf 'package cj;\npublic class Holder { public void run() { org.lib.a.A.foo("x"); } }\n' | jfile cj/Holder.java
+    printf 'package cj;\npublic class UseHolder { void go(Holder h) { h.run(); } }\n' | jfile cj/UseHolder.java
+    printf 'package cj;\npublic class Field { public org.lib.a.A a; }\n' | jfile cj/Field.java
+    printf 'package cj;\npublic class UseField { void go(Field f) { f.a.foo("x"); } }\n' | jfile cj/UseField.java
+    printf 'package cj;\npublic class UseFieldOnly { Field f; }\n' | jfile cj/UseFieldOnly.java
+}
+case_of "jar の型を本体でだけ使うファイルからは連鎖しない" edit_cj_overload yes setup_class_jar_users
+class_jar_parsed 4 "解析し直したのは A を使う UseA・Holder・Field・UseField だけ（Holder・Field だけを使うファイルは再利用）"
+
+# 無名クラスだけが変わった jar の型を継承している。囲む型（Anon）は継承していないので、Anon だけを使う UseAnon は再利用する
+setup_class_jar_anon_user() {
+    setup_class_jar
+    printf 'package cj;\npublic class Anon { public Object make() { return new org.lib.c.Base() { }; } }\n' | jfile cj/Anon.java
+    printf 'package cj;\npublic class UseAnon { void go(Anon a) { a.make(); } }\n' | jfile cj/UseAnon.java
+}
+case_of "無名クラスだけが変わった jar の型を継承する" edit_cj_parent yes setup_class_jar_anon_user
+class_jar_parsed 4 "解析し直したのは UseSub・Mine・UseMine と、無名クラスが Base を継ぐ Anon だけ"
+
+# ソースの型を 2 段はさんで jar の型を継承する（Mine2 extends Mine extends jar の Sub extends Base）。
+# Mine が変わった型になると、部分型の Mine2 も変わった型になり、Mine2 だけを使う UseMine2 に届く
+setup_class_jar_deep() {
+    setup_class_jar
+    printf 'package cj;\npublic class Mine2 extends Mine { public void m(Object o) { } }\n' | jfile cj/Mine2.java
+    printf 'package cj;\npublic class UseMine2 { void go(Mine2 m) { m.m("x"); } }\n' | jfile cj/UseMine2.java
+}
+case_of "ソースの型をはさんで jar の親を継承する型を使うファイル" edit_cj_parent yes setup_class_jar_deep
+class_jar_parsed 5 "解析し直したのは UseSub・Mine・UseMine・Mine2・UseMine2"
+
+# jar の型を親に持つ型のファイルで、その jar からクラスを消す（型解決に失敗するようになる）。必ず連鎖させる
+edit_cj_remove_base() {
+    rm jarsrc/cj/org/lib/c/Base.java jarsrc/cj/org/lib/c/Sub.java
+    lib_jar cj
+}
+case_of "継承していた jar の型が無くなる" edit_cj_remove_base yes setup_class_jar
+class_jar_parsed 3 "解析し直したのは、Sub を使う UseSub・Mine と、Mine を使う UseMine"
+fi   # -- 依存 jar をクラスごとに比べる（型索引）
+
+# --- 型解決の状態の記録（F 行の解決状態と X 行。jche.cache.FileAnalysis#resolutionFailed・jche.cache.ResolutionFailure） ---
+# 書き手は、型解決に失敗したか（エラーがある・バインディングが無いか回復したものだった箇所がある・U 行に BINDING_FAILED が
+# ある）を F 行の解決状態（OK / FAILED）に書き、失敗した箇所を X 行（種別・名前・最初の行・箇所数）に書く。
+# 差分更新は FAILED のブロックを何かが変わった実行で解析し直す（名前は照合しない）。
+state_of() {   # $1=キャッシュの複製  $2=F 行のパス。解決状態（F 行の 8 列目）を出す
+    awk -F'\t' -v p="$2" '$1 == "F" && $2 == p { print $8 }' "$1"
+}
+failures_of() {   # $1=キャッシュの複製  $2=F 行のパス。そのブロックの X 行を「種別:名前:最初の行:箇所数」で出す
+    awk -F'\t' -v p="$2" '$1 == "F" { on = ($2 == p) } on && $1 == "X" { print $2 ":" $3 ":" $4 ":" $5 }' "$1"
+}
+expect_state() {   # $1=キャッシュの複製  $2=F 行のパス  $3=期待する解決状態  $4=説明
+    local got
+    got=$(state_of "$1" "$2")
+    if [ "$got" = "$3" ]; then
+        echo "  OK   $4（解決状態=$got）"
+    else
+        echo "  NG   $4 のはずが、解決状態=$got です（期待は $3）"; fail=1
+    fi
+}
+expect_failure() {   # $1=キャッシュの複製  $2=F 行のパス  $3=期待する X 行（種別:名前:最初の行:箇所数）
+    if failures_of "$1" "$2" | grep -q -x -F "$3"; then
+        echo "  OK   $2 の X 行に $3 がある"
+    else
+        echo "  NG   $2 の X 行に $3 がありません: $(failures_of "$1" "$2" | paste -sd' ')"; fail=1
+    fi
+}
+expect_no_failures() {   # $1=キャッシュの複製  $2=F 行のパス  $3=説明
+    if [ -z "$(failures_of "$1" "$2")" ]; then
+        echo "  OK   $3"
+    else
+        echo "  NG   $3 のはずが、X 行があります: $(failures_of "$1" "$2" | paste -sd' ')"; fail=1
+    fi
+}
+
+if section "型解決の状態の記録（F 行の解決状態と X 行）"; then
+# 無い型を import して使うファイル。失敗した箇所が種別ごとに X 行に載る。あとから型のソースを足すと、失敗していた
+# ファイルを解析し直して OK に変わり、X 行が消える（X 行も全件解析と同じ）
+setup_state_missing() {
+    jfile st/Uses.java <<'JAVA'
+package st;
+import st.gone.Missing;
+public class Uses {
+    Missing held;
+    void go() {
+        Missing m = new Missing();
+        m.run();
+        Missing.start();
+        int n = Gone.COUNT;
+    }
+    void again(Missing other) {
+        other.run();
+    }
+}
+JAVA
+    printf 'package st;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile st/Clean.java
+}
+edit_state_missing() {
+    printf 'package st.gone;\npublic class Missing {\n    public void run() { }\n    public static void start() { }\n}\n' \
+        | jfile st/gone/Missing.java
+    printf 'package st;\npublic class Gone { static final int COUNT = 1; }\n' | jfile st/Gone.java
+}
+case_of "無い型を使うファイル（あとから型を足す）" edit_state_missing yes setup_state_missing
+expect_state base.tsv src/st/Uses.java FAILED "無い型を使うファイルは失敗"
+expect_state base.tsv src/st/Clean.java OK "エラーの無いファイルは成功"
+expect_failure base.tsv src/st/Uses.java "IMPORT:st.gone.Missing:2:1"
+expect_failure base.tsv src/st/Uses.java "TYPE:Missing:4:4"
+expect_failure base.tsv src/st/Uses.java "CALL:run:7:2"
+expect_failure base.tsv src/st/Uses.java "NAME:Missing:8:1"
+expect_failure base.tsv src/st/Uses.java "NAME:Gone.COUNT:9:1"
+expect_no_failures base.tsv src/st/Clean.java "エラーの無いファイルには X 行が無い"
+expect_state inc.tsv src/st/Uses.java OK "型を足したあとの差分更新で成功に変わる"
+expect_no_failures inc.tsv src/st/Uses.java "型を足したあとは X 行が消える"
+
+# 関係の無いファイルを書き換えただけでも、失敗しているファイルは解析し直す（名前は照合しない）。X 行は全件解析と同じまま
+edit_state_unrelated() {
+    printf 'package st;\npublic class Clean { void ok() { new Clean().ok(); new Clean().ok(); } }\n' | jfile st/Clean.java
+}
+case_of "失敗しているファイルと関係の無い書き換え" edit_state_unrelated yes setup_state_missing
+expect_state inc.tsv src/st/Uses.java FAILED "関係の無い書き換えのあとも失敗のまま"
+expect_failure inc.tsv src/st/Uses.java "TYPE:Missing:4:4"
+if [ "$INC_PARSED" = 2 ]; then
+    echo "  OK   解析し直したのは、書き換えた Clean と失敗している Uses の 2 件（新規解析=$INC_PARSED）"
+else
+    echo "  NG   解析し直した件数が違います（新規解析=$INC_PARSED。期待は 2）"; fail=1
+fi
+
+# 無い型の名前を自分では書いていないファイル。ほかのファイルの宣言の戻り値の型が無いとき、その値のフィールドを読む側は
+# 型の名前を書いていないが、フィールドのバインディングが無いので失敗にする（X 行は式の中の名前 NAME）
+setup_state_silent() {
+    printf 'package sl;\npublic class Maker {\n    public static sl.gone.Thing make() { return null; }\n}\n' | jfile sl/Maker.java
+    printf 'package sl;\npublic class Reader {\n    Object read() { return Maker.make().value; }\n}\n' | jfile sl/Reader.java
+}
+edit_state_silent() {
+    printf 'package sl.gone;\npublic class Thing {\n    public Object value;\n}\n' | jfile sl/gone/Thing.java
+}
+case_of "無い型の名前を書いていないファイル（無い型の値のフィールドを読む）" edit_state_silent yes setup_state_silent
+expect_state base.tsv src/sl/Maker.java FAILED "無い型を戻り値に書いたファイルは失敗"
+expect_state base.tsv src/sl/Reader.java FAILED "無い型の値のフィールドを読むファイルは失敗"
+expect_failure base.tsv src/sl/Reader.java "NAME:value:3:1"
+expect_state inc.tsv src/sl/Reader.java OK "型を足したあとの差分更新で成功に変わる"
+fi   # -- 型解決の状態の記録（F 行の解決状態と X 行）
 
 echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（シャード $SHARD_K/$SHARD_N）"
 if [ $fail = 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

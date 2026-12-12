@@ -27,6 +27,7 @@ import jche.cache.Guard;
 import jche.cache.MethodRef;
 import jche.cache.ModifierTokens;
 import jche.cache.RecvKind;
+import jche.cache.ResolutionFailure;
 import jche.cache.UnresolvedCallFact;
 
 /**
@@ -116,6 +117,7 @@ final class CallSiteRecorder {
             // 呼び出し先の型解決に失敗したケース。呼び出し元ごとに1件残す
             // （C行と同じく、初期化子の中なら根のコンストラクタそれぞれに属する）
             String externalGuess = (guessSource == null) ? null : externalGuessRef(guessSource);
+            out.noteFailure(ResolutionFailure.CALL, displayName, line);
             for (MethodRef caller : callers) {
                 out.callSites.add(new UnresolvedCallFact(line, caller, displayName,
                         UnresolvedCallFact.BINDING_FAILED, externalGuess, recvKind, lambdaDepth));

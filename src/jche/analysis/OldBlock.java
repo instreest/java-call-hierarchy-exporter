@@ -33,10 +33,10 @@ final class OldBlock {
     /** H 行（ファイルに書かれたまま）。部分型の索引に足し、無効なブロックなら「変わった型」に加える */
     final List<String> typeRows = new ArrayList<>();
     /**
-     * 理由が BINDING_FAILED の U 行があったか。エラー数が 0 でなくても同じで、型解決に失敗していたブロックは、
+     * F 行の解決状態が失敗か（{@link CacheFormat#resolutionFailedOf}）。型解決に失敗していたブロックは、
      * 何かが変わった実行では必ず解析し直す（{@link CacheUpdater#reanalyzeDependents}）
      */
-    boolean bindingFailed;
+    final boolean resolutionFailed;
     /** F 行の直後の行をまだ読んでいないか */
     boolean firstRow = true;
     /** I 行（F 行の直後）の依存。I 行が無ければ空 */
@@ -51,6 +51,7 @@ final class OldBlock {
         this.errors = CacheFormat.errorsOf(f);
         this.syntaxErrors = CacheFormat.syntaxErrorsOf(f);
         this.unresolved = CacheFormat.unresolvedOf(f);
+        this.resolutionFailed = CacheFormat.resolutionFailedOf(f);
         this.expectedCrc = CacheFormat.crcOf(f);
         this.start = start;
         this.irregularAtStart = irregularAtStart;

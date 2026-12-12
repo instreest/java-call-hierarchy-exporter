@@ -304,13 +304,14 @@ cacheblocks_case() {
     rm -rf cacheblocks/.cache cacheblocks/output cacheblocks/run-*.log
     local dir=cacheblocks/.cache/demo_*
     # キャッシュが 1 ファイルだけで（以前の dataflow-cache.tsv が無い。同じフォルダを使う実行を 1 つずつにする
-    # 錠のファイル analysis-cache.tsv.lock は中身の無い印なので数えない）、各ブロックの検査値（F 行の最後の列。
+    # 錠のファイル analysis-cache.tsv.lock は中身の無い印なので数えない。依存 jar の型索引 library-index.tsv は
+    # 事実を持たず、無くても結果が変わらない付き添いのファイルなので数えない。jche.cache.LibraryIndex）、各ブロックの検査値（F 行の最後の列。
     # F 行の crc 列を空にした形とブロックの残りの行の CRC32）と、先頭の行の検査値（T 行の最後の列。ヘッダ行・L 行と
     # 最後の列を空にした T 行の CRC32）と、最終行のブロック数が合っていること
     expect_cache_intact() {   # $1=ラベル
         local cache bad
         cache=$(ls $dir/analysis-cache.tsv 2>/dev/null)
-        if [ -z "$cache" ] || [ "$(ls $dir | grep -v -x -F analysis-cache.tsv.lock | wc -l)" != 1 ]; then
+        if [ -z "$cache" ] || [ "$(ls $dir | grep -v -x -F analysis-cache.tsv.lock | grep -v -x -F library-index.tsv | wc -l)" != 1 ]; then
             echo "  DIFF cacheblocks キャッシュが analysis-cache.tsv の 1 ファイルではありません ($1): $(ls $dir 2>/dev/null)"
             fail=1; return
         fi
@@ -344,7 +345,7 @@ for line in lines[1:]:
                 errors.append('Z: ' + line.decode())
             continue
         blocks += 1
-        want = column(line, 7)
+        want = column(line, 8)   # F 行の最後の列（解決状態の次）
         crc = zlib.crc32(line[:line.rindex(b'\t') + 1] + b'\n')
     elif want is not None:
         crc = zlib.crc32(line + b'\n', crc)

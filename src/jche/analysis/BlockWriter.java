@@ -32,6 +32,7 @@ import jche.cache.Guard;
 import jche.cache.HintFact;
 import jche.cache.MethodDeclFact;
 import jche.cache.OverrideFact;
+import jche.cache.ResolutionFailure;
 import jche.cache.ReturnFact;
 import jche.cache.SymbolTable;
 import jche.cache.TypeFact;
@@ -62,19 +63,6 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     private final Function<SourceFile, String> hasher;
     /** 相対パス -> 旧キャッシュの自分の宣言の指紋（{@link ReanalysisCascade#WHEN_DECLARATIONS_CHANGED} の判定用） */
     private final Map<String, String> oldDeclarations;
-    /**
-     * 相対パス -> 旧キャッシュの型階層の指紋（{@link #hierarchyDigestOf}。今のソースにあるファイルの、型解決に失敗して
-     * いなかったブロックすべて。有効でないブロックも）。解析し直した結果と違えば、差分更新をやめて残りを全件解析する
-     * （{@link #hierarchyChanged}）
-     */
-    private final Map<String, String> oldHierarchy;
-    /**
-     * 解析したファイルの型階層（H 行の型の集合・親型・親クラスの連鎖・継承した実装）が旧キャッシュと違った、最初の
-     * ファイル。null なら違っていない。型階層が変われば、選択（jche.graph.MethodSelection）の材料が変わり、
-     * どのファイルの事実が影響を受けるかを I 行と部分型の索引から漏れなく決められる保証が無いので、
-     * 差分更新をやめて残りのファイルをすべて解析し直す（docs/cache-unification-qa.md の Q131）
-     */
-    private String hierarchyChanged;
     /** 解析のあいだに中身が変わったファイル（{@link CacheUpdater#changedDuringRun}）を積む先 */
     private final Set<String> changedDuringRun;
     /** この実行で解析したファイル（{@link CacheUpdater#parsedThisRun}）を積む先 */
@@ -92,24 +80,35 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     /** 解析した理由。集計の内訳にだけ使う（UNTOUCHED は「自分が変わった・新規」。連鎖の判定には使わない） */
     ReanalysisReason countAs = ReanalysisReason.UNTOUCHED;
     /**
-     * 旧キャッシュの I 行が、変わった jar のパッケージか中身の分からないパッケージ
-     * （{@link StaleTypes#addOpaque}。解析に失敗したファイルの）に触れていたファイル（相対パス）。
-     * どの理由で選ばれたか（{@link #countAs}）に依らず、解析し直したら宣言する型を「変わった型」に加える（Q84）。
+     * 解析し直したら、宣言する型を必ず「変わった型」に加えるファイル（相対パス）。旧キャッシュの I 行が中身の分からない
+     * パッケージ（{@link StaleTypes#addOpaque}。解析に失敗したファイルの）に触れていたファイルと、型解決に失敗していて
+     * 変わった jar に触れていたファイル。どの理由で選ばれたか（{@link #countAs}）に依らない（Q84）。
      * 理由で決めると、同じファイルがソースの変化にも触れていたときに連鎖を落とす（Q89）
      */
     final Set<String> jarDriven = new HashSet<>();
+    /**
+     * 旧キャッシュの I 行が、変わった jar の型かパッケージに触れていた、型解決に失敗していなかったファイル（相対パス。
+     * {@link #jarDriven} に入れたものは除く）。解析し直したら、宣言する型のうち<b>変わった jar の型を継承しているもの</b>
+     * （{@link StaleTypes#inheritsChangedLibrary}）があるときだけ、宣言する型を「変わった型」に加える。
+     *
+     * <p>以前は {@link #jarDriven} と同じく必ず加えていた（Q84。jar の親の親から継承したものは宣言の指紋に入らない）。
+     * 継承したものが変わるのは、H 行に載っている jar の祖先のどれかが変わったときだけなので、それを直接見る。
+     * jar の型を本体の中でだけ使うファイル（宣言も祖先も変わらない）からは連鎖しない。解析し直した結果が型解決に
+     * 失敗しているときは、祖先が H 行に載っていないことがあるので必ず加える。無名クラス・ローカルクラスだけが
+     * 継承しているときは、その型だけを加える（ほかのファイルからは名前にできない）
+     */
+    final Set<String> libraryDriven = new HashSet<>();
     private long done;
 
     BlockWriter(BufferedWriter cacheOut, CachePhaseResult result, Progress progress,
                 Function<SourceFile, String> hasher, Map<String, String> oldDeclarations,
-                Map<String, String> oldHierarchy, Set<String> changedDuringRun, Set<String> parsedThisRun,
+                Set<String> changedDuringRun, Set<String> parsedThisRun,
                 Function<SourceFile, String> packageOfFile) {
         this.cacheOut = cacheOut;
         this.result = result;
         this.progress = progress;
         this.hasher = hasher;
         this.oldDeclarations = oldDeclarations;
-        this.oldHierarchy = oldHierarchy;
         this.changedDuringRun = changedDuringRun;
         this.parsedThisRun = parsedThisRun;
         this.packageOfFile = packageOfFile;
@@ -118,32 +117,6 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     /** 書いた印のブロックの数 */
     long failedBlocks() {
         return failedBlocks;
-    }
-
-    /**
-     * 解析したファイルの型階層が旧キャッシュと違ったか（違った最初のファイルの相対パス。違っていなければ null）。
-     * 立ったら、{@link CacheUpdater} は依存で選ぶのをやめて、残りの有効なブロックのファイルをすべて解析し直す
-     */
-    String hierarchyChanged() {
-        return hierarchyChanged;
-    }
-
-    /**
-     * 型階層の指紋。ブロックの H 行のうち、ほかのファイルから名前で参照できる型（無名・ローカルの型
-     * {@code Main$1}・{@code Main$1Local} を除く）の、型・種別・親型・パッケージ・親クラスの連鎖・継承した実装を
-     * 並べたハッシュ。アノテーションは入れない（階層ではない）。型が 1 つも無ければ空文字。
-     * 旧キャッシュの H 行からも同じ関数で求める（{@link CacheUpdater#finishOldBlock}）
-     */
-    static String hierarchyDigestOf(List<TypeFact> types) {
-        List<String> lines = new ArrayList<>(types.size());
-        for (TypeFact t : types) {
-            if (isLocalOrAnonymous(t.typeFqn())) {
-                continue;
-            }
-            lines.add(new TypeFact(t.typeFqn(), t.kind(), t.superTypes(), t.pkg(), "", t.superclasses(),
-                    t.inheritedImpls(), t.binarySupertypes()).toRow());
-        }
-        return digestOf(lines);
     }
 
     /** 無名クラス・ローカルクラスの名前か（{@code $} の直後が数字。JDT の 2 進の名前の決まり） */
@@ -158,9 +131,10 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
 
     /**
      * 解析したファイルが宣言する型を「変わった型」に加えるか。
-     * パス4 では、旧キャッシュでそのファイルが変わった jar のパッケージに触れていたとき（{@link #jarDriven}）と、
+     * パス4 では、必ず連鎖させるファイル（{@link #jarDriven}）と、
      * sealed な型かアノテーション型を宣言しているとき（{@link FileAnalysis#cascadesWhenReanalysed}）と、
-     * 自分の宣言の指紋が旧キャッシュと違うときだけ加える。
+     * 自分の宣言の指紋が旧キャッシュと違うときだけ加える（変わった jar に触れていたファイルは、これとは別に
+     * {@link #inheritsChangedLibrary(SourceFile, FileAnalysis)} でも見る）。
      * このファイルの旧キャッシュと解析結果だけで決まり、ほかのファイルをどの順に解析し直したか
      * （「変わった型」がその時点で何を含むか）にも、どの理由で選ばれたかにも依らない
      */
@@ -168,6 +142,25 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
         return cascade == ReanalysisCascade.ALWAYS || jarDriven.contains(file.relativePath())
                 || fa.cascadesWhenReanalysed
                 || !oldDeclarations.getOrDefault(file.relativePath(), "").equals(declarationsDigestOf(fa));
+    }
+
+    /**
+     * 変わった jar に触れていたファイル（{@link #libraryDriven}）の、宣言する型すべてを「変わった型」に加えるか。
+     * 型解決に失敗しているか、名前のある型（無名クラス・ローカルクラス以外）のどれかが変わった jar の型を継承していれば加える
+     */
+    private boolean inheritsChangedLibrary(SourceFile file, FileAnalysis fa) {
+        if (!libraryDriven.contains(file.relativePath())) {
+            return false;
+        }
+        if (fa.resolutionFailed()) {
+            return true;
+        }
+        for (TypeFact t : fa.types) {
+            if (!isLocalOrAnonymous(t.typeFqn()) && stale.inheritsChangedLibrary(t)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -193,15 +186,17 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
                 stale.register(t);
                 stale.packageNow(t.pkg());
             }
-            // 型階層が旧キャッシュと違えば、差分更新をやめる印（旧キャッシュに無いファイル＝新しいファイルと、型解決に
-            // 失敗していた・しているファイルは比べない。CacheUpdater の「型階層が変わったとき」）
-            String before = oldHierarchy.get(file.relativePath());
-            if (hierarchyChanged == null && before != null && !fa.resolutionFailed()
-                    && !before.equals(hierarchyDigestOf(fa.types))) {
-                hierarchyChanged = file.relativePath();
+        }
+        boolean all = stale != null && (shouldCascade(file, fa) || inheritsChangedLibrary(file, fa));
+        if (stale != null && !all && libraryDriven.contains(file.relativePath())) {
+            // 変わった jar の型を継承しているのは無名クラス・ローカルクラスだけ（か、どれも継承していない）
+            for (TypeFact t : fa.types) {
+                if (stale.inheritsChangedLibrary(t)) {
+                    stale.add(t.typeFqn(), t.pkg());
+                }
             }
         }
-        if (stale != null && shouldCascade(file, fa)) {
+        if (all) {
             for (TypeFact t : fa.types) {
                 if (cascade == ReanalysisCascade.ALWAYS && countAs == ReanalysisReason.UNTOUCHED) {
                     // ファイル自身が変わった・増えた。新しい型かも見る（jar の追加で解析し直すファイルは
@@ -264,10 +259,10 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
             // F 行と空の I 行（F 行の直後は必ず I 行。CacheFormat）。検査値は writeBlock と同じ求め方
             String deps = CacheFormat.joinRow("I", "", "");
             BlockChecksum checksum = new BlockChecksum();
-            checksum.addWithoutLastColumn(CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, ""));
+            checksum.addWithoutLastColumn(CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, true, ""));
             checksum.add(deps);
             try {
-                CacheUpdater.writeLine(cacheOut, CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, checksum.hex()));
+                CacheUpdater.writeLine(cacheOut, CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, true, checksum.hex()));
                 CacheUpdater.writeLine(cacheOut, deps);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);   // 書けなければ実行ごと失敗させる（解析の呼び出し元が戻す）
@@ -357,6 +352,10 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
         // I行はF行の直後に置く（差分更新で、ブロックを読み進める前に依存を判定するため）。
         // 依存・自分の宣言の指紋の 2 列
         body.add(CacheFormat.joinRow("I", String.join(",", dependenciesOf(fa)), declarationsDigestOf(fa)));
+        // 型解決に失敗した箇所（X 行）は I 行の直後。記録のための行で、読み手は判定に使わない
+        for (ResolutionFailure x : fa.failures()) {
+            body.add(x.toRow());
+        }
         body.addAll(symbols.rows());
         // 値グラフ（N行）は番号順。参照する行（G・R・C/U・J 行）より前にあれば、読み手は 1 回で取り込める
         for (ValueNode n : fa.valueNodes) {
@@ -391,12 +390,12 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
         // 検査値は F 行（crc 列を空にした形）から始める。F 行の件数も守る（CacheFormat の「ブロックの検査値」）
         BlockChecksum checksum = new BlockChecksum();
         checksum.addWithoutLastColumn(CacheFormat.fileRow(fa.relativePath, fa.size, fa.errors, fa.hash,
-                fa.syntaxErrors, fa.unresolvedCount(), ""));
+                fa.syntaxErrors, fa.unresolvedCount(), fa.resolutionFailed(), ""));
         for (String line : body) {
             checksum.add(line);
         }
         CacheUpdater.writeLine(w, CacheFormat.fileRow(fa.relativePath, fa.size, fa.errors, fa.hash, fa.syntaxErrors,
-                fa.unresolvedCount(), checksum.hex()));
+                fa.unresolvedCount(), fa.resolutionFailed(), checksum.hex()));
         for (String line : body) {
             CacheUpdater.writeLine(w, line);
         }

@@ -28,7 +28,7 @@ final class OldCache {
     /** 書き手の書くとおりの形でないブロック（空行・CRLF を含む）。書き写すときは行に戻して書き直す */
     final BitSet irregular = new BitSet();
     /**
-     * 型解決に失敗していたブロック（F 行のエラー数が 0 でない、または U 行に BINDING_FAILED がある）。
+     * 型解決に失敗していたブロック（F 行の解決状態が失敗。{@link jche.cache.CacheFormat#resolutionFailedOf}）。
      * 何かが変わった実行では、名前を照合せず必ず解析し直す（クラスの説明「型解決に失敗していたファイル」）
      */
     final BitSet unresolvedTypes = new BitSet();

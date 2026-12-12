@@ -1,7 +1,7 @@
-version jche-cache-v47
+version jche-cache-v48
 env jdk=25 jdt=3.46.0.v20260520-1003+3.46.0.v20260528-0407
 fixture 5eabfda76701bc2f
-facts demo 6fc26ca6199a8036
-facts demojar ba63a3f46c9c7b59
-facts incremental 96b605c5175414d2
-facts jls 70cfcba703cbe44b
+facts demo 5214096ae255e85b
+facts demojar ef63707b0e1b5b76
+facts incremental 330a5776c22ccc5e
+facts jls 1d77effd770b1383
