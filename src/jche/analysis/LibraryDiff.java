@@ -16,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -90,8 +90,9 @@ import jche.util.Messages;
  * 前回の実行で見たクラスの一覧（{@link LibraryIndex}。キャッシュの付き添いのファイル）が残っていれば、変わった jar を
  * クラスごとに比べ、影響範囲を次の 2 つに狭める（{@link #narrow}）。
  * <ul>
- *   <li><b>変わった型</b>（{@link #changedTypes}）… 前回も今回もあって、中身（jar なら大きさと CRC、クラスフォルダなら
- *       内容ハッシュ）が違うクラス。その型（と入れ子の型）を名前にするファイルだけを解析し直す</li>
+ *   <li><b>変わった型</b>（{@link #changedTypes}）… 前回も今回もあって、形（メソッドの本体を除いた中身。
+ *       {@link ClassShape}）が違うクラス。その型（と入れ子の型）を名前にするファイルだけを解析し直す。形の指紋を
+ *       取れなかったクラスは、中身（jar なら大きさと CRC、クラスフォルダなら内容ハッシュ）が違えば変わった型にする</li>
  *   <li><b>変わったパッケージ</b>（{@link #changedPackages}）… クラスの名前が増えた・減ったパッケージ。同じパッケージの
  *       新しい型はほかの名前を隠しうる（JLS 6.4.1）ので、今までどおりパッケージの単位で当てる</li>
  * </ul>
@@ -194,9 +195,11 @@ final class LibraryDiff {
      *
      * @param previous 前回の実行が残した索引（無くてもよい）
      * @param next     今回の索引の書き先（呼び出し側が、キャッシュを書き終えたあとで {@code previous} と差し替える）
-     * @param narrow   クラスごとに比べて影響範囲を狭めるか（偽なら、索引は書くが読まない）
+     * @param narrow   クラスごとに比べて影響範囲を狭めるか（偽なら、索引は書くが比べない）
+     * @param shapes   クラスの形の指紋（{@link ClassShape}）を取るか。取ると、本体だけが変わったクラスを「変わっていない」と
+     *                 見られる。新しい・変わった jar のクラスの中身を 1 回読むので、前の結果を使わない設定では取らない
      */
-    record Index(Path previous, Path next, boolean narrow) {
+    record Index(Path previous, Path next, boolean narrow, boolean shapes) {
     }
 
     /** 依存 jar の型索引を使わずに突き合わせる（変わった jar はパッケージすべてが影響範囲になる） */
@@ -223,6 +226,8 @@ final class LibraryDiff {
         Map<String, List<LibraryIndex.Entry>> changedEntries = new HashMap<>();
         // 索引は書けなくても続ける（書き手は例外を投げない。LibraryIndex.Writer）
         LibraryIndex.Writer writer = (index != null) ? new LibraryIndex.Writer(index.next()) : null;
+        boolean shapes = index != null && index.shapes();
+        LibraryIndex.Sections previous = shapes ? LibraryIndex.sectionsOf(index.previous()) : null;
         try {
             for (String cp : classpath) {
                 Path entry = Paths.get(cp);
@@ -233,9 +238,16 @@ final class LibraryDiff {
                 Scanned one = scan(entry, key, stamps, stale);
                 scanned.add(one.fact());
                 if (writer != null && one.fact().known()) {
-                    writer.library(key, one.fact().fingerprint(), one.entries());
-                    if (!sameAs(oldByPath.get(key), one.fact())) {
-                        changedEntries.put(key, one.entries());
+                    boolean changed = !sameAs(oldByPath.get(key), one.fact());
+                    if (!changed && shapes && previous.has(key, one.fact().fingerprint())) {
+                        // 変わっていない jar。形の指紋は前回の索引から写す（クラスの中身を読み直さない）
+                        writer.copy(previous, key);
+                        continue;
+                    }
+                    List<LibraryIndex.Entry> entries = shapes ? withShapes(entry, one.entries()) : one.entries();
+                    writer.library(key, one.fact().fingerprint(), shapes, entries);
+                    if (changed) {
+                        changedEntries.put(key, entries);
                     }
                 }
             }
@@ -252,6 +264,66 @@ final class LibraryDiff {
         diff.staleInProcess = stale[0];
         diff.indexWritten = written;
         return diff;
+    }
+
+    /**
+     * クラスの一覧に形の指紋（{@link ClassShape}）を付ける。クラスの中身を読み、読んだ中身が一覧の「中身を表す値」
+     * （jar は大きさと CRC、クラスフォルダは大きさ）と合うものにだけ付ける（JDK が jar の前の目次を見せているとき・読んで
+     * いるあいだに書き換えられたときに、別の中身の指紋を付けない）。読めない・合わない・同じ名前が 2 つある・{@code .java} は
+     * 空のまま（そのクラスは大きさと CRC で比べる）。jmod のクラスは {@code classes/} の下にある
+     */
+    private static List<LibraryIndex.Entry> withShapes(Path library, List<LibraryIndex.Entry> entries) {
+        if (entries.isEmpty() || !comparableByClass(entries)) {
+            return entries;
+        }
+        List<LibraryIndex.Entry> shaped = new ArrayList<>(entries.size());
+        if (Files.isDirectory(library)) {
+            for (LibraryIndex.Entry e : entries) {
+                String shape = "";
+                try {
+                    byte[] bytes = Files.readAllBytes(library.resolve(e.name()));
+                    if (e.rest().startsWith(bytes.length + "\t")) {
+                        shape = ClassShape.of(bytes);
+                    }
+                } catch (IOException | RuntimeException ex) {
+                    // 空のまま
+                }
+                shaped.add(new LibraryIndex.Entry(e.name(), e.rest(), shape));
+            }
+            return shaped;
+        }
+        String prefix = library.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jmod") ? JMOD_CLASSES : "";
+        try (ZipFile zip = new ZipFile(library.toFile())) {
+            CRC32 crc = new CRC32();
+            for (LibraryIndex.Entry e : entries) {
+                String shape = "";
+                try {
+                    ZipEntry entry = zip.getEntry(prefix + e.name());
+                    if (entry != null) {
+                        byte[] bytes;
+                        try (java.io.InputStream in = zip.getInputStream(entry)) {
+                            bytes = in.readAllBytes();
+                        }
+                        crc.reset();
+                        crc.update(bytes);
+                        String rest = bytes.length + "\t" + crc.getValue();
+                        if (e.rest().equals(rest) || e.rest().startsWith(rest + "\t")) {
+                            shape = ClassShape.of(bytes);
+                            // 版別クラスは、マニフェストの Multi-Release の値（中身を表す値の 3 つ目）も形のうち
+                            if (!shape.isEmpty() && e.rest().length() > rest.length()) {
+                                shape += e.rest().substring(rest.length()).replace('\t', ':');
+                            }
+                        }
+                    }
+                } catch (IOException | RuntimeException ex) {
+                    // 空のまま
+                }
+                shaped.add(new LibraryIndex.Entry(e.name(), e.rest(), shape));
+            }
+            return shaped;
+        } catch (IOException | RuntimeException ex) {
+            return entries;
+        }
     }
 
     /** 前回の L 行と指紋まで同じか（指紋が取れなかったものは同じとみなさない。毎回「変わった」に倒す） */
@@ -393,8 +465,8 @@ final class LibraryDiff {
             }
         }
         Map<String, List<LibraryIndex.Entry>> previous = LibraryIndex.read(narrowing.previous(), wanted);
-        Map<String, String> tableBefore = new HashMap<>();
-        Map<String, String> tableNow = new HashMap<>();
+        Map<String, LibraryIndex.Entry> tableBefore = new HashMap<>();
+        Map<String, LibraryIndex.Entry> tableNow = new HashMap<>();
         for (LibraryFact l : before) {
             addToTable(l, previous.get(l.path()), shared, tableBefore);
         }
@@ -404,10 +476,11 @@ final class LibraryDiff {
         Set<String> names = new HashSet<>(tableBefore.keySet());
         names.addAll(tableNow.keySet());
         for (String name : names) {
-            String was = tableBefore.get(name);
-            String is = tableNow.get(name);
-            if (Objects.equals(was, is)) {
-                continue;
+            LibraryIndex.Entry was = tableBefore.get(name);
+            LibraryIndex.Entry is = tableNow.get(name);
+            if (was != null && is != null && (was.rest().equals(is.rest())
+                    || (!was.shape().isEmpty() && was.shape().equals(is.shape())))) {
+                continue;   // 中身が同じか、メソッドの本体だけが違う（形の指紋が同じ）
             }
             ClassName c = ClassName.of(name);
             if (c == null) {
@@ -442,7 +515,7 @@ final class LibraryDiff {
      * 2 つ以上の jar にあるパッケージ（{@code shared}）のクラスは表に入れず、パッケージを {@link #changedPackages} に入れる
      */
     private void addToTable(LibraryFact library, List<LibraryIndex.Entry> entries, Set<String> shared,
-                            Map<String, String> table) {
+                            Map<String, LibraryIndex.Entry> table) {
         for (String pkg : library.packages()) {
             if (shared.contains(pkg)) {
                 changedPackages.add(pkg);
@@ -455,7 +528,7 @@ final class LibraryDiff {
         for (LibraryIndex.Entry e : entries) {
             ClassName c = ClassName.of(e.name());
             if (c != null && !shared.contains(c.pkg())) {
-                table.putIfAbsent(e.name(), e.rest());
+                table.putIfAbsent(e.name(), e);
             }
         }
     }
@@ -643,7 +716,7 @@ final class LibraryDiff {
         List<LibraryIndex.Entry> entries = new ArrayList<>(classes.size());
         for (Line c : classes) {
             entries.add(new LibraryIndex.Entry(c.name(),
-                    c.name().startsWith(VERSIONS) ? c.rest() + "\t" + release : c.rest()));
+                    c.name().startsWith(VERSIONS) ? c.rest() + "\t" + release : c.rest(), ""));
         }
         return new Scanned(new LibraryFact(key, fingerprint, new ArrayList<>(packages)), entries);
     }
@@ -774,7 +847,7 @@ final class LibraryDiff {
         String fingerprint = fingerprintOf(lines);   // lines を名前の順に並べ替える
         List<LibraryIndex.Entry> entries = new ArrayList<>(lines.size());
         for (Line line : lines) {
-            entries.add(new LibraryIndex.Entry(line.name(), line.rest()));
+            entries.add(new LibraryIndex.Entry(line.name(), line.rest(), ""));
         }
         return new Scanned(new LibraryFact(key, fingerprint, new ArrayList<>(packages)), entries);
     }

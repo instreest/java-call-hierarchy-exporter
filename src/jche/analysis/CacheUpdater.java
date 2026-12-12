@@ -517,7 +517,9 @@ public final class CacheUpdater {
                 break;
             }
         }
-        return new LibraryDiff.Index(LibraryIndex.fileFor(config.cacheFile), nextLibraryIndex, narrow);
+        // 前の結果を使わない設定（cache.enabled=false）では、形の指紋のためにクラスの中身を読まない
+        return new LibraryDiff.Index(LibraryIndex.fileFor(config.cacheFile), nextLibraryIndex, narrow,
+                config.cacheEnabled);
     }
 
     /**

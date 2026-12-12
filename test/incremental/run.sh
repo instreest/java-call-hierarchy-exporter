@@ -5847,14 +5847,79 @@ case_of "jar のクラス 1 つにオーバーロードを足す" edit_cj_overlo
 class_jar_parsed 1 "解析し直したのは、変わったクラス A を使う UseA だけ"
 class_jar_index "jar のクラス 1 つにオーバーロードを足す"
 
-# メソッドの本体だけを変える（クラスファイルの中身は変わるので、そのクラスを使うファイルは解析し直す。事実は変わらない）
+# メソッドの本体だけを変える。クラスファイルの大きさと CRC は変わるが、形の指紋（本体を除いた中身のハッシュ。
+# jche.analysis.ClassShape）は変わらないので、そのクラスを使うファイルも解析し直さない
 edit_cj_body() {
     printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { System.out.println(o); }\n}\n' \
         | jsrc cj/org/lib/b/B.java
     lib_jar cj
 }
 case_of "jar のクラス 1 つの本体だけを変える" edit_cj_body yes setup_class_jar
-class_jar_parsed 1 "解析し直したのは、変わったクラス B を使う UseB だけ"
+class_jar_parsed 0 "形の変わったクラスが無いので、どのファイルも解析し直さない"
+
+# 本体にラムダを足す。コンパイラが private なメソッド（lambda$baz$0）を足すので形が変わったことになる（多めに当てる側）
+edit_cj_lambda() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { Runnable r = () -> { }; r.run(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar のクラス 1 つの本体にラムダを足す" edit_cj_lambda yes setup_class_jar
+class_jar_parsed 1 "合成メソッドが増えて形が変わった B を使う UseB だけを解析し直した"
+
+# 定数の値だけを変える（宣言の並びも記述子も同じ。値は使う側に焼き込まれるので、解析し直さないと古い値が残る）
+setup_class_jar_const() {
+    setup_class_jar
+    printf 'package org.lib.b;\npublic class B {\n    public static final String MODE = "ALPHA";\n    public static void baz(Object o) { }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+    printf 'package cj;\npublic class UseB { static final String M = org.lib.b.B.MODE; void go() { org.lib.b.B.baz(M); } }\n' | jfile cj/UseB.java
+}
+edit_cj_const() {
+    printf 'package org.lib.b;\npublic class B {\n    public static final String MODE = "OMEGA";\n    public static void baz(Object o) { }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar の定数の値だけを変える" edit_cj_const yes setup_class_jar_const
+class_jar_parsed 1 "定数の値が変わった B を使う UseB だけを解析し直した"
+
+# throws だけを変える（記述子は同じ。Exceptions 属性が変わる）
+edit_cj_throws() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) throws java.io.IOException { }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar のメソッドの throws だけを変える" edit_cj_throws yes setup_class_jar
+class_jar_parsed 1 "throws が変わった B を使う UseB だけを解析し直した"
+
+# 変わっていない jar の索引は、前回の型索引から写す（クラスを読み直さない）。写した索引でも次の実行で比べられること。
+# 何も変えずに 1 回（どの jar も写す）、jar を 1 つだけ変えてもう 1 回（変わっていない co.jar は写す）
+setup_class_jar_two() {
+    setup_class_jar
+    printf 'package org.other;\npublic class O {\n    public static void o() { }\n}\n' | jsrc co/org/other/O.java
+    lib_jar co
+    printf 'package cj;\npublic class UseO { void go() { org.other.O.o(); } }\n' | jfile cj/UseO.java
+}
+edit_cj_copied() {
+    run mid.tsv || return
+    class_jar_shapes "何も変えない実行のあと" 8
+    edit_cj_body
+    run mid.tsv || return
+    class_jar_shapes "本体だけを変えた実行のあと" 8
+    rm -f mid.tsv
+    edit_cj_overload
+}
+class_jar_shapes() {   # $1=ラベル  $2=形の指紋の付いた E 行の件数
+    local n
+    n=$(awk -F'\t' '$1 == "E" && $4 != ""' .cache/*/library-index.tsv | wc -l | tr -d ' ')
+    if [ "$n" = "$2" ]; then
+        echo "  OK   $1 型索引のどのクラスにも形の指紋がある（$n 件）"
+    else
+        echo "  NG   $1 型索引の形の指紋の付いた行が $n 件です（期待は $2）"; fail=1
+    fi
+}
+case_of "前回の型索引から写した索引で比べる" edit_cj_copied yes setup_class_jar_two
+class_jar_parsed 1 "写した索引と比べて、解析し直したのは変わったクラス A を使う UseA だけ"
+class_jar_shapes "前回の型索引から写した索引で比べる" 8
 
 # jar の中の親（Base）にオーバーロードを足す。子（Sub）のクラスファイルは変わらないが、Sub を名前にするファイルの
 # I 行には親の Base も載っているので当たる。Sub を継ぐソースの型（Mine）は解析し直すと変わった型になり、UseMine に連鎖する
@@ -5955,7 +6020,7 @@ edit_cj_shadow() {
 case_of "同じ名前のクラスを持つ jar を足す（2 つの jar にあるパッケージ）" edit_cj_shadow yes setup_class_jar
 class_jar_parsed 2 "解析し直したのは、2 つの jar にあるパッケージ org.lib.a を使う UseA・UseA2"
 
-# 無名クラスだけが変わる（Outer$1）。ほかのファイルからは名前にできないので、囲む型を変わった型として当てる
+# 無名クラスの本体だけが変わる（B$1）。形は変わらないので解析し直さない
 setup_class_jar_anon() {
     setup_class_jar
     printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "a"; } }.toString(); }\n}\n' \
@@ -5968,6 +6033,15 @@ edit_cj_anon() {
     lib_jar cj
 }
 case_of "jar の無名クラスだけが変わる" edit_cj_anon yes setup_class_jar_anon
+class_jar_parsed 0 "無名クラスの形も変わっていないので、どのファイルも解析し直さない"
+
+# 無名クラスの形が変わる（メソッドが増える）。ほかのファイルからは名前にできないので、囲む型を変わった型として当てる
+edit_cj_anon_shape() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "a"; } public int hashCode() { return 1; } }.toString(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar の無名クラスの形が変わる" edit_cj_anon_shape yes setup_class_jar_anon
 class_jar_parsed 1 "解析し直したのは、無名クラスを囲む B を使う UseB だけ"
 fi   # -- 依存 jar をクラスごとに比べる（型索引）
 
