@@ -51,6 +51,7 @@ import jche.cache.FunctionalImplFact;
 import jche.cache.Guard;
 import jche.cache.HintFact;
 import jche.cache.LibraryFact;
+import jche.cache.LibraryIndex;
 import jche.cache.MethodDeclFact;
 import jche.cache.OverrideFact;
 import jche.cache.ReturnFact;
@@ -385,6 +386,8 @@ public final class CacheUpdater {
     private final Set<String> parsedThisRun = new HashSet<>();
     /** パス0 で今回のクラスパスを走査した結果。書き終えたときに見かけを見比べる（{@link #invalidateClasspathChangedDuringRun}） */
     private LibraryDiff libraries;
+    /** 今回の依存 jar の型索引の一時ファイル（{@link #libraryIndexFor}）。書き終えたら前回の索引と差し替える */
+    private Path nextLibraryIndex;
     /** 同じコンパイル単位の名前のファイル（同じクラスが 2 つのソースフォルダにある）。run の最初に作る */
     private SameUnitFiles units = SameUnitFiles.NONE;
     /**
@@ -468,21 +471,69 @@ public final class CacheUpdater {
         // 旧キャッシュはここで 1 回だけ開き、パス0 からパス5 まで同じチャネルで読む（クラスの説明「旧キャッシュの読み方」）。
         // 差し替える（最後の move）前に必ず閉じる（Windows は開いているファイルを置き換えられない）
         openOldCache();
-        boolean written;
         try {
-            written = update(live, tmpCache, partialCache, progress, extractor, result);
-        } finally {
-            closeOldCache();
-        }
-        if (!written) {
-            return result;   // 何も変わっていない。旧キャッシュをそのまま残した
-        }
-        progress.finish();
+            boolean written;
+            try {
+                written = update(live, tmpCache, partialCache, progress, extractor, result);
+            } finally {
+                closeOldCache();
+            }
+            if (!written) {
+                installLibraryIndex();
+                return result;   // 何も変わっていない。旧キャッシュをそのまま残した
+            }
+            progress.finish();
 
-        invalidateChangedDuringRun(tmpCache, live, startTimes);
-        invalidateClasspathChangedDuringRun(tmpCache);
-        Files.move(tmpCache, config.cacheFile, StandardCopyOption.REPLACE_EXISTING);
-        return result;
+            invalidateChangedDuringRun(tmpCache, live, startTimes);
+            invalidateClasspathChangedDuringRun(tmpCache);
+            Files.move(tmpCache, config.cacheFile, StandardCopyOption.REPLACE_EXISTING);
+            installLibraryIndex();
+            return result;
+        } finally {
+            // 差し替えたあとは無い。差し替えなかった（失敗した・書けなかった）ときに消す
+            TempFiles.delete(nextLibraryIndex);
+            nextLibraryIndex = null;
+        }
+    }
+
+    /**
+     * 今回の依存 jar の型索引の書き先を作る（{@link LibraryDiff.Index}）。作れなければ null（索引を使わない。
+     * 変わった jar はパッケージすべてが影響範囲になるだけで、結果は変わらない）。
+     *
+     * <p>クラスごとに比べるのは、旧キャッシュがあり、解析するソースに {@code module-info.java} が無いときだけ
+     * （{@link LibraryDiff} の「クラスごとに比べる」）
+     */
+    private LibraryDiff.Index libraryIndexFor(boolean hasOldCache, Map<String, SourceFile> live) {
+        try {
+            nextLibraryIndex = TempFiles.create(config.cacheFile, TempFiles.LIBRARIES);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+        boolean narrow = hasOldCache;
+        for (String rel : live.keySet()) {
+            if (declaresNoType(rel)) {
+                narrow = false;
+                break;
+            }
+        }
+        return new LibraryDiff.Index(LibraryIndex.fileFor(config.cacheFile), nextLibraryIndex, narrow);
+    }
+
+    /**
+     * 今回の依存 jar の型索引を、前回のものと差し替える。キャッシュを書き終えた（か、そのまま残すと決めた）あとで呼ぶ
+     * （先に差し替えると、この実行が途中で終わったときに、旧キャッシュの L 行と合わない索引が残る。合わない索引は
+     * 指紋で見分けて使わないので結果は変わらないが、次の実行で狭められなくなる）。
+     * 差し替えられなくても解析の結果には関わらないので、知らせるだけにする
+     */
+    private void installLibraryIndex() {
+        if (nextLibraryIndex == null || libraries == null || !libraries.indexWritten) {
+            return;
+        }
+        try {
+            Files.move(nextLibraryIndex, LibraryIndex.fileFor(config.cacheFile), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException e) {
+            Log.info(Messages.format("analysis.libraryIndexNotWritten", LibraryIndex.fileFor(config.cacheFile), e));
+        }
     }
 
     /**
@@ -495,7 +546,8 @@ public final class CacheUpdater {
         // --- パス0: 旧キャッシュの依存 jar（L行）と今回のクラスパスを突き合わせる ---
         List<LibraryFact> oldLibraries = (oldChannel != null) ? readOldLibraries() : null;
         LibraryDiff libraries = LibraryDiff.compute(layout.classpathArray(),
-                (oldLibraries != null) ? oldLibraries : List.of(), layout.projectRoot);
+                (oldLibraries != null) ? oldLibraries : List.of(), layout.projectRoot,
+                libraryIndexFor(oldLibraries != null, live));
         this.libraries = libraries;
         boolean oldCacheUsable = (oldLibraries != null) && environmentStillAccepted(extractor, libraries);
         if (oldCacheUsable && libraries.any()) {
@@ -506,7 +558,7 @@ public final class CacheUpdater {
         try (DepsIndex deps = new DepsIndex(config.cacheFile)) {
             // --- パス1: 有効なブロックと「変わった型」を集める ---
             Set<String> valid = new HashSet<>();
-            StaleTypes stale = new StaleTypes(libraries.changedPackages);
+            StaleTypes stale = new StaleTypes(libraries.changedPackages, libraries.changedTypes);
             // 今のソースの置き場所のフォルダのパッケージ（前回のぶんはパス1 で旧キャッシュの F 行のパスから数える）。
             // JDT はパッケージがあるかをフォルダで決めるので、型の無いファイルだけのパッケージも数える（StaleTypes#endOfSources）
             for (SourceFile f : live.values()) {

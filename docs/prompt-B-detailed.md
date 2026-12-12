@@ -317,7 +317,12 @@ sealed な型・アノテーション型を宣言するファイルは指紋に�
 ファイルへも連鎖させる（削除だけのときも）。追加・差し替えの
 ときだけは、前回型解決に失敗していたファイルも解析し直す（無い型の名前は依存に残らないので、パッケージでは
 当たらない。削除だけなら解決できる型は増えず、失敗していた型解決が成功に変わる理由にならない）。実行する JDK が変わったときはキャッシュ全体を作り直す。
-ログには `[cache] 依存jarの変更を検知: 追加=A 変更=B 削除=C（影響するパッケージ N 件）` と
+変わった jar は、前回の実行がキャッシュの隣に残したクラスの一覧（`library-index.tsv`。エントリ名・大きさ・CRC）と今回の一覧を
+クラスごとに比べ、前回も今回もあって中身の違うクラスは「変わった型」としてその型（と入れ子の型）を依存に持つファイルだけに当て、
+クラスの名前が増えた・減ったパッケージだけをパッケージの単位で当てる。一覧が無い・読めない・`L` 行の指紋と合わない jar、
+2 つ以上の jar にあるパッケージ、`.java` のあるクラスフォルダ、同じ名前のエントリが 2 つある jar、解析するソースに
+`module-info.java` があるプロジェクトでは比べず、jar のパッケージすべてを当てる（一覧は事実を持たず、無くても結果は変わらない）。
+ログには `[cache] 依存jarの変更を検知: 追加=A 変更=B 削除=C（影響するパッケージ N 件、型 M 件）` と
 `新規解析=N（うち依存先の変更による再解析=M、依存jarの変更による再解析=K）` を出す。
 
 パースは 100 ファイルずつまとめて行う（1ファイルずつでは規模に対して超線形に遅くなる）。全件解析と差分更新とで
@@ -2580,7 +2585,7 @@ Registry.<clinit>(),fx.Registry,C,src/fx/Registry.java,3,1,1,1,NORMAL,1,0,
 | T31 準拠レベル範囲外 | `source.level=99` | 起動時に `IllegalArgumentException`。指定できる値の一覧を含む |
 | T32 準拠レベルの丸め | `source.level=1.4` | ログ `ソースレベル: 1.8（source.level=1.4 の指定による）` と `※ source.level=1.4 はこのJDTでは扱えないため 1.8 として解析します。`。既存キャッシュを破棄した旨が出る |
 | T41 依存先の変更による再解析 | キャッシュがある状態で `Dao.java` の末尾に空行とコメント行を追加して実行 | ログ `再利用=20 新規解析=10（うち依存先の変更による再解析=9） 失敗=0`（`Dao` を参照する9ファイルが再解析される）。両CSVは変更前と**バイト単位で一致**（CHA候補の行順も変わらない） |
-| T42 依存 jar の追加・削除 | `ext.properties` で1回実行してキャッシュを作り、`ext-deps.properties`（`library.folders=deps`）で2回目、`ext.properties` で3回目 | 2回目のログ `[cache] 依存jarの変更を検知: 追加=1 変更=0 削除=0（影響するパッケージ 1 件）…` と `再利用=24 新規解析=6（うち依存先の変更による再解析=2、依存jarの変更による再解析=4）`。T23 の import推定の行が `at fx.UsesLib.guess(UsesLib.java:8),org.apache.commons.lang3.StringUtils.isEmpty(CharSequence),UsesLib.guess,StringUtils.isEmpty,[EXTERNAL] no source to follow` に変わる（jar で解決できたので `callee` に引数型が付き、注記が変わる）。`(unresolved)` の行（`Unknown.call()`）は残る。3回目のログ `削除=1` と `再利用=29 新規解析=1（うち依存jarの変更による再解析=1）`、出力は1回目と**バイト単位で一致** |
+| T42 依存 jar の追加・削除 | `ext.properties` で1回実行してキャッシュを作り、`ext-deps.properties`（`library.folders=deps`）で2回目、`ext.properties` で3回目 | 2回目のログ `[cache] 依存jarの変更を検知: 追加=1 変更=0 削除=0（影響するパッケージ 1 件、型 0 件）…` と `再利用=24 新規解析=6（うち依存先の変更による再解析=2、依存jarの変更による再解析=4）`。T23 の import推定の行が `at fx.UsesLib.guess(UsesLib.java:8),org.apache.commons.lang3.StringUtils.isEmpty(CharSequence),UsesLib.guess,StringUtils.isEmpty,[EXTERNAL] no source to follow` に変わる（jar で解決できたので `callee` に引数型が付き、注記が変わる）。`(unresolved)` の行（`Unknown.call()`）は残る。3回目のログ `削除=1` と `再利用=29 新規解析=1（うち依存jarの変更による再解析=1）`、出力は1回目と**バイト単位で一致** |
 | T44 設定の検証 | `cache.folder=../x` | 起動時に `IllegalArgumentException`。メッセージに項目名 `cache.folder`、値 `../x`、「相対パスは設定ファイルのフォルダの配下だけ指定できます。外を指す場合は絶対パスで書いてください」の趣旨を含む |
 | | `max.depth=abc` | 起動時に `IllegalArgumentException`。メッセージに項目名 `max.depth` と値 `abc` を含む |
 | | `max.depth=`（空欄） | 既定値 50 で動き、出力は既定設定と一致 |

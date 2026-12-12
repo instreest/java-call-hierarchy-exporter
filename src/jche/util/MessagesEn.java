@@ -475,7 +475,7 @@ final class MessagesEn {
         return new String[] {
             "analysis.javaFileCount", "Java files: {0}",
             "analysis.progress.parse", "Parsing sources",
-            "analysis.libraryChanged", "[cache] Dependency jar change detected: {0}. Files referencing those packages, and files whose types failed to resolve, are analyzed again",
+            "analysis.libraryChanged", "[cache] Dependency jar change detected: {0}. Files referencing those packages and types, and files whose types failed to resolve, are analyzed again",
             "analysis.syntaxError", "Could not read the body because of syntax errors: {0} ({1} error(s). The calls in this file are not written to the output)",
             "analysis.fileFailed", "Analysis failed (skipped): {0} ({1})",
             "analysis.tooDeep", "the expression is nested too deeply for the Java parser (stack overflow; for example thousands of chained method calls). The calls in this file are not in the output. Split the expression, or run the analysis with a larger thread stack (for example JDK_JAVA_OPTIONS=-Xss16m)",
@@ -527,7 +527,8 @@ final class MessagesEn {
             "analysis.packageMismatch", "{0} declares package {1}, but its folder corresponds to package {2}. The Java parser finds the types of such a file from other files only when it analyzes those files together with it, so calls to them can be missing or resolved to another type of the same name, and the result can differ between runs (for example between a full and an incremental analysis). Move the file to the folder of its package. If many files are listed, source.folders probably points one level too high or too low (for example src instead of src/main/java); fix source.folders",
             "analysis.packageMismatch.more", "More files declare a package that does not match their folder ({1} in total; only the first {0} are listed)",
             "analysis.packageMismatch.default", "(the default package)",
-            "analysis.libraryDiff", "added={0} changed={1} removed={2} reordered={3} ({4} affected package(s))",
+            "analysis.libraryDiff", "added={0} changed={1} removed={2} reordered={3} ({4} affected package(s), {5} affected type(s))",
+            "analysis.libraryIndexNotWritten", "Could not write the dependency jar type index {0} (the next time a dependency jar changes, all of its packages are analyzed again; the results do not change): {1}",
             "analysis.libraryUnreadable", "Cannot read a dependency jar (it counts as changed every time): {0} ({1})",
             "analysis.libraryStaleInProcess", "The dependency jar {0} was rewritten in place (same modification time) while this process still had its old contents open, so the Java parser may keep reading the old contents. Restart the analysis server (or the IDE) and analyze again; the files analyzed in this run are analyzed again next time",
         };

@@ -5795,5 +5795,181 @@ if section "打ち切りのあとの印のブロック"; then
 abort_limit_case
 fi   # -- 打ち切りのあとの印のブロック
 
+# --- 依存 jar をクラスごとに比べる（依存 jar の型索引。jche.analysis.LibraryDiff の「クラスごとに比べる」） ---
+# 依存 jar が変わったとき、前回の実行が残した型索引（library-index.tsv）と今回のクラスの一覧を比べ、中身の変わった型を
+# 名前にするファイルと、クラスの名前が増えた・減ったパッケージに触れるファイルだけを解析し直す。どのケースも
+# 全件解析と同じになること（case_of）に加えて、解析し直した件数を見る（狭まっていること・狭めすぎていないこと）。
+# jar: org.lib.a.A・org.lib.a.A2・org.lib.b.B・org.lib.c.Base・org.lib.c.Sub（Base の子）・org.lib.d.Outer（と Inner）
+# ソース: それぞれを 1 つずつ使う cj.UseA・UseA2・UseB・UseSub・UseInner と、Sub を継ぐ cj.Mine・それを使う cj.UseMine
+setup_class_jar() {
+    rm -rf jarsrc
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(Object o) { }\n}\n' | jsrc cj/org/lib/a/A.java
+    printf 'package org.lib.a;\npublic class A2 {\n    public static void bar() { }\n}\n' | jsrc cj/org/lib/a/A2.java
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { }\n}\n' | jsrc cj/org/lib/b/B.java
+    printf 'package org.lib.c;\npublic class Base {\n    public void m(Object o) { }\n}\n' | jsrc cj/org/lib/c/Base.java
+    printf 'package org.lib.c;\npublic class Sub extends Base {\n}\n' | jsrc cj/org/lib/c/Sub.java
+    printf 'package org.lib.d;\npublic class Outer {\n    public static void n(Object o) { }\n    public static class Inner extends Outer {\n    }\n}\n' \
+        | jsrc cj/org/lib/d/Outer.java
+    lib_jar cj
+    printf 'package cj;\npublic class UseA { void go() { org.lib.a.A.foo("x"); } }\n' | jfile cj/UseA.java
+    printf 'package cj;\npublic class UseA2 { void go() { org.lib.a.A2.bar(); } }\n' | jfile cj/UseA2.java
+    printf 'package cj;\npublic class UseB { void go() { org.lib.b.B.baz("x"); } }\n' | jfile cj/UseB.java
+    printf 'package cj;\npublic class UseSub { void go() { new org.lib.c.Sub().m("x"); } }\n' | jfile cj/UseSub.java
+    printf 'package cj;\npublic class UseInner { void go() { org.lib.d.Outer.Inner.n("x"); } }\n' | jfile cj/UseInner.java
+    printf 'package cj;\npublic class Mine extends org.lib.c.Sub { }\n' | jfile cj/Mine.java
+    printf 'package cj;\npublic class UseMine { void go(Mine m) { m.m("x"); } }\n' | jfile cj/UseMine.java
+}
+class_jar_parsed() {   # $1=期待する新規解析の件数  $2=説明
+    if [ "$INC_PARSED" = "$1" ]; then
+        echo "  OK   $2（新規解析=$INC_PARSED）"
+    else
+        echo "  NG   $2 のはずが、新規解析=$INC_PARSED です（期待は $1）"; grep -a -F "[cache]" inc.log | head -3; fail=1
+    fi
+}
+class_jar_index() {   # 型索引がキャッシュの隣に残っていること
+    if ls .cache/*/library-index.tsv > /dev/null 2>&1; then
+        echo "  OK   $1 依存 jar の型索引（library-index.tsv）が残っている"
+    else
+        echo "  NG   $1 依存 jar の型索引（library-index.tsv）がありません"; fail=1
+    fi
+}
+
+if section "依存 jar をクラスごとに比べる（型索引）"; then
+# case_of の 3 つ目の引数はどれも yes（jar を作り直すと L 行の指紋が変わるので、ブロックの事実が変わらないケースでも
+# キャッシュは書き換え前と違う。ブロックが変わらないことは、解析し直した件数と全件解析との一致で見る）
+# jar のクラス 1 つにオーバーロードを足す。同じ jar のほかのクラス（同じパッケージの A2 も）を使うファイルは解析し直さない
+edit_cj_overload() {
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(Object o) { }\n    public static void foo(String s) { }\n}\n' \
+        | jsrc cj/org/lib/a/A.java
+    lib_jar cj
+}
+case_of "jar のクラス 1 つにオーバーロードを足す" edit_cj_overload yes setup_class_jar
+class_jar_parsed 1 "解析し直したのは、変わったクラス A を使う UseA だけ"
+class_jar_index "jar のクラス 1 つにオーバーロードを足す"
+
+# メソッドの本体だけを変える（クラスファイルの中身は変わるので、そのクラスを使うファイルは解析し直す。事実は変わらない）
+edit_cj_body() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { System.out.println(o); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar のクラス 1 つの本体だけを変える" edit_cj_body yes setup_class_jar
+class_jar_parsed 1 "解析し直したのは、変わったクラス B を使う UseB だけ"
+
+# jar の中の親（Base）にオーバーロードを足す。子（Sub）のクラスファイルは変わらないが、Sub を名前にするファイルの
+# I 行には親の Base も載っているので当たる。Sub を継ぐソースの型（Mine）は解析し直すと変わった型になり、UseMine に連鎖する
+edit_cj_parent() {
+    printf 'package org.lib.c;\npublic class Base {\n    public void m(Object o) { }\n    public void m(String s) { }\n}\n' \
+        | jsrc cj/org/lib/c/Base.java
+    lib_jar cj
+}
+case_of "jar の親のクラスにオーバーロードを足す（子のクラスは変わらない）" edit_cj_parent yes setup_class_jar
+class_jar_parsed 3 "解析し直したのは、親が変わった Sub を使う UseSub・Mine と、Mine を使う UseMine"
+
+# 外側の型（Outer）だけにオーバーロードを足す。入れ子の型（Outer.Inner）を名前にするファイルにも当たる
+edit_cj_outer() {
+    printf 'package org.lib.d;\npublic class Outer {\n    public static void n(Object o) { }\n    public static void n(String s) { }\n    public static class Inner extends Outer {\n    }\n}\n' \
+        | jsrc cj/org/lib/d/Outer.java
+    lib_jar cj
+}
+case_of "jar の外側の型にオーバーロードを足す（入れ子の型を使うファイル）" edit_cj_outer yes setup_class_jar
+class_jar_parsed 1 "解析し直したのは、Outer.Inner を使う UseInner だけ"
+
+# jar にクラスを足す。名前が増えたパッケージ（org.lib.a）は、今までどおりパッケージの単位で当てる
+edit_cj_add() {
+    printf 'package org.lib.a;\npublic class A3 {\n}\n' | jsrc cj/org/lib/a/A3.java
+    lib_jar cj
+}
+case_of "jar にクラスを足す（パッケージの単位で当てる）" edit_cj_add yes setup_class_jar
+class_jar_parsed 2 "解析し直したのは、クラスが増えたパッケージ org.lib.a を使う UseA・UseA2"
+
+# jar からクラスを消す。使っていたファイルは型解決に失敗するようになる
+edit_cj_remove() {
+    rm jarsrc/cj/org/lib/a/A2.java
+    lib_jar cj
+}
+case_of "jar からクラスを消す（パッケージの単位で当てる）" edit_cj_remove yes setup_class_jar
+class_jar_parsed 2 "解析し直したのは、クラスが減ったパッケージ org.lib.a を使う UseA・UseA2"
+
+# jar のファイル名が変わる版上げ（削除と追加になる）。前回・今回のクラスの表どうしを比べるので、同じように狭まる
+edit_cj_rename() {
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(Object o) { }\n    public static void foo(String s) { }\n}\n' \
+        | jsrc cj/org/lib/a/A.java
+    lib_jar cj
+    mv work/lib/cj.jar work/lib/cj-1.1.jar
+}
+case_of "jar のファイル名が変わる版上げ" edit_cj_rename yes setup_class_jar
+class_jar_parsed 1 "jar の名前が変わっても、解析し直したのは変わったクラス A を使う UseA だけ"
+
+# 中身の同じ jar を別の名前に変えただけ（クラスは 1 つも変わっていない）
+edit_cj_rename_only() {
+    mv work/lib/cj.jar work/lib/cj-renamed.jar
+}
+case_of "jar のファイル名だけを変える" edit_cj_rename_only yes setup_class_jar
+class_jar_parsed 0 "クラスが 1 つも変わっていないので、どのファイルも解析し直さない"
+
+# 型索引が無い（前の版のキャッシュ・消された）ときは、今までどおり jar のパッケージすべてを当てる
+edit_cj_no_index() {
+    rm -f .cache/*/library-index.tsv
+    edit_cj_overload
+}
+case_of "型索引が無いときはパッケージの単位に戻る" edit_cj_no_index yes setup_class_jar
+class_jar_parsed 7 "型索引が無いので、jar を使うファイルをすべて解析し直した"
+class_jar_index "型索引が無かった実行のあとにも"
+
+# 型索引が壊れている（途中で切れている）ときも同じ
+edit_cj_broken_index() {
+    local index
+    index=$(ls .cache/*/library-index.tsv)
+    head -c $(( $(wc -c < "$index") / 2 )) "$index" > "$index.cut" && mv "$index.cut" "$index"
+    edit_cj_overload
+}
+case_of "型索引が途中で切れているときはパッケージの単位に戻る" edit_cj_broken_index yes setup_class_jar
+class_jar_parsed 7 "型索引が読めないので、jar を使うファイルをすべて解析し直した"
+
+# 型索引が別の中身の jar のもの（旧キャッシュの L 行の指紋と合わない）なら使わない。
+# 索引だけを書き換え後の jar のものにすり替える（前回と今回が同じに見えて、何も解析し直さないと取りこぼす）
+edit_cj_foreign_index() {
+    local index
+    index=$(ls .cache/*/library-index.tsv)
+    edit_cj_overload
+    # 今回の jar の一覧（大きさと CRC）から索引の E 行の値を作り直すのは手間なので、いちど別のキャッシュで解析して作らせる
+    rm -rf foreign && mkdir -p foreign/p/src/x foreign/p/lib
+    cp work/lib/cj.jar foreign/p/lib/cj.jar
+    printf 'package x;\npublic class X { }\n' > foreign/p/src/x/X.java
+    sed -e "s#^project.root=.*#project.root=./p#" -e "s#^entry.packages=.*#entry.packages=x.X#" jche.properties > foreign/jche.properties
+    "$JAVA_BIN" -Dstdout.encoding=UTF-8 -cp "$CP" jche.CallHierarchyExporter foreign/jche.properties > foreign/out.log 2>&1 \
+        || { echo "  NG   すり替える索引を作れませんでした"; tail -3 foreign/out.log; fail=1; }
+    cp foreign/.cache/*/library-index.tsv "$index"
+    rm -rf foreign
+}
+case_of "型索引が旧キャッシュの jar と合わないときは使わない" edit_cj_foreign_index yes setup_class_jar
+class_jar_parsed 7 "指紋の合わない索引は使わず、jar を使うファイルをすべて解析し直した"
+
+# 同じパッケージが 2 つの jar にあるとき（どちらのクラスが使われるかは並びで決まる）は、パッケージの単位で当てる。
+# 先に並ぶ jar（ca）に同じ名前のクラス org.lib.a.A を足すと、A の解決先が変わる
+edit_cj_shadow() {
+    printf 'package org.lib.a;\npublic class A {\n    public static void foo(String s) { }\n}\n' | jsrc ca/org/lib/a/A.java
+    lib_jar ca
+}
+case_of "同じ名前のクラスを持つ jar を足す（2 つの jar にあるパッケージ）" edit_cj_shadow yes setup_class_jar
+class_jar_parsed 2 "解析し直したのは、2 つの jar にあるパッケージ org.lib.a を使う UseA・UseA2"
+
+# 無名クラスだけが変わる（Outer$1）。ほかのファイルからは名前にできないので、囲む型を変わった型として当てる
+setup_class_jar_anon() {
+    setup_class_jar
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "a"; } }.toString(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+edit_cj_anon() {
+    printf 'package org.lib.b;\npublic class B {\n    public static void baz(Object o) { new Object() { public String toString() { return "b"; } }.toString(); }\n}\n' \
+        | jsrc cj/org/lib/b/B.java
+    lib_jar cj
+}
+case_of "jar の無名クラスだけが変わる" edit_cj_anon yes setup_class_jar_anon
+class_jar_parsed 1 "解析し直したのは、無名クラスを囲む B を使う UseB だけ"
+fi   # -- 依存 jar をクラスごとに比べる（型索引）
+
 echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（シャード $SHARD_K/$SHARD_N）"
 if [ $fail = 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi
