@@ -345,7 +345,7 @@ for line in lines[1:]:
                 errors.append('Z: ' + line.decode())
             continue
         blocks += 1
-        want = column(line, 7)
+        want = column(line, 8)   # F 行の最後の列（解決状態の次）
         crc = zlib.crc32(line[:line.rindex(b'\t') + 1] + b'\n')
     elif want is not None:
         crc = zlib.crc32(line + b'\n', crc)

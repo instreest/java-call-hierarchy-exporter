@@ -264,12 +264,12 @@ blocks_sorted() {   # $1=キャッシュ  $2=外す行種別（grep -E の文字
 }
 normalized() { blocks_sorted "$1" ""; }
 
-# F 行のエラー数（と、それを含む検査値）を伏せたもの。依存 jar に無いクラスで JDT が打ち切る題材では、見つからない
+# F 行のエラー数（と、それで決まる解決状態・それらを含む検査値）を伏せたもの。依存 jar に無いクラスで JDT が打ち切る題材では、見つからない
 # クラスのエラーが 1 回の JDT の呼び出しで最初に出会ったファイルにだけ付くので、エラー数はバッチの組み方で移る
 # （docs/cache-unification-qa.md の Q129 の (b)）。型解決に失敗していたブロックは差分更新で必ず解析し直す（Q131）ので、
 # 全件解析と別の組で解析したそれらのブロックのエラー数は一致しない。事実（ほかの行）は一致しなければならない
 normalized_noerr() {
-    awk -F'\t' -v OFS='\t' 'substr($0, 1, 1) == "F" { $4 = "?"; $8 = "?" } { print }' "$1" > "$1.noerr"
+    awk -F'\t' -v OFS='\t' 'substr($0, 1, 1) == "F" { $4 = "?"; $8 = "?"; $9 = "?" } { print }' "$1" > "$1.noerr"
     blocks_sorted "$1.noerr" ""
 }
 
@@ -281,16 +281,16 @@ normalized_facts() { blocks_sorted "$1" "FT"; }
 # 行頭が既知の種別で、F 行の直後が必ず I 行であること。
 # 値に紛れ込んだタブ・改行で行が割れると、ここで引っかかる。
 # ブロックの中の行の並び（CacheFormat の「行の種別と列」の順。読み手がこの並びに依存している）:
-#   F, I, S*, N*, G*, R*, H*, D*, O*, V*, C と U（ソース上の順で混ざる）, M*, A*, K*, J*
+#   F, I, X*, S*, N*, G*, R*, H*, D*, O*, V*, C と U（ソース上の順で混ざる）, M*, A*, K*, J*
 # ある種別の行が、それより後ろに並ぶべき種別の行より後に出てこないこと。L・T 行はブロックより前、Z 行は最後
 check_rows() {   # $1=キャッシュ  $2=ラベル
     local bad
-    bad=$(awk 'BEGIN { split("F I S N G R H D O V C M A K J", order, " ")
+    bad=$(awk 'BEGIN { split("F I X S N G R H D O V C M A K J", order, " ")
                        for (i in order) rank[order[i]] = i + 0   # 添字は文字列なので数に直す
                        rank["U"] = rank["C"] }
                NR == 1 { next }
                { kind = substr($0, 1, 1) }
-               { if (index("TLFISNGRHDOVCUMAKJZ", kind) == 0) { print NR": 未知の行種別: "$0; next } }
+               { if (index("TLFIXSNGRHDOVCUMAKJZ", kind) == 0) { print NR": 未知の行種別: "$0; next } }
                prev == "F" && kind != "I" { print NR": F 行の次が I 行ではありません: "$0 }
                ended { print NR": Z 行（最終行）の後に行があります: "$0 }
                kind == "Z" { ended = 1 }
@@ -5970,6 +5970,108 @@ edit_cj_anon() {
 case_of "jar の無名クラスだけが変わる" edit_cj_anon yes setup_class_jar_anon
 class_jar_parsed 1 "解析し直したのは、無名クラスを囲む B を使う UseB だけ"
 fi   # -- 依存 jar をクラスごとに比べる（型索引）
+
+# --- 型解決の状態の記録（F 行の解決状態と X 行。jche.cache.FileAnalysis#resolutionFailed・jche.cache.ResolutionFailure） ---
+# 書き手は、型解決に失敗したか（エラーがある・バインディングが無いか回復したものだった箇所がある・U 行に BINDING_FAILED が
+# ある）を F 行の解決状態（OK / FAILED）に書き、失敗した箇所を X 行（種別・名前・最初の行・箇所数）に書く。
+# 差分更新は FAILED のブロックを何かが変わった実行で解析し直す（名前は照合しない）。
+state_of() {   # $1=キャッシュの複製  $2=F 行のパス。解決状態（F 行の 8 列目）を出す
+    awk -F'\t' -v p="$2" '$1 == "F" && $2 == p { print $8 }' "$1"
+}
+failures_of() {   # $1=キャッシュの複製  $2=F 行のパス。そのブロックの X 行を「種別:名前:最初の行:箇所数」で出す
+    awk -F'\t' -v p="$2" '$1 == "F" { on = ($2 == p) } on && $1 == "X" { print $2 ":" $3 ":" $4 ":" $5 }' "$1"
+}
+expect_state() {   # $1=キャッシュの複製  $2=F 行のパス  $3=期待する解決状態  $4=説明
+    local got
+    got=$(state_of "$1" "$2")
+    if [ "$got" = "$3" ]; then
+        echo "  OK   $4（解決状態=$got）"
+    else
+        echo "  NG   $4 のはずが、解決状態=$got です（期待は $3）"; fail=1
+    fi
+}
+expect_failure() {   # $1=キャッシュの複製  $2=F 行のパス  $3=期待する X 行（種別:名前:最初の行:箇所数）
+    if failures_of "$1" "$2" | grep -q -x -F "$3"; then
+        echo "  OK   $2 の X 行に $3 がある"
+    else
+        echo "  NG   $2 の X 行に $3 がありません: $(failures_of "$1" "$2" | paste -sd' ')"; fail=1
+    fi
+}
+expect_no_failures() {   # $1=キャッシュの複製  $2=F 行のパス  $3=説明
+    if [ -z "$(failures_of "$1" "$2")" ]; then
+        echo "  OK   $3"
+    else
+        echo "  NG   $3 のはずが、X 行があります: $(failures_of "$1" "$2" | paste -sd' ')"; fail=1
+    fi
+}
+
+if section "型解決の状態の記録（F 行の解決状態と X 行）"; then
+# 無い型を import して使うファイル。失敗した箇所が種別ごとに X 行に載る。あとから型のソースを足すと、失敗していた
+# ファイルを解析し直して OK に変わり、X 行が消える（X 行も全件解析と同じ）
+setup_state_missing() {
+    jfile st/Uses.java <<'JAVA'
+package st;
+import st.gone.Missing;
+public class Uses {
+    Missing held;
+    void go() {
+        Missing m = new Missing();
+        m.run();
+        Missing.start();
+        int n = Gone.COUNT;
+    }
+    void again(Missing other) {
+        other.run();
+    }
+}
+JAVA
+    printf 'package st;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile st/Clean.java
+}
+edit_state_missing() {
+    printf 'package st.gone;\npublic class Missing {\n    public void run() { }\n    public static void start() { }\n}\n' \
+        | jfile st/gone/Missing.java
+    printf 'package st;\npublic class Gone { static final int COUNT = 1; }\n' | jfile st/Gone.java
+}
+case_of "無い型を使うファイル（あとから型を足す）" edit_state_missing yes setup_state_missing
+expect_state base.tsv src/st/Uses.java FAILED "無い型を使うファイルは失敗"
+expect_state base.tsv src/st/Clean.java OK "エラーの無いファイルは成功"
+expect_failure base.tsv src/st/Uses.java "IMPORT:st.gone.Missing:2:1"
+expect_failure base.tsv src/st/Uses.java "TYPE:Missing:4:4"
+expect_failure base.tsv src/st/Uses.java "CALL:run:7:2"
+expect_failure base.tsv src/st/Uses.java "NAME:Missing:8:1"
+expect_failure base.tsv src/st/Uses.java "NAME:Gone.COUNT:9:1"
+expect_no_failures base.tsv src/st/Clean.java "エラーの無いファイルには X 行が無い"
+expect_state inc.tsv src/st/Uses.java OK "型を足したあとの差分更新で成功に変わる"
+expect_no_failures inc.tsv src/st/Uses.java "型を足したあとは X 行が消える"
+
+# 関係の無いファイルを書き換えただけでも、失敗しているファイルは解析し直す（名前は照合しない）。X 行は全件解析と同じまま
+edit_state_unrelated() {
+    printf 'package st;\npublic class Clean { void ok() { new Clean().ok(); new Clean().ok(); } }\n' | jfile st/Clean.java
+}
+case_of "失敗しているファイルと関係の無い書き換え" edit_state_unrelated yes setup_state_missing
+expect_state inc.tsv src/st/Uses.java FAILED "関係の無い書き換えのあとも失敗のまま"
+expect_failure inc.tsv src/st/Uses.java "TYPE:Missing:4:4"
+if [ "$INC_PARSED" = 2 ]; then
+    echo "  OK   解析し直したのは、書き換えた Clean と失敗している Uses の 2 件（新規解析=$INC_PARSED）"
+else
+    echo "  NG   解析し直した件数が違います（新規解析=$INC_PARSED。期待は 2）"; fail=1
+fi
+
+# 無い型の名前を自分では書いていないファイル。ほかのファイルの宣言の戻り値の型が無いとき、その値のフィールドを読む側は
+# 型の名前を書いていないが、フィールドのバインディングが無いので失敗にする（X 行は式の中の名前 NAME）
+setup_state_silent() {
+    printf 'package sl;\npublic class Maker {\n    public static sl.gone.Thing make() { return null; }\n}\n' | jfile sl/Maker.java
+    printf 'package sl;\npublic class Reader {\n    Object read() { return Maker.make().value; }\n}\n' | jfile sl/Reader.java
+}
+edit_state_silent() {
+    printf 'package sl.gone;\npublic class Thing {\n    public Object value;\n}\n' | jfile sl/gone/Thing.java
+}
+case_of "無い型の名前を書いていないファイル（無い型の値のフィールドを読む）" edit_state_silent yes setup_state_silent
+expect_state base.tsv src/sl/Maker.java FAILED "無い型を戻り値に書いたファイルは失敗"
+expect_state base.tsv src/sl/Reader.java FAILED "無い型の値のフィールドを読むファイルは失敗"
+expect_failure base.tsv src/sl/Reader.java "NAME:value:3:1"
+expect_state inc.tsv src/sl/Reader.java OK "型を足したあとの差分更新で成功に変わる"
+fi   # -- 型解決の状態の記録（F 行の解決状態と X 行）
 
 echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（シャード $SHARD_K/$SHARD_N）"
 if [ $fail = 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

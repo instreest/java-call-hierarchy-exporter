@@ -46,7 +46,7 @@
 | ファイル | 内容 |
 |---|---|
 | [architecture.md](architecture.md) | 内部の作りの全体図。3 フェーズと 3 層、起動コマンドから CSV までに通るクラス、入口 3 つ（`Jche` / `CallHierarchyExporter` / `Exporter`）の関係、パッケージの依存の向き、パッケージと主要クラスの表、デバッグの最初の一手 |
-| [glossary.md](glossary.md) | 用語集。解決・選択・書き手・読み手・事実・段 0〜6・ライブラリ呼び出し規則・拡張・指紋・検査値・バッチ・添えるファイルなどを「用語 → コード上の名前 → 意味」で。キャッシュの行種別（F・I・S・N・G・R・H・D・O・V・C・U・M・A・K・J・L・T・Z）と record の対応表 |
+| [glossary.md](glossary.md) | 用語集。解決・選択・書き手・読み手・事実・段 0〜6・ライブラリ呼び出し規則・拡張・指紋・検査値・バッチ・添えるファイルなどを「用語 → コード上の名前 → 意味」で。キャッシュの行種別（F・I・X・S・N・G・R・H・D・O・V・C・U・M・A・K・J・L・T・Z）と record の対応表 |
 | [resolution-selection-design.md](resolution-selection-design.md) | 解決（JLS。JDT に任せる書き手）・キャッシュ・選択（JVMS 5.4.6 の写し。`jche.graph.MethodSelection`）の 3 層の構図。命令ごとの対応、規則ごとの「どのコードが・どの行から・どう決め・どの検査が見るか」の対応表、差分更新との関係、健全性の点検表（要確認の箇所）、変更の影響範囲の判断のしかた |
 | [cache-design.md](cache-design.md) | 解析結果キャッシュの設計方針。1 ファイルの形（ブロック・記号表・値グラフ・条件の表・ブロックの検査値・型の行の親クラスの連鎖）、事実だけを持つこと、差分更新（依存する型・宣言の指紋・解析に失敗したファイル）、何も変わらないときに書き直さないこと、読む回数と一時ファイル、解析のあいだの書き換え、JDT に一緒に渡すファイル（バッチ）に事実を依らせないこと、依存 jar・クラスフォルダ（jmod・シンボリックリンク）と JDK / JDT の変更への追従 |
 | [out-of-process-analysis-design.md](out-of-process-analysis-design.md) | Eclipse プラグインが解析を別プロセス（別 JDK・同梱の JDT）で行う仕組み。プロトコルと配布物の構成 |

@@ -61,7 +61,7 @@ import java.util.Set;
  *                                                          .class と .java の一覧。{@link jche.analysis.LibraryDiff}）。
  *                                                          読めなければ空。無名パッケージのクラスはパッケージ
  *                                                          {@link LibraryFact#UNNAMED_PACKAGE} として載る
- *   F  相対パス  サイズ  エラー数  内容ハッシュ  構文エラー数  未解決数  crc
+ *   F  相対パス  サイズ  エラー数  内容ハッシュ  構文エラー数  未解決数  解決状態  crc
  *                                                          ブロックの先頭。相対パスは project.root からのパスの要素を
  *                                                          {@code /} でつないだもの（jche.config.ProjectLayout#pathKeyOf。
  *                                                          ヘッダ行のソースフォルダ・T 行・L 行の jar も同じ綴り）。
@@ -70,6 +70,11 @@ import java.util.Set;
  *                                                          {@link jche.util.FileHash}（読めなければ空）。
  *                                                          未解決数は使える候補の無い U 行の数
  *                                                          （{@link UnresolvedCallFact#hasUsableCandidate}）。
+ *                                                          解決状態は {@code OK} か {@code FAILED}（型解決に失敗した。
+ *                                                          エラーがある・バインディングが無いか回復したものだった箇所が
+ *                                                          ある・U 行に BINDING_FAILED がある。
+ *                                                          {@link FileAnalysis#resolutionFailed}）。差分更新は、
+ *                                                          FAILED のブロックを何かが変わった実行で必ず解析し直す。
  *                                                          crc はブロックの検査値（下の「ブロックの検査値」）。
  *                                                          内容ハッシュが空の F 行は、解析のあいだにソースや依存 jar が
  *                                                          書き換えられた印でもある（次の実行で必ず解析し直す）。
@@ -157,6 +162,11 @@ import java.util.Set;
  *                                                          sealed な型かアノテーション型を宣言するファイルは、指紋に依らず
  *                                                          変わった型にする（{@link jche.cache.FileAnalysis#cascadesWhenReanalysed}。
  *                                                          下の「差分更新と依存」）
+ *   X  種別  名前  最初の行  箇所数                         型解決に失敗した箇所（{@link ResolutionFailure}）。I 行の直後。
+ *                                                          種別は TYPE（型の節）・IMPORT・CALL（呼び出し先）・NAME（式の中の
+ *                                                          名前）。同じ種別・同じ名前の箇所は 1 行にまとめ、最初の行の順に
+ *                                                          並べる。記録のための行で、差分更新は名前を照合しない（判定に
+ *                                                          使うのは F 行の解決状態だけ）。グラフの読み手は使わない
  *   S  番号  pkg  typeFqn  method  paramSig                   ブロック内のメソッドの記号表（{@link SymbolTable}）。
  *                                                          番号は 0 から詰めて振る。下の「記号」はこの番号
  *   N  番号  kind  value  recv  args  argCount  staticRecv    {@link ValueNode}。値グラフのノード。
@@ -520,15 +530,21 @@ public final class CacheFormat {
      *   <li>v47 C 行・U 行の呼び出し箇所の行番号（callLine）を、メソッド呼び出し（{@code a.b()} / {@code super.b()}）では式の先頭の
      *       行ではなく、メソッド名の末尾の行（javac が行番号表に書く {@code (} の行）にした。複数行にまたがる連鎖
      *       {@code a\n.b()\n.c()} の各呼び出しが、スタックトレースと同じ行になる（{@code docs/call-hierarchy-columns-qa.md}）</li>
+     *   <li>v48 F 行に解決状態（{@code OK} / {@code FAILED}）の列を足し（crc の前）、型解決に失敗した箇所の X 行を足した。
+     *       型解決に失敗したかを、F 行のエラー数と U 行の BINDING_FAILED から読み取るのをやめ、書き手が決めて書く。
+     *       エラーとして報告されない失敗（バインディングが無いか回復したものだった型の節・import・式の中の名前）も
+     *       失敗に数える</li>
      * </ul>
      */
-    public static final String VERSION = "jche-cache-v47";
+    public static final String VERSION = "jche-cache-v48";
 
     // 行の種別（各行の先頭1文字）
     public static final char ROW_SOURCES = 'T';
     public static final char ROW_LIBRARY = 'L';
     public static final char ROW_FILE = 'F';
     public static final char ROW_DEPENDENCIES = 'I';
+    /** 型解決に失敗した箇所（{@link ResolutionFailure}）。I 行の直後に並ぶ */
+    public static final char ROW_RESOLUTION_FAILURE = 'X';
     /** ブロック内のメソッドの記号表（{@link SymbolTable}） */
     public static final char ROW_SYMBOL = 'S';
     /** 値グラフのノード（{@link ValueNode}） */
@@ -579,16 +595,31 @@ public final class CacheFormat {
         };
     }
 
+    /** F 行の解決状態: 型解決に失敗していない */
+    public static final String RESOLUTION_OK = "OK";
+    /** F 行の解決状態: 型解決に失敗した（{@link FileAnalysis#resolutionFailed}） */
+    public static final String RESOLUTION_FAILED = "FAILED";
+
     /**
-     * F 行（{@code F パス サイズ エラー数 ハッシュ 構文エラー数 未解決数 crc}）を作る。
+     * F 行（{@code F パス サイズ エラー数 ハッシュ 構文エラー数 未解決数 解決状態 crc}）を作る。
      *
-     * @param unresolved 使える候補の無い U 行の数（{@link UnresolvedCallFact#hasUsableCandidate}）
-     * @param crc        ブロックの検査値（{@link BlockChecksum#hex}）
+     * @param unresolved       使える候補の無い U 行の数（{@link UnresolvedCallFact#hasUsableCandidate}）
+     * @param resolutionFailed 型解決に失敗したか（{@link FileAnalysis#resolutionFailed}）
+     * @param crc              ブロックの検査値（{@link BlockChecksum#hex}）
      */
     public static String fileRow(String relativePath, long size, int errors, String hash, int syntaxErrors,
-                                 int unresolved, String crc) {
+                                 int unresolved, boolean resolutionFailed, String crc) {
         return joinRow(String.valueOf(ROW_FILE), relativePath, String.valueOf(size), String.valueOf(errors),
-                hash, String.valueOf(syntaxErrors), String.valueOf(unresolved), crc);
+                hash, String.valueOf(syntaxErrors), String.valueOf(unresolved),
+                resolutionFailed ? RESOLUTION_FAILED : RESOLUTION_OK, crc);
+    }
+
+    /**
+     * F 行の解決状態が失敗か。{@link #RESOLUTION_OK} と書いてあるときだけ偽で、列が無い・読めない値は失敗とみなす
+     * （失敗していたブロックは解析し直されるだけなので、分からないときは安全側に倒す）
+     */
+    public static boolean resolutionFailedOf(String[] fileRow) {
+        return !RESOLUTION_OK.equals(columnAt(fileRow, 7));
     }
 
     /**
@@ -618,8 +649,11 @@ public final class CacheFormat {
 
     /** F 行に書かれたブロックの検査値。無ければ空文字（どの計算結果とも一致しない） */
     public static String crcOf(String[] fileRow) {
-        return columnAt(fileRow, 7);
+        return columnAt(fileRow, CRC_COLUMN);
     }
+
+    /** F 行の crc の列（最後の列） */
+    public static final int CRC_COLUMN = 8;
 
     private static int intColumn(String[] row, int index) {
         if (row == null || row.length <= index) {

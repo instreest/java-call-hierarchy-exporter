@@ -32,6 +32,7 @@ import jche.cache.Guard;
 import jche.cache.HintFact;
 import jche.cache.MethodDeclFact;
 import jche.cache.OverrideFact;
+import jche.cache.ResolutionFailure;
 import jche.cache.ReturnFact;
 import jche.cache.SymbolTable;
 import jche.cache.TypeFact;
@@ -264,10 +265,10 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
             // F 行と空の I 行（F 行の直後は必ず I 行。CacheFormat）。検査値は writeBlock と同じ求め方
             String deps = CacheFormat.joinRow("I", "", "");
             BlockChecksum checksum = new BlockChecksum();
-            checksum.addWithoutLastColumn(CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, ""));
+            checksum.addWithoutLastColumn(CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, true, ""));
             checksum.add(deps);
             try {
-                CacheUpdater.writeLine(cacheOut, CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, checksum.hex()));
+                CacheUpdater.writeLine(cacheOut, CacheFormat.fileRow(rel, file.size(), 0, "", 0, 0, true, checksum.hex()));
                 CacheUpdater.writeLine(cacheOut, deps);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);   // 書けなければ実行ごと失敗させる（解析の呼び出し元が戻す）
@@ -357,6 +358,10 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
         // I行はF行の直後に置く（差分更新で、ブロックを読み進める前に依存を判定するため）。
         // 依存・自分の宣言の指紋の 2 列
         body.add(CacheFormat.joinRow("I", String.join(",", dependenciesOf(fa)), declarationsDigestOf(fa)));
+        // 型解決に失敗した箇所（X 行）は I 行の直後。記録のための行で、読み手は判定に使わない
+        for (ResolutionFailure x : fa.failures()) {
+            body.add(x.toRow());
+        }
         body.addAll(symbols.rows());
         // 値グラフ（N行）は番号順。参照する行（G・R・C/U・J 行）より前にあれば、読み手は 1 回で取り込める
         for (ValueNode n : fa.valueNodes) {
@@ -391,12 +396,12 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
         // 検査値は F 行（crc 列を空にした形）から始める。F 行の件数も守る（CacheFormat の「ブロックの検査値」）
         BlockChecksum checksum = new BlockChecksum();
         checksum.addWithoutLastColumn(CacheFormat.fileRow(fa.relativePath, fa.size, fa.errors, fa.hash,
-                fa.syntaxErrors, fa.unresolvedCount(), ""));
+                fa.syntaxErrors, fa.unresolvedCount(), fa.resolutionFailed(), ""));
         for (String line : body) {
             checksum.add(line);
         }
         CacheUpdater.writeLine(w, CacheFormat.fileRow(fa.relativePath, fa.size, fa.errors, fa.hash, fa.syntaxErrors,
-                fa.unresolvedCount(), checksum.hex()));
+                fa.unresolvedCount(), fa.resolutionFailed(), checksum.hex()));
         for (String line : body) {
             CacheUpdater.writeLine(w, line);
         }

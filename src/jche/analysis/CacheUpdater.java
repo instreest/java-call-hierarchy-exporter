@@ -58,7 +58,6 @@ import jche.cache.ReturnFact;
 import jche.cache.SymbolTable;
 import jche.cache.TempFiles;
 import jche.cache.TypeFact;
-import jche.cache.UnresolvedCallFact;
 import jche.cache.ValueNode;
 import jche.analysis.CallEdgeExtractor.SourceFile;
 import jche.config.Config;
@@ -297,8 +296,10 @@ import jche.util.Warnings;
  * jar の無名パッケージのクラスは {@link LibraryFact#UNNAMED_PACKAGE} というパッケージとして扱い、点の無い型の名前が当たる。
  *
  * <h2>型解決に失敗していたファイル</h2>
- * 型解決に失敗していたブロック（F 行のエラー数が 0 でない、または U 行に BINDING_FAILED がある）は、無い型・見えない型の
- * 名前を依存に残せないので、何が変われば解けるかを I 行からは決められない。そこで、何かが変わった実行（変わったファイル・
+ * 型解決に失敗していたブロック（F 行の解決状態が {@code FAILED}。書き手が、エラーがある・バインディングが無いか回復した
+ * ものだった箇所がある・U 行に BINDING_FAILED がある、のどれかで決める。{@link jche.cache.FileAnalysis#resolutionFailed}）は、
+ * 無い型・見えない型の名前を依存に残せないので、何が変われば解けるかを I 行からは決められない。失敗した箇所は X 行に
+ * 記録するが（{@link jche.cache.ResolutionFailure}）、X 行の名前は照合しない（足りない型の名前がソースに現れない失敗がある）。そこで、何かが変わった実行（変わったファイル・
  * jar・できた／無くなったパッケージ・中身の分からないパッケージのどれかがある。{@link StaleTypes#isEmpty}）では、
  * <b>名前を照合せず必ず解析し直す</b>（パス3 の最初）。連鎖させるか（解析し直した型を変わった型にするか）は、ほかの
  * 解析し直したファイルと同じ決まり（宣言の指紋・jar に触れていた・sealed かアノテーション型）で決める。
@@ -1067,20 +1068,20 @@ public final class CacheUpdater {
         if (fileRow == null) {
             return;
         }
-        String[] f = Arrays.copyOf(fileRow, Math.max(fileRow.length, 8));
+        String[] f = Arrays.copyOf(fileRow, Math.max(fileRow.length, CacheFormat.CRC_COLUMN + 1));
         for (int i = 0; i < f.length; i++) {
             if (f[i] == null) {
                 f[i] = "";
             }
         }
         f[4] = "";   // 内容ハッシュ
-        f[7] = "";   // 検査値（下で求め直す）
+        f[CacheFormat.CRC_COLUMN] = "";   // 検査値（下で求め直す）
         BlockChecksum checksum = new BlockChecksum();
         checksum.addWithoutLastColumn(CacheFormat.joinRow(f));
         for (String line : body) {
             checksum.add(line);
         }
-        f[7] = checksum.hex();
+        f[CacheFormat.CRC_COLUMN] = checksum.hex();
         writeLine(out, CacheFormat.joinRow(f));
         for (String line : body) {
             writeLine(out, line);
@@ -1536,11 +1537,6 @@ public final class CacheUpdater {
                 in.addTo(block.checksum);
                 if (rowType == CacheFormat.ROW_TYPE) {
                     block.typeRows.add(in.line());
-                } else if (!block.bindingFailed && rowType == CacheFormat.ROW_UNRESOLVED
-                        && UnresolvedCallFact.BINDING_FAILED.equals(
-                                UnresolvedCallFact.reasonColumn(in.columns()))) {
-                    // エラーとしては報告されなかったが呼び出し先が解決できなかった。何かが変われば解析し直す
-                    block.bindingFailed = true;
                 }
             }
             if (block != null) {
@@ -1599,7 +1595,7 @@ public final class CacheUpdater {
                 declared.add(t);
             }
         }
-        if (block.inSources && intact && block.errors == 0 && !block.bindingFailed) {
+        if (block.inSources && intact && !block.resolutionFailed) {
             // 変わったファイルも解析し直すファイルも、解析した結果の型階層をこれと比べる（BlockWriter#hierarchyChanged）。
             // 壊れたブロックと型解決に失敗していたブロックの H 行は比べない（エラーのあるファイルの型は JDT の回復で揺れる。
             // 同じ名前の型の組の 2 つ目など。失敗していたブロックは名前に依らず解析し直し、宣言の指紋で連鎖する）
@@ -1617,7 +1613,7 @@ public final class CacheUpdater {
                 stale.declaredInValidBlock(t.typeFqn());
             }
             old.add(rel, block.start, end, block.errors, block.syntaxErrors, block.unresolved,
-                    irregularAtEnd != block.irregularAtStart, block.errors > 0 || block.bindingFailed,
+                    irregularAtEnd != block.irregularAtStart, block.resolutionFailed,
                     declared.isEmpty() ? null : declared.get(0).pkg());
             if (!block.deps.isEmpty()) {
                 deps.add(old.size - 1, block.deps);

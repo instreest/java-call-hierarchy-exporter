@@ -15,6 +15,8 @@ import org.eclipse.jdt.core.dom.Annotation;
 import org.eclipse.jdt.core.dom.AnnotationTypeDeclaration;
 import org.eclipse.jdt.core.dom.AnonymousClassDeclaration;
 import org.eclipse.jdt.core.dom.Assignment;
+import org.eclipse.jdt.core.dom.ChildListPropertyDescriptor;
+import org.eclipse.jdt.core.dom.ChildPropertyDescriptor;
 import org.eclipse.jdt.core.dom.ClassInstanceCreation;
 import org.eclipse.jdt.core.dom.CompilationUnit;
 import org.eclipse.jdt.core.dom.ConstructorInvocation;
@@ -24,6 +26,7 @@ import org.eclipse.jdt.core.dom.EnumConstantDeclaration;
 import org.eclipse.jdt.core.dom.EnumDeclaration;
 import org.eclipse.jdt.core.dom.Expression;
 import org.eclipse.jdt.core.dom.ExpressionMethodReference;
+import org.eclipse.jdt.core.dom.FieldAccess;
 import org.eclipse.jdt.core.dom.FieldDeclaration;
 import org.eclipse.jdt.core.dom.IMethodBinding;
 import org.eclipse.jdt.core.dom.IBinding;
@@ -35,15 +38,21 @@ import org.eclipse.jdt.core.dom.LambdaExpression;
 import org.eclipse.jdt.core.dom.MethodDeclaration;
 import org.eclipse.jdt.core.dom.MethodInvocation;
 import org.eclipse.jdt.core.dom.Name;
+import org.eclipse.jdt.core.dom.NameQualifiedType;
 import org.eclipse.jdt.core.dom.Modifier;
+import org.eclipse.jdt.core.dom.ParameterizedType;
 import org.eclipse.jdt.core.dom.ParenthesizedExpression;
 import org.eclipse.jdt.core.dom.PostfixExpression;
 import org.eclipse.jdt.core.dom.PrefixExpression;
 import org.eclipse.jdt.core.dom.QualifiedName;
+import org.eclipse.jdt.core.dom.QualifiedType;
 import org.eclipse.jdt.core.dom.RecordDeclaration;
 import org.eclipse.jdt.core.dom.ReturnStatement;
 import org.eclipse.jdt.core.dom.SimpleName;
+import org.eclipse.jdt.core.dom.SimpleType;
+import org.eclipse.jdt.core.dom.StructuralPropertyDescriptor;
 import org.eclipse.jdt.core.dom.SuperConstructorInvocation;
+import org.eclipse.jdt.core.dom.SuperFieldAccess;
 import org.eclipse.jdt.core.dom.SuperMethodInvocation;
 import org.eclipse.jdt.core.dom.SuperMethodReference;
 import org.eclipse.jdt.core.dom.TryStatement;
@@ -62,6 +71,7 @@ import jche.cache.MethodRef;
 import jche.cache.ModifierTokens;
 import jche.cache.OverrideFact;
 import jche.cache.RecvKind;
+import jche.cache.ResolutionFailure;
 import jche.cache.ReturnFact;
 import jche.cache.ValueNode;
 
@@ -1099,6 +1109,7 @@ final class FactVisitor extends ASTVisitor {
     @Override
     public boolean preVisit2(ASTNode node) {
         noteCandidates(node);
+        noteFailure(node);
         if (node instanceof Annotation a) {
             names.noteDependency(a.resolveTypeBinding());
         } else if (node instanceof Name n) {
@@ -1180,6 +1191,76 @@ final class FactVisitor extends ASTVisitor {
     /** JDT が解決できた（バインディングがあり、回復して作ったものでない）か */
     private static boolean resolved(IBinding b) {
         return b != null && !b.isRecovered();
+    }
+
+    /**
+     * 型解決に失敗した箇所（バインディングが無いか、回復して作ったものだった節）を記録する（X 行。
+     * {@link jche.cache.ResolutionFailure}）。1 件でもあれば、そのファイルの解決状態は失敗になる
+     * （{@link FileAnalysis#resolutionFailed}）。JDT がエラーとして報告しない失敗（ほかのファイルの宣言の型が無いときの、
+     * その型の値のフィールド参照など）もここで拾う。見るのは次の節。
+     * <ul>
+     *   <li>型の節のうち名前を書くもの（{@link SimpleType}・{@link QualifiedType}・{@link NameQualifiedType}）と、
+     *       アノテーションの型。配列・型引数付きの型などは、中の名前を書いた節で見る</li>
+     *   <li>import 文</li>
+     *   <li>式の位置に書いた名前（親の節が式を置く場所にある {@link Name}。ラベル・宣言の名前・メソッド名・型の節の中の
+     *       名前は式の位置に無い）と、フィールドの参照（{@code a.b().f}・{@code super.f}）</li>
+     * </ul>
+     * 呼び出し先（メソッド・コンストラクタ）は {@link CallSiteRecorder#record} が記録する。
+     * 無いか回復したものかは区別しない（どちらになるかは一緒に解析したファイルで変わりうる。{@link #preVisit2}）
+     */
+    private void noteFailure(ASTNode node) {
+        if (node instanceof SimpleType || node instanceof QualifiedType || node instanceof NameQualifiedType) {
+            if (!resolved(((Type) node).resolveBinding())) {
+                out.noteFailure(ResolutionFailure.TYPE, writtenTypeOf((Type) node), lineOf(node));
+            }
+        } else if (node instanceof Annotation a) {
+            if (!resolved(a.resolveTypeBinding())) {
+                out.noteFailure(ResolutionFailure.TYPE, a.getTypeName().getFullyQualifiedName(), lineOf(a.getTypeName()));
+            }
+        } else if (node instanceof ImportDeclaration imp) {
+            if (!resolved(imp.resolveBinding())) {
+                out.noteFailure(ResolutionFailure.IMPORT,
+                        imp.getName().getFullyQualifiedName() + (imp.isOnDemand() ? ".*" : ""), lineOf(imp));
+            }
+        } else if (node instanceof Name n) {
+            if (inExpressionPosition(n) && !resolved(n.resolveBinding())) {
+                out.noteFailure(ResolutionFailure.NAME, n.getFullyQualifiedName(), lineOf(n));
+            }
+        } else if (node instanceof FieldAccess f) {
+            if (!resolved(f.resolveFieldBinding())) {
+                out.noteFailure(ResolutionFailure.NAME, f.getName().getIdentifier(), lineOf(f.getName()));
+            }
+        } else if (node instanceof SuperFieldAccess f) {
+            if (!resolved(f.resolveFieldBinding())) {
+                out.noteFailure(ResolutionFailure.NAME, f.getName().getIdentifier(), lineOf(f.getName()));
+            }
+        }
+    }
+
+    /** 型の節に書いてある名前（アノテーションは除く） */
+    private static String writtenTypeOf(Type type) {
+        if (type instanceof SimpleType t) {
+            return t.getName().getFullyQualifiedName();
+        }
+        if (type instanceof QualifiedType t) {
+            return writtenTypeOf(t.getQualifier()) + "." + t.getName().getIdentifier();
+        }
+        if (type instanceof NameQualifiedType t) {
+            return t.getQualifier().getFullyQualifiedName() + "." + t.getName().getIdentifier();
+        }
+        if (type instanceof ParameterizedType t) {
+            return writtenTypeOf(t.getType());
+        }
+        return type.toString();
+    }
+
+    /** 名前が式の位置にあるか（親の節が {@link Expression} を置く場所。名前を置く場所・型の節の中は偽） */
+    private static boolean inExpressionPosition(Name name) {
+        StructuralPropertyDescriptor at = name.getLocationInParent();
+        if (at instanceof ChildPropertyDescriptor child) {
+            return child.getChildType() == Expression.class;
+        }
+        return at instanceof ChildListPropertyDescriptor list && list.getElementType() == Expression.class;
     }
 
     /**
