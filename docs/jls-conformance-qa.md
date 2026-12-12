@@ -1030,8 +1030,8 @@ jar の型の親型として持ち（`binarySupertypesOf`）、部分型の列�
   （`docs/jls-conformance-test-qa.md` の Q18）
 - `java.lang.Object` は載せない（`docs/excluded-entry-promotion-qa.md` の Q5・Q8）
 
-費用は H 行が長くなること（JDK の GUI クラスを継承した型で数十組）と、jar の型の親型が変わる（jar の差し替え）と型階層の
-安全網（`docs/cache-unification-qa.md` の Q132）で全件解析になること。どちらも安全側の費用として受け入れる。
+費用は H 行が長くなること（JDK の GUI クラスを継承した型で数十組）。安全側の費用として受け入れる（当初は、jar の型の親型が変わると
+型階層の安全網で全件解析になる費用もあったが、安全網は外した。`docs/cache-unification-qa.md` の Q145）。
 書き手の変更なので形式の版を v45 に上げた。検査は `test/pruning` の `JarList`（`List<String>` / `ArrayList<String>` 型の変数で
 呼んだ `size()` の候補に `JlList.size` が入り、その先の呼び出しが階層に残る）。
 

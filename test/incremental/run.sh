@@ -896,8 +896,8 @@ fi   # -- I 行に載らない依存（部分型のパスの並び・式の型�
 if section "I 行に載らない依存（新しい型と型階層・Doma・親の付け替え）"; then
 # 型解決に失敗しているブロック（Fail・Caller2）は、何かが変わった実行では名前を照合せず必ず解析し直す。
 # 新しいトップレベルの型（Foo2）ができたパッケージ（ntn）のブロックは、I 行に何かあれば解析し直す（名前の隠蔽。
-# どの名前が隠されるかは見ない）。入れ子の型を足すと型階層（H 行）が変わるので、残りをすべて解析し直す（安全網）。
-# 無名クラスは階層に数えない（docs/cache-unification-qa.md の Q131）
+# どの名前が隠されるかは見ない）。入れ子の型を足して型階層（H 行）が変わっても、全件解析には切り替えない
+# （docs/cache-unification-qa.md の Q145。以前は安全網として残りをすべて解析し直していた。Q131）
 setup_new_type_names() {
     jfile ntn/Fail.java <<'EOF'
 package ntn;
@@ -931,13 +931,12 @@ public class Main {
 }
 EOF
 }
-case_of "無名クラス・入れ子の型を足す（型階層が変わったので残りをすべて解析し直す）" \
+case_of "無名クラス・入れ子の型を足す（型階層が変わっても全件にしない）" \
     edit_new_type_anon yes setup_new_type_names
-ntn_total=$(find work/src -name '*.java' | wc -l)
-if [ "$INC_PARSED" = "$ntn_total" ] && grep -q -F "type hierarchy" inc.log; then
-    echo "  OK   入れ子の型を足したので全件（$ntn_total 件）を解析し直した（新規解析=$INC_PARSED）"
+if [ "$INC_PARSED" = 3 ]; then
+    echo "  OK   解析し直したのは書き換えた Main と、失敗している Fail・Caller2 の 3 件（新規解析=$INC_PARSED）"
 else
-    echo "  NG   入れ子の型を足したのに全件になっていません（新規解析=$INC_PARSED。期待は $ntn_total）"; fail=1
+    echo "  NG   入れ子の型を足しただけで、ほかのブロックも解析し直しています（新規解析=$INC_PARSED。期待は 3）"; fail=1
 fi
 edit_new_type_anon_only() {
     jfile ntn/Main.java <<'EOF'
@@ -971,9 +970,6 @@ if [ "$INC_PARSED" = 4 ]; then
     echo "  OK   解析し直したのは足した Foo2 と、同じパッケージの Main と、失敗している Fail・Caller2 の 4 件（新規解析=$INC_PARSED）"
 else
     echo "  NG   新しい型のパッケージの外のブロックも解析し直しています（新規解析=$INC_PARSED。期待は 4）"; fail=1
-fi
-if grep -q -F "type hierarchy" inc.log; then
-    echo "  NG   新しいファイルを足しただけで、型階層が変わったとして全件解析に切り替わっています"; fail=1
 fi
 
 # Doma のように、生成される実装（UserDaoImpl）をソースが名指さないフレームワークでは、生成物が無くても
@@ -1031,7 +1027,9 @@ else
     echo "  NG   @Dao の呼び出しに「実装は生成される（Doma）」の注記がありません"; fail=1
 fi
 
-# 親を付け替える（型階層が変わる）と、差分更新をやめて残りをすべて解析し直す（安全網。docs/cache-unification-qa.md の Q131）
+# 親を付け替える（型階層が変わる）。全件解析には切り替えず、付け替えた型とその部分型を使うファイルだけを解析し直す
+# （docs/cache-unification-qa.md の Q145）。C の親を P から Q に変えると、C・C の部分型 D・それらを使う UseC・UseD の
+# 呼び出し先（c.m() は P#m から Q#m へ）が変わる。P・Q だけを使う UseP は解析し直さない
 setup_hierarchy_net() {
     jfile hn/P.java <<'EOF'
 package hn;
@@ -1045,16 +1043,68 @@ EOF
 package hn;
 public class C extends P { }
 EOF
+    jfile hn/D.java <<'EOF'
+package hn;
+public class D extends C { }
+EOF
+    jfile hn/UseC.java <<'EOF'
+package hn;
+public class UseC { void go(C c) { c.m(); } }
+EOF
+    jfile hn/UseD.java <<'EOF'
+package hn;
+public class UseD { void go(D d) { d.m(); } }
+EOF
+    jfile hn/UseP.java <<'EOF'
+package hn;
+public class UseP { void go(P p, Q q) { p.m(); q.m(); } }
+EOF
 }
 edit_hierarchy_net() {
     sed -i 's/public class C extends P/public class C extends Q/' work/src/hn/C.java
 }
-case_of "親を付け替える（型階層が変わったので残りをすべて解析し直す）" edit_hierarchy_net yes setup_hierarchy_net
-hn_total=$(find work/src -name '*.java' | wc -l)
-if [ "$INC_PARSED" = "$hn_total" ] && grep -q -F "type hierarchy" inc.log; then
-    echo "  OK   親を付け替えたので全件（$hn_total 件）を解析し直した（新規解析=$INC_PARSED）"
+case_of "親を付け替える（型階層が変わっても全件にしない）" edit_hierarchy_net yes setup_hierarchy_net
+if [ "$INC_PARSED" = 4 ]; then
+    echo "  OK   解析し直したのは付け替えた C と、部分型の D、それらを使う UseC・UseD の 4 件（新規解析=$INC_PARSED）"
 else
-    echo "  NG   親を付け替えたのに全件になっていません（新規解析=$INC_PARSED。期待は $hn_total）"; fail=1
+    echo "  NG   親を付け替えたときの解析し直しが 4 件ではありません（新規解析=$INC_PARSED）"; fail=1
+fi
+
+# 中間のインターフェースを足す（I を J の子にする）。I を実装する型とその利用者だけを解析し直す
+setup_hierarchy_iface() {
+    jfile hi/J.java <<'EOF'
+package hi;
+public interface J { default void j() { } }
+EOF
+    jfile hi/I.java <<'EOF'
+package hi;
+public interface I { void i(); }
+EOF
+    jfile hi/Impl.java <<'EOF'
+package hi;
+public class Impl implements I { public void i() { } }
+EOF
+    jfile hi/UseImpl.java <<'EOF'
+package hi;
+public class UseImpl {
+    void take(J j) { j.j(); }
+    void take(Object o) { }
+    void go(Impl x) { take(x); }
+}
+EOF
+    jfile hi/UseJ.java <<'EOF'
+package hi;
+public class UseJ { void go(J j) { j.j(); } }
+EOF
+}
+edit_hierarchy_iface() {
+    sed -i 's/public interface I {/public interface I extends J {/' work/src/hi/I.java
+}
+case_of "インターフェースに親を足す（選ばれるオーバーロードが変わる）" edit_hierarchy_iface yes setup_hierarchy_iface
+if [ "$INC_PARSED" = 3 ]; then
+    echo "  OK   解析し直したのは親を足した I と、実装する Impl、Impl を使う UseImpl の 3 件（新規解析=$INC_PARSED）"
+else
+    echo "  NG   インターフェースに親を足したときの解析し直しが 3 件ではありません（新規解析=$INC_PARSED）"; fail=1
 fi
 fi   # -- I 行に載らない依存（新しい型と型階層・Doma・親の付け替え）
 

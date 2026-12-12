@@ -105,8 +105,7 @@ import jche.util.Warnings;
  *   パス1 … 旧キャッシュを順に読み、サイズと内容ハッシュが一致し、検査値も合うファイル（有効）を覚える。
  *           無効・消滅したファイルのブロックが宣言していた型（H行）を「変わった型」として集める。
  *           どのブロックの H 行の親型も部分型の索引に足す（下記「親型の連鎖」）。
- *           宣言の連鎖のために、有効なブロックの自分の宣言の指紋（I 行の指紋の列）と、今のソースにあるファイルの
- *           ブロックの型階層の指紋（下記「型階層が変わったとき」）もここで覚える。
+ *           宣言の連鎖のために、有効なブロックの自分の宣言の指紋（I 行の指紋の列）もここで覚える。
  *           今のソースに無いファイルと同じコンパイル単位の名前のファイルも有効から外す
  *           （{@link SameUnitFiles#pairedWithDeleted}）。
  *           旧キャッシュを行として読むのはこの 1 回だけ。有効なブロックの依存（I 行）は一時ファイル
@@ -115,8 +114,7 @@ import jche.util.Warnings;
  *   パス2 … 変更・追加されたファイルを解析して新キャッシュへ書く。
  *           そのファイルが宣言する型も「変わった型」に加える（改名・追加に備える）。H 行の親型は部分型の索引に足す。
  *           前回どのブロックも宣言していなかったトップレベルの型のパッケージは「新しい型ができたパッケージ」としても
- *           覚える（下記「新しい型」）。解析したファイルの型階層が旧キャッシュと違えば、残りをすべて解析して
- *           パス3〜5 を飛ばす（下記「型階層が変わったとき」）。
+ *           覚える（下記「新しい型」）。
  *   パス3 … 依存の索引を読み、有効なブロックのうち、I行（依存する型）が
  *           「変わった型」または「変わったパッケージ」（変わった jar のパッケージと、解析に失敗したファイルの
  *           中身の分からないパッケージ）に触れるものを再解析に回す。
@@ -311,18 +309,18 @@ import jche.util.Warnings;
  * 解析するよう案内する。Doma のように生成物をソースが名指さないフレームワークでは、生成物が無くてもエラーにならない
  * （{@code test/incremental} の Doma のケース）。
  *
- * <h2>型階層が変わったとき（全件解析に切り替える）</h2>
- * 解析し直したファイル（パス2 の変わったファイル・パス4 の依存するファイル）の型階層（H 行の、名前で参照できる型の集合・
- * 親型・親クラスの連鎖・継承した実装。{@link BlockWriter#hierarchyDigestOf}）が旧キャッシュのブロックと違えば、
- * 依存で選ぶのをやめて、まだ有効なブロックのファイルをすべて解析し直す（{@link #analyzeAllIfHierarchyChanged}）。
- * 型階層は選択（jche.graph.MethodSelection。どの本体が動くか）の材料で、階層の変化がどのファイルの事実に効くかを
- * I 行と部分型の索引から漏れなく決められる保証は無い（親型の連鎖と型の頭の規則がそれを担っているが、入れ忘れは静かな
- * 食い違いになる）。階層を変える編集（親の付け替え・インターフェースの抽出・入れ子の型の追加）は本体の編集より少ないので、
- * その実行だけ全件になる費用を、安全網として受け入れる。無名クラス・ローカルクラス（{@code Main$1}）はほかのファイルから
- * 名前で参照できないので階層に数えない（本体にラムダや無名クラスを足しただけで全件にならない）。新しいファイルには
- * 比べる相手が無いので、足しただけでは切り替わらない（新しい型の決まりで届く）。型解決に失敗していたブロック・
- * 失敗したファイルも比べない（エラーのあるファイルの型は JDT の回復で揺れる。同じ名前の型の組の 2 つ目は「型が重複している」
- * エラーになり、組の相手の有無で H 行が変わる。それらは名前に依らず解析し直し、宣言の指紋で連鎖する）。
+ * <h2>型階層が変わったとき（全件解析には切り替えない）</h2>
+ * 親の付け替え・インターフェースの追加・入れ子の型の追加で型階層（H 行）が変わっても、ほかの変化と同じく依存で選ぶ。
+ * 書き換えたファイルの型は「変わった型」になり（パス2）、部分型の索引でその部分型もすべて変わった型になる（親型の連鎖）。
+ * 変わった型を I 行に持つファイル（その型か部分型を、式の型・宣言・親型のどれかで使うファイル）を解析し直すので、
+ * 階層の変化が選択（jche.graph.MethodSelection。どの本体が動くか）に効くファイルの H・O・C 行は作り直される。
+ * jar の型の親が変わったときも同じで、その型を I 行に持つファイル（jar の型の親型は推移的に I 行に載る）を解析し直し、
+ * その型を継承するソースの型を変わった型にする（{@link BlockWriter#libraryDriven}）。
+ *
+ * <p>形式 v43〜v48 では、解析し直したファイルの H 行が旧キャッシュと違えば、安全網として残りをすべて解析し直していた
+ * （docs/cache-unification-qa.md の Q131・Q132）。階層を変える編集のたびに全件になるのをやめるため、外した（同 Q145。
+ * 外す前に、安全網を切った状態で test/incremental の全ケースと、題材の型の親を機械的に付け替えた書き換えで、
+ * 差分更新と全件解析が一致することを確かめた）。
  *
  * <h2>解析に失敗したファイル（中身の分からないパッケージ）</h2>
  * 解析に失敗したファイル（JDT のスタックが溢れた・JDT が止まり、脇に置いて 1 つだけで解析し直しても止まった。
@@ -363,12 +361,6 @@ public final class CacheUpdater {
      * ファイルごとに 16 文字のハッシュ1つなので、ヒープに載せても軽い
      */
     private final Map<String, String> oldDeclarations = new HashMap<>();
-    /**
-     * 相対パス -> 旧キャッシュの型階層の指紋（{@link BlockWriter#hierarchyDigestOf}。今のソースにあるファイルの
-     * ブロックすべて。有効でないものも、変わったファイルを解析した結果と比べるために持つ）。
-     * 解析し直した結果と違えば、差分更新をやめて残りを全件解析する（クラスの説明「型階層が変わったとき」）
-     */
-    private final Map<String, String> oldHierarchy = new HashMap<>();
     /**
      * 検査値が合わなかったブロックのうち、そのファイルを今回解析し直すものの数
      * （旧キャッシュと引き継ぎの一時ファイルの合計。ログに 1 回だけ出す）。
@@ -575,7 +567,6 @@ public final class CacheUpdater {
                 // 丸ごと捨てて全件解析し直す（ヘッダが違ったときと同じ扱い）
                 valid.clear();
                 oldDeclarations.clear();
-                oldHierarchy.clear();
             } else {
                 // 同じ名前のファイルの組の片方が消えた（フォルダを外した場合も）。残ったほうのブロックには、組が同じ
                 // バッチにいたときの「型が重複している」エラーが残っているので、再利用せずに解析し直す（SameUnitFiles）
@@ -620,7 +611,7 @@ public final class CacheUpdater {
                     writeLine(cacheOut, line);
                 }
                 BlockWriter writer = new BlockWriter(cacheOut, result, progress, this::hashOf, oldDeclarations,
-                        oldHierarchy, changedDuringRun, parsedThisRun,
+                        changedDuringRun, parsedThisRun,
                         f -> StaleTypes.packageOfUnit(layout.unitNameOf(f.path())));
 
                 // --- パス2: 変更・追加されたファイルを解析 ---
@@ -642,9 +633,7 @@ public final class CacheUpdater {
                 // --- パス3・パス4: 依存で無効になったファイルを解析し直す（宣言が変わると連鎖するので不動点まで） ---
                 writer.cascade = ReanalysisCascade.WHEN_DECLARATIONS_CHANGED;
                 if (old != null && !valid.isEmpty()) {
-                    if (!analyzeAllIfHierarchyChanged(extractor, writer, live, valid)) {
-                        reanalyzeDependents(extractor, writer, live, valid, stale, deps, old);
-                    }
+                    reanalyzeDependents(extractor, writer, live, valid, stale, deps, old);
 
                     // --- パス5: 最後まで有効だったブロックを書き写す ---
                     copyValidBlocks(old, valid, outChannel, cacheOut, result);
@@ -823,33 +812,6 @@ public final class CacheUpdater {
             extractor.analyzeBatch(batch, writer);
             done += batch.size();
         }
-    }
-
-    /**
-     * 型階層が変わったら、差分更新をやめて残りをすべて解析し直す（クラスの説明「型階層が変わったとき」）。
-     * 解析し直したファイル（パス2・パス4）のどれかの型階層（H 行の型の集合・親型・親クラスの連鎖・継承した実装）が
-     * 旧キャッシュと違えば（{@link BlockWriter#hierarchyChanged}）、まだ有効なブロックのファイルをすべて
-     * ソースの一覧の順に解析し、有効なブロックを無くす（パス5 は何も書き写さない）。
-     *
-     * @return 全件解析に切り替えたか
-     */
-    private boolean analyzeAllIfHierarchyChanged(CallEdgeExtractor extractor, BlockWriter writer,
-                                                 Map<String, SourceFile> live, Set<String> valid) throws IOException {
-        String changedFile = writer.hierarchyChanged();
-        if (changedFile == null || valid.isEmpty()) {
-            return changedFile != null;
-        }
-        Log.info(Messages.format("analysis.cache.hierarchyChanged", changedFile, valid.size()));
-        List<SourceFile> rest = new ArrayList<>();
-        for (SourceFile f : live.values()) {
-            if (valid.contains(f.relativePath())) {
-                rest.add(f);
-            }
-        }
-        valid.clear();
-        writer.countAs = ReanalysisReason.BY_SOURCE;
-        analyzeInBatches(extractor, rest, writer);
-        return true;
     }
 
     /**
@@ -1573,7 +1535,6 @@ public final class CacheUpdater {
      *   <li>それ以外 … 無効。宣言していた型（H 行）を「変わった型」に加える
      *       （改名・削除された型を参照していたファイルを解析し直すため）</li>
      * </ul>
-     * どちらでも、今のソースにあるファイルのブロックなら型階層の指紋を覚える（{@link #oldHierarchy}）。
      *
      * @param end              ブロックの終わり（次の F 行・Z 行の先頭）のファイル上の位置
      * @param irregularAtEnd   そのときの {@link CacheReader#irregularities}
@@ -1598,12 +1559,6 @@ public final class CacheUpdater {
                 stale.packageBefore(t.pkg());
                 declared.add(t);
             }
-        }
-        if (block.inSources && intact && !block.resolutionFailed) {
-            // 変わったファイルも解析し直すファイルも、解析した結果の型階層をこれと比べる（BlockWriter#hierarchyChanged）。
-            // 壊れたブロックと型解決に失敗していたブロックの H 行は比べない（エラーのあるファイルの型は JDT の回復で揺れる。
-            // 同じ名前の型の組の 2 つ目など。失敗していたブロックは名前に依らず解析し直し、宣言の指紋で連鎖する）
-            oldHierarchy.put(live.get(block.rel).relativePath(), BlockWriter.hierarchyDigestOf(declared));
         }
         if (intact && block.identical) {
             // 有効なブロックは今のソースにある（isValidBlock）。パスは今のソース一覧の文字列を使い回す
@@ -1738,9 +1693,6 @@ public final class CacheUpdater {
             analyzeInBatches(extractor, filesOf(dependents, live), writer);
             writer.countAs = ReanalysisReason.BY_LIBRARY;
             analyzeInBatches(extractor, filesOf(libraryDependents, live), writer);
-            if (analyzeAllIfHierarchyChanged(extractor, writer, live, valid)) {
-                return;   // 解析し直したファイルの型階層が変わった。残りは全件解析した
-            }
         } while (stale.mark() != mark && !valid.isEmpty());
     }
 

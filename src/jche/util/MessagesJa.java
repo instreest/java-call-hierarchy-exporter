@@ -496,7 +496,6 @@ final class MessagesJa {
             "analysis.resume.librariesChanged", "[cache] 中断した前回の実行から依存jarが変わっているため引き継ぎません: {0}",
             "analysis.cache.truncated", "[cache] 既存キャッシュが途中で切れているため破棄して全件解析します（ファイル {0} 件ぶんを読みましたが、最後まで書き終えた印がありません）",
             "analysis.cache.damagedBlocks", "[cache] キャッシュの {0} ブロックが検査値と合わないため再利用しません（それらのファイルは解析し直します）",
-            "analysis.cache.hierarchyChanged", "[cache] {0} の型階層がキャッシュと違うため、差分更新をやめて残りの {1} ファイルを解析し直します（階層の変化の影響先は依存からは確実に決められないので、安全網として全件にします）",
             "analysis.cache.legacyDeleted", "[cache] 以前の版が残した {0} を消しました（キャッシュは 1 ファイルになりました）",
             "analysis.cache.legacyNotDeleted", "[cache] 以前の版が残した {0} を消せません（もう使わないので手で消して構いません）: {1}",
             "analysis.cache.unchanged", "[cache] 何も変わっていないため、キャッシュはそのまま使います",

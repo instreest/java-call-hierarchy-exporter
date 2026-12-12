@@ -63,19 +63,6 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     private final Function<SourceFile, String> hasher;
     /** 相対パス -> 旧キャッシュの自分の宣言の指紋（{@link ReanalysisCascade#WHEN_DECLARATIONS_CHANGED} の判定用） */
     private final Map<String, String> oldDeclarations;
-    /**
-     * 相対パス -> 旧キャッシュの型階層の指紋（{@link #hierarchyDigestOf}。今のソースにあるファイルの、型解決に失敗して
-     * いなかったブロックすべて。有効でないブロックも）。解析し直した結果と違えば、差分更新をやめて残りを全件解析する
-     * （{@link #hierarchyChanged}）
-     */
-    private final Map<String, String> oldHierarchy;
-    /**
-     * 解析したファイルの型階層（H 行の型の集合・親型・親クラスの連鎖・継承した実装）が旧キャッシュと違った、最初の
-     * ファイル。null なら違っていない。型階層が変われば、選択（jche.graph.MethodSelection）の材料が変わり、
-     * どのファイルの事実が影響を受けるかを I 行と部分型の索引から漏れなく決められる保証が無いので、
-     * 差分更新をやめて残りのファイルをすべて解析し直す（docs/cache-unification-qa.md の Q131）
-     */
-    private String hierarchyChanged;
     /** 解析のあいだに中身が変わったファイル（{@link CacheUpdater#changedDuringRun}）を積む先 */
     private final Set<String> changedDuringRun;
     /** この実行で解析したファイル（{@link CacheUpdater#parsedThisRun}）を積む先 */
@@ -115,14 +102,13 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
 
     BlockWriter(BufferedWriter cacheOut, CachePhaseResult result, Progress progress,
                 Function<SourceFile, String> hasher, Map<String, String> oldDeclarations,
-                Map<String, String> oldHierarchy, Set<String> changedDuringRun, Set<String> parsedThisRun,
+                Set<String> changedDuringRun, Set<String> parsedThisRun,
                 Function<SourceFile, String> packageOfFile) {
         this.cacheOut = cacheOut;
         this.result = result;
         this.progress = progress;
         this.hasher = hasher;
         this.oldDeclarations = oldDeclarations;
-        this.oldHierarchy = oldHierarchy;
         this.changedDuringRun = changedDuringRun;
         this.parsedThisRun = parsedThisRun;
         this.packageOfFile = packageOfFile;
@@ -131,32 +117,6 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     /** 書いた印のブロックの数 */
     long failedBlocks() {
         return failedBlocks;
-    }
-
-    /**
-     * 解析したファイルの型階層が旧キャッシュと違ったか（違った最初のファイルの相対パス。違っていなければ null）。
-     * 立ったら、{@link CacheUpdater} は依存で選ぶのをやめて、残りの有効なブロックのファイルをすべて解析し直す
-     */
-    String hierarchyChanged() {
-        return hierarchyChanged;
-    }
-
-    /**
-     * 型階層の指紋。ブロックの H 行のうち、ほかのファイルから名前で参照できる型（無名・ローカルの型
-     * {@code Main$1}・{@code Main$1Local} を除く）の、型・種別・親型・パッケージ・親クラスの連鎖・継承した実装を
-     * 並べたハッシュ。アノテーションは入れない（階層ではない）。型が 1 つも無ければ空文字。
-     * 旧キャッシュの H 行からも同じ関数で求める（{@link CacheUpdater#finishOldBlock}）
-     */
-    static String hierarchyDigestOf(List<TypeFact> types) {
-        List<String> lines = new ArrayList<>(types.size());
-        for (TypeFact t : types) {
-            if (isLocalOrAnonymous(t.typeFqn())) {
-                continue;
-            }
-            lines.add(new TypeFact(t.typeFqn(), t.kind(), t.superTypes(), t.pkg(), "", t.superclasses(),
-                    t.inheritedImpls(), t.binarySupertypes()).toRow());
-        }
-        return digestOf(lines);
     }
 
     /** 無名クラス・ローカルクラスの名前か（{@code $} の直後が数字。JDT の 2 進の名前の決まり） */
@@ -225,13 +185,6 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
             for (TypeFact t : fa.types) {
                 stale.register(t);
                 stale.packageNow(t.pkg());
-            }
-            // 型階層が旧キャッシュと違えば、差分更新をやめる印（旧キャッシュに無いファイル＝新しいファイルと、型解決に
-            // 失敗していた・しているファイルは比べない。CacheUpdater の「型階層が変わったとき」）
-            String before = oldHierarchy.get(file.relativePath());
-            if (hierarchyChanged == null && before != null && !fa.resolutionFailed()
-                    && !before.equals(hierarchyDigestOf(fa.types))) {
-                hierarchyChanged = file.relativePath();
             }
         }
         boolean all = stale != null && (shouldCascade(file, fa) || inheritsChangedLibrary(file, fa));

@@ -124,12 +124,12 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 |---|---|---|---|
 | 親の親（祖父母）の型のメソッドを足す・消す | H 7 列目の先の宣言、O 行 | 「親型の連鎖」（変わった型の部分型をすべて変わった型にする。`StaleTypes#register` の部分型の索引） | `test/incremental`（祖父母の型の変更） |
 | jar の親クラス・親インターフェースのメソッドを足す | `passesBinaryClass`・`superinterfaces` の jar の宣言 | I 行 (e)（jar の型の頭に現れる型）と L 行の jar の指紋 | `test/incremental`（jar の型の親にメソッドを足す） |
-| jar の型の親型が変わる（jar の差し替え） | H 9 列目（jar の型の親子）、`transitiveSubtypes` / `mostSpecific` | I 行 (e) で解析し直したファイルの H 行が変わり、型階層の安全網で残りを全件解析 | `test/incremental`（jar の型の親の変化） |
+| jar の型の親型が変わる（jar の差し替え） | H 9 列目（jar の型の親子）、`transitiveSubtypes` / `mostSpecific` | I 行 (e) でその型を使うファイルを解析し直し、その型を継承するソースの型を変わった型にして利用者へ連鎖させる（`BlockWriter#libraryDriven`。Q144） | `test/incremental`（jar の型の親の変化） |
 | 親型の型引数を変える（`Repo<User>` → `Repo<Order>`） | O 行・H 8 列目 | I 行 (e)（親型の型引数）と、自分の宣言の指紋（I 行の指紋の列。宣言の連鎖） | `test/incremental`（型引数にだけ現れる型の親） |
 | 中間のクラスが親をやめる・持つ | H 7 列目・8 列目 | 親型の連鎖 | `test/incremental`（継承した実装が変わる） |
 | 同じパッケージに型を足して import を隠す | C 行の呼び出し先そのもの | 「新しい型」（同じパッケージ・そのパッケージのオンデマンド import のブロックを解析し直す。`StaleTypes#touches`。名前は照合しない） | `test/incremental` |
 | 型解決に失敗していたファイル（無い型の名前は I 行に残らない） | C 行・U 行 | 何かが変わった実行では名前を照合せず必ず解析し直す（`CacheUpdater#reanalyzeDependents`） | `test/incremental`（無かった型を足す） |
-| 型階層そのものが変わる（親の付け替え・入れ子の型の追加） | H 行すべて | 安全網: 解析し直したファイルの H 行が旧キャッシュと違えば残りを全件解析（`BlockWriter#hierarchyDigestOf`・`CacheUpdater#analyzeAllIfHierarchyChanged`） | `test/incremental`（親を付け替える） |
+| 型階層そのものが変わる（親の付け替え・入れ子の型の追加） | H 行すべて | 書き換えたファイルの型と、その部分型すべて（親型の連鎖）を変わった型にし、それらを I 行に持つファイルを解析し直す（全件解析には切り替えない。`docs/cache-unification-qa.md` の Q145） | `test/incremental`（親を付け替える・インターフェースに親を足す） |
 
 書き手の変更で H・O・D・C 行の内容が変わりうるなら、`CacheFormat.VERSION` を上げる（上げ忘れは `test/cacheversion` が捕まえる）。
 

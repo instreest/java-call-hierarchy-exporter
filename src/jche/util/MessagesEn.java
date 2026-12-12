@@ -496,7 +496,6 @@ final class MessagesEn {
             "analysis.resume.librariesChanged", "[cache] The dependency jars changed since the interrupted run, so nothing is carried over: {0}",
             "analysis.cache.truncated", "[cache] The existing cache is truncated, so it is discarded and everything is analyzed (read {0} file block(s), but the finished marker is missing)",
             "analysis.cache.damagedBlocks", "[cache] {0} block(s) of the cache failed the integrity check, so they are not reused (those files are analyzed again)",
-            "analysis.cache.hierarchyChanged", "[cache] The type hierarchy of {0} differs from the cached one, so the incremental update is abandoned and the remaining {1} file(s) are analyzed again (a safety net: the effect of a hierarchy change cannot be traced through dependencies for certain)",
             "analysis.cache.legacyDeleted", "[cache] Deleted {0}, left by an older version (the cache is now a single file)",
             "analysis.cache.legacyNotDeleted", "[cache] Cannot delete {0}, left by an older version (it is no longer used and can be deleted by hand): {1}",
             "analysis.cache.unchanged", "[cache] Nothing changed; the cache is kept as is",
