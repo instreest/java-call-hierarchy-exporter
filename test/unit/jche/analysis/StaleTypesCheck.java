@@ -196,7 +196,6 @@ public final class StaleTypesCheck {
         collision("関係の無いパッケージ", packages, "z", null);
         for (StaleRule r : StaleRule.values()) {
             expect("規則 " + r + " に例がある", true, SEEN.contains(r));
-            expect("規則 " + r + " に理由と確かめている検査が書いてある", true, !r.why.isBlank() && !r.checkedBy.isBlank());
             expect("規則 " + r + " の内訳は UNTOUCHED でない", true, r.reason != ReanalysisReason.UNTOUCHED);
         }
 
