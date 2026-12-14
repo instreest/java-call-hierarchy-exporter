@@ -110,7 +110,7 @@ Eclipse / VSCode のプラグインは `jche.server.Server`（`--server`）を�
 ## 6. デバッグの最初の一手
 
 - **出力がおかしい**: `call-hierarchy.csv` の `resolved-by` 列（`RESOLVED:` / `UNEXPANDED:` / `UNRESOLVED:`）でどの段が決めたかが分かる。
-  ラベルの意味は `jche.graph.Resolution` と README の「具象クラスの解決」
+  ラベルの意味は `jche.graph.Resolution.Kind` と README の「具象クラスの解決」
 - **キャッシュを目で読みたい**: `jche.cache.CacheDump` が記号（S 行の番号）を 4 列に戻して出す。行種別は [glossary.md](glossary.md) の表と `CacheFormat` のクラスコメント
 - **差分更新が全件解析と違う**: `test/incremental/run.sh` の形（書き換え → 差分更新 → キャッシュを消して全件 → 比較）で再現する。
   事実がバッチ（JDT に一緒に渡すファイルの組）に依っていないかを疑う（[cache-design.md](cache-design.md)）

@@ -193,29 +193,25 @@ public final class InventoryReport {
         StringBuilder causes = new StringBuilder();
         for (int e = g.edgeStart(id); e < g.edgeEnd(id); e++) {
             Resolution res = resolver.resolve(e);
-            boolean multi = res.isMultiple();
-            boolean noImpl = Resolution.NO_IMPL.equals(res.label());
-            // 実装がコンパイル時生成の型（Doma の @Dao 等）も、その先を辿れない点は
-            // 実装なしと同じなので数に入れる。ただし原因が違うので言い分ける
-            boolean generated = res.isGeneratedImpl();
-            boolean fnImpl = g.hasFunctionalImpl(g.calleeOf(e));
-            if (!multi && !noImpl && !generated && !fnImpl) {
+            // 判定は call-hierarchy.csv の resolved-by 列・注記と同じ結論（Outcome）から出す。タグもそろえる。
+            // 同じ「絞れなかった」を一覧と階層で別の名前で書くと、片方で見つけた呼び出しをもう片方で追えなくなる。
+            // 実装がコンパイル時生成の型（Doma の @Dao 等）も、その先を辿れない点は実装なしと同じなので数に入れる
+            Outcome outcome = Outcome.of(res, g.hasFunctionalImpl(g.calleeOf(e)),
+                    res.targets().length <= expandMaxCandidates);
+            if (!outcome.isUnresolved()) {
                 continue;
             }
             count++;
-            // タグは call-hierarchy.csv の注記と揃える。同じ「絞れなかった」を
-            // 一覧と階層で別の名前で書くと、片方で見つけた呼び出しを
-            // もう片方で追えなくなる。判定の順も注記（StreamingTreeWalker.noteFor）と揃える。
-            // ラムダが実装しているメソッドはソース上に実装クラスが無くても（NO_IMPL でも）、
-            // 「実装が無い」のではなく「どのラムダが動くか未特定」なので LAMBDA を先に見る
-            String cause = fnImpl && !multi ? StreamingTreeWalker.CAUSE_LAMBDA
-                    : noImpl ? StreamingTreeWalker.CAUSE_NO_IMPL
-                    : generated ? StreamingTreeWalker.generatedCause(
-                            res.label().substring(Resolution.GENERATED_IMPL_PREFIX.length()))
-                    // 候補の数が expand.max.candidates 以下なら、階層では候補ごとに先へ降りている（CANDIDATE）
-                    : ((res.targets().length <= expandMaxCandidates)
-                            ? StreamingTreeWalker.CANDIDATE : StreamingTreeWalker.UNEXPANDED)
-                            + "CHA] " + RecvKind.describe(g.recvKindOf(e));
+            String cause = switch (outcome) {
+                case LAMBDA_UNDETERMINED -> StreamingTreeWalker.CAUSE_LAMBDA;
+                case NO_IMPL -> StreamingTreeWalker.CAUSE_NO_IMPL;
+                case GENERATED_IMPL -> StreamingTreeWalker.generatedCause(res.detail());
+                // 候補の数が expand.max.candidates 以下なら、階層では候補ごとに先へ降りている（CANDIDATE）
+                case CANDIDATES -> StreamingTreeWalker.CANDIDATE + "CHA] " + RecvKind.describe(g.recvKindOf(e));
+                case UNEXPANDED_CANDIDATES ->
+                        StreamingTreeWalker.UNEXPANDED + "CHA] " + RecvKind.describe(g.recvKindOf(e));
+                case LAMBDA_RESOLVED, RESOLVED -> throw new IllegalStateException(outcome.toString());
+            };
             // 同じ理由は1回だけ並べる。件数はcount側で分かる
             if (causes.indexOf(cause) < 0) {
                 if (causes.length() > 0) {

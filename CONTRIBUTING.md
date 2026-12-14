@@ -87,6 +87,8 @@ bash test/regression/run.sh
 | 設定ファイルの項目を足した・消した | `Config.KNOWN_KEYS` と `config/jche.properties` のひな形を直す（`KNOWN_KEYS` に無い項目は「読まない項目」として警告される。食い違いは `test/warnings/run.sh` が検出する。`docs/config-file-format-qa.md` の Q11） |
 | 利用者に見せる文言を足した | `MessagesEn.java` と `MessagesJa.java` の同じ分野・同じ並び・同じキーに足す（`test/nls`）。起動コマンドは `msg <キー>`。Eclipse / VSCode プラグインは置き場所が別（下記） |
 | 実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）を変えた | 3 か所を同時に直す: `MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`MethodSelection#resolvedDeclaration`。正本は `docs/resolution-selection-design.md` の 4 節 |
+| 解決の種類（`resolved-by` の後半）を足した | `Resolution.Kind` に列挙子を足す（名前がそのまま出力の綴り）。段どうしの判定は種類で比べ、綴り（`label()`）で比べない。README（日英）と `docs/glossary.md` の語彙の表に足す |
+| 「解決済みの辺」を辿る処理を足した | 自分で `resolve` と `callbackTargets` を並べず、`CallResolver#forEachTarget` で辿る集合（`EdgeTargets`）を選ぶ |
 | JDT の版を上げた | `CallHierarchyExporter.java` と `Jche.java` の `//DEPS`、`pom.xml` の 3 か所と README（`test/pom`・`test/readme` が見る）。`bash test/cacheversion/run.sh --update` で記録だけ合わせる |
 | JDT の API を新しく使った（`analysis` ほか） | 下限（3.28.0）に無い API なら `jche.analysis.JdtCompat` に置いて名前で引く。`bash test/jdt-floor/run.sh` で下限の jar でもコンパイルでき、回帰テストが通ることを見る |
 | 機能を足した・設計判断をした | `docs/<機能>-qa.md` に Q&A を残し、`docs/README.md` の索引に 1 行足す |
@@ -181,7 +183,7 @@ CI（`.github/workflows/smoke.yml`）と同じものを手元で実行できる�
   見出しは先頭の 1 列（起点）にだけ付き、2 ノード目以降の列には付かない。
   `resolved-by` の接頭辞は `RESOLVED:`（1 件に確定）・`CANDIDATE:`（候補のまま、候補ごとに先へ降りた）・
   `UNEXPANDED:`（候補のまま、降りなかった）で、候補のままの 2 つは候補の数と `expand.max.candidates` で分かれる。
-  `resolved-by` は注記と同じ判定から作り、`depth` は「`call-hierarchy` 列のノード数（先頭の起点を除く）」と一致させる
+  `resolved-by`・注記・methods.csv の `unresolvedCause` は同じ結論（`jche.report.Outcome`）から作り（判定を別々に書かない）、`depth` は「`call-hierarchy` 列のノード数（先頭の起点を除く）」と一致させる
   （`docs/call-hierarchy-columns-qa.md`）
 - キャッシュの形式や鍵を変えるときは、古いキャッシュを安全に捨てる経路を用意する（`docs/cache-dependency-jars-qa.md`）
 - **キャッシュは 1 系統（1 ファイル `analysis-cache.tsv`）で、ファイルを分けない。** ソースファイル 1 つにつき

@@ -17,7 +17,7 @@
 
 ## 2. 解決の段（`resolved-by` 列の語彙）
 
-`call-hierarchy.csv` の `resolved-by` 列は「接頭辞 + ラベル」で、ラベルは `jche.graph.Resolution` の定数。
+`call-hierarchy.csv` の `resolved-by` 列は「接頭辞 + ラベル」で、ラベルは `jche.graph.Resolution.Kind`（解決の種類）の綴り。
 候補が 1 件に定まれば `RESOLVED:`、候補のままなら `UNEXPANDED:`、型解決に失敗していれば `UNRESOLVED:`。
 
 | 用語 | コード上の名前 | 意味 |
