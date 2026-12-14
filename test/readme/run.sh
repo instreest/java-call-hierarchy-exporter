@@ -10,6 +10,10 @@
 #   - README の中のアンカー（#…）がすべて解決し、見出しのスラッグが重ならない（GitHub が -1 を付ける）
 #   - docs/ から README への、README から docs/ へのアンカー付きのリンクが解決する
 #   - README に書いた JDT の版が //DEPS の版と同じ
+#   - CONTRIBUTING.md の 4・6・7 節のすべての項目に「検査あり／題材次第／検査なし」の印があり、印が指す検査があり、
+#     書いた内訳が印の数と同じ
+#   - docs/ のすべての文書が索引にあり、GitHub がライセンスファイルとみなす名前が無い
+#   - 解析し直す規則（StaleRule）がすべて docs/cache-design.md の規則の一覧にある
 # ファイルの中身を読むだけなので、JDK もネットワークも要らない。
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -120,6 +124,57 @@ deps = re.search(r'org\.eclipse\.jdt\.core:([0-9.]+)', open('src/jche/CallHierar
 found = set(re.findall(r'JDT[^|\n]*?([0-9]+\.[0-9]+\.[0-9]+)', text))
 if found and found == {deps}: ok(f"README の JDT の版が //DEPS と同じ（{deps}）")
 else: ng(f"README の JDT の版 {sorted(found)} が //DEPS の {deps} と違う")
+
+# 6. CONTRIBUTING.md の決まりの印（忘れたら検査が落ちるか）
+contrib = open('CONTRIBUTING.md', encoding='utf-8').read()
+MARK = r'【(検査あり|題材次第): ([^】]+)】|【(検査なし)】'
+def section(text, start, end):
+    return text[text.index(start):text.index(end)]
+items, unmarked = [], []
+table = section(contrib, '## 4. ', '## 5. ')
+rows = [l for l in table.split('\n') if l.startswith('| ')]
+checklist = rows[rows.index('| 触ったもの | 忘れずにすること | 忘れたら |') + 1:]   # 印の凡例の表は数えない
+for l in checklist:
+    m = re.search(r'\| (?:' + MARK + r') \|$', l)
+    (items if m else unmarked).append((l, m))
+for start, end in (('## 6. ', '## 7. '), ('## 7. ', '## 8. ')):
+    for l in section(contrib, start, end).split('\n'):
+        if l.startswith('- '):
+            m = re.match(r'- (?:' + MARK + r') ', l)
+            (items if m else unmarked).append((l, m))
+if unmarked: ng(f"CONTRIBUTING.md の 4・6・7 節に印の無い項目がある: {[l[:40] for l, _ in unmarked]}")
+else: ok(f"CONTRIBUTING.md の 4・6・7 節の項目すべてに印がある（{len(items)} 項目）")
+count = {'検査あり': 0, '題材次第': 0, '検査なし': 0}
+missing = []
+for l, m in items:
+    kind = m.group(1) or m.group(3)
+    count[kind] += 1
+    for name in re.findall(r'test/[a-z-]+', m.group(2) or ''):
+        if not os.path.isdir(name): missing.append(name)
+    if m.group(2) and not re.fullmatch(r'(?:lint|test/[a-z-]+)(?:・(?:lint|test/[a-z-]+))*', m.group(2)):
+        missing.append(f"検査の名前でない: {m.group(2)}")
+if missing: ng(f"CONTRIBUTING.md の印が指す検査が無い: {sorted(set(missing))}")
+else: ok("CONTRIBUTING.md の印が指す検査がすべてある")
+stated = re.search(r'(\d+) 項目のうち、検査あり (\d+)・題材次第 (\d+)・検査なし (\d+)', contrib)
+actual = (len(items), count['検査あり'], count['題材次第'], count['検査なし'])
+if stated and tuple(int(x) for x in stated.groups()) == actual: ok(f"CONTRIBUTING.md に書いた内訳が印の数と同じ（検査あり {actual[1]}・題材次第 {actual[2]}・検査なし {actual[3]}）")
+else: ng(f"CONTRIBUTING.md に書いた内訳 {stated.groups() if stated else None} が印の数 {actual} と違う")
+
+# 7. docs/ の索引と名前、規則の表
+index = open('docs/README.md', encoding='utf-8').read()
+unlisted = [f for f in sorted(glob.glob('docs/*.md'))
+            if os.path.basename(f) != 'README.md' and f"]({os.path.basename(f)})" not in index]
+if unlisted: ng(f"docs/README.md の索引に無い文書: {unlisted}")
+else: ok("docs/ のすべての文書が docs/README.md の索引にある")
+banned = [f for f in sorted(glob.glob('docs/*'))
+          if re.search(r'license|licence|copyright|copying|patents', os.path.basename(f), re.I)]
+if banned: ng(f"docs/ に GitHub がライセンスファイルとみなす名前がある: {banned}")
+else: ok("docs/ に GitHub がライセンスファイルとみなす名前が無い")
+rules = re.findall(r'^    ([A-Z][A-Z_]+)\(ReanalysisReason\.', open('src/jche/analysis/StaleRule.java', encoding='utf-8').read(), re.M)
+design = open('docs/cache-design.md', encoding='utf-8').read()
+absent = [r for r in rules if f"`{r}`" not in design]
+if not rules or absent: ng(f"docs/cache-design.md の規則の一覧に無い StaleRule: {absent or '（列挙子を読めない）'}")
+else: ok(f"StaleRule の規則 {len(rules)} 個がすべて docs/cache-design.md の規則の一覧にある")
 
 print("FAIL" if fails else "PASS")
 sys.exit(1 if fails else 0)

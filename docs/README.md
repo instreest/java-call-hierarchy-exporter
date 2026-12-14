@@ -23,8 +23,13 @@
 - **設計の説明** … 出力や性能の理由が分かるように、内部の作りを説明したもの
 - **設計の記録（`*-qa.md`）** … 機能を足したり設計判断をしたときに「迷ったこと・結論・却下した案」を Q&A の形で残したもの。
   書き出しは Issue へのリンク → 対応の要点 → Q&A（[CONTRIBUTING.md](../CONTRIBUTING.md) の「ドキュメントの決まり」）。
-  **経緯の記録であって、現状の仕様の正本ではない**（後の Q&A で改めた結論もある）。仕様は「使い方の詳細」「設計の説明」の文書とコードにある
+  **経緯の記録であって、現状の仕様の正本ではない**（後の Q&A で改めた結論もある）。**マージしたあとは追記しない**
+  （結論を改めたら正本を直し、経緯は新しい Q&A に書く）
 - **再実装用の仕様** … このツールを別環境で作り直すためのプロンプトと難易度表
+
+**今の仕様と規則の正本**は「使い方の詳細」「設計の説明」の文書と、[CONTRIBUTING.md](../CONTRIBUTING.md)（開発の決まり）と、
+コード（Javadoc）にある。何がどこの正本かは CONTRIBUTING.md の「7. ドキュメントの決まり」の表。Q&A と正本が食い違って
+いたら、正本が今の姿である（[docs-source-of-truth-qa.md](docs-source-of-truth-qa.md)）。
 
 ## 使い方の詳細
 
@@ -87,6 +92,7 @@
 | [resolution-kind-qa.md](resolution-kind-qa.md) | — | 解決結果の根拠を文字列のラベルから列挙（`Resolution.Kind`）にし、`resolved-by`・注記・`unresolvedCause` を 1 つの結論（`Outcome`）から作る。「解決済みの辺」の辿り方を `CallResolver#forEachTarget` に寄せる。ラムダまで特定できた呼び出しを `unresolvedCalls` に数えていた食い違いの修正 |
 | [cache-block-io-qa.md](cache-block-io-qa.md) | — | キャッシュのブロックの読み書きを 1 か所に寄せる。F 行・I 行を record（`FileRow`・`DependenciesRow`）にし、ブロックを溜めて判定する 3 つの読み手を `CacheReader#forEachBlock` に載せ、解析結果を行にする部分を入出力をしない `BlockRows` に切り出す。書くバイト列は変えない |
 | [incremental-rules-qa.md](incremental-rules-qa.md) | — | 差分更新で解析し直す規則を名前の付いた表（`StaleRule`。規則・理由・確かめている検査の節）にし、`StaleTypes` の状態を基準（`Inventory`）と変化（`Changes`）に分ける。JDT が止まったバッチの立て直しを `BatchRecovery` に切り出し、偽の解析で単体で確かめる。判定は変えない |
+| [docs-source-of-truth-qa.md](docs-source-of-truth-qa.md) | — | 今の規則の正本を設計の文書・CONTRIBUTING・コードに置き、Q&A はマージ後に追記しない経緯の記録にする。CONTRIBUTING の 4・6・7 節の 50 項目に「検査あり／題材次第／検査なし」の印を付け、印の付け忘れ・索引の載せ忘れ・規則の表の食い違いを `test/readme` で検出する |
 | [lambda-expansion-qa.md](lambda-expansion-qa.md) | #127 | ラムダ式の本体を合成メソッド（`lambda$...`）にして、関数型インターフェース経由の呼び出しを本体まで辿る。生成の辺を残す判断、捕捉した変数（`E:`）の扱い（生成したメソッドの段でだけ当てる）、追える形と追えない形、親インターフェースの型で受けた呼び出しにラムダを当てる M 行の鍵、メソッド参照の参照先が仮想メソッドのときの実装への繋ぎ方、javac 21 に合わせた通し番号（javac の版で振り方が違うこと）、式本体の戻り値、2 つの親から同じ抽象メソッドを継承した関数型インターフェース、呼び戻しの規則に渡したメソッド参照、インターフェースのフィールドの中のラムダの名前 |
 | [call-hierarchy-columns-qa.md](call-hierarchy-columns-qa.md) | — | `call-hierarchy.csv` に `depth`（起点からの深さ）と `resolved-by`（解決方法）の 2 列を `call-hierarchy`（旧 `root`）の左に足す。見出し `root` を `call-hierarchy` にまとめた経緯（Q9）も。値の語彙、ラベルをそのまま出さない 1 ケース、注記から落としたもの |
 | [resolved-by-naming-qa.md](resolved-by-naming-qa.md) | — | `resolved-by` の値のうち JLS / JVMS の用語と食い違っていた名前を改めた件（`OUTSIDE_METHOD` → `CALLER_UNRESOLVED`、`IMPLICIT_CTOR` → `MISSING_NOARG_CTOR`、final を `STATIC_BOUND` から `NOT_OVERRIDABLE` へ分ける） |
