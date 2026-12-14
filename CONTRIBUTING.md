@@ -84,6 +84,7 @@ bash test/regression/run.sh
 | `src/jche` のどこでも | lint（JDK 25）・`test/regression` |
 | 書き手（`analysis` / `cache`）でキャッシュに入る事実が変わりうる | `CacheFormat.VERSION` を上げる（迷ったら上げる）→ `bash test/cacheversion/run.sh --update` で `facts.txt` を更新。`test/incremental` を回す |
 | 差分更新が見る依存を足した | `test/incremental` に全件解析との一致の検査を足す |
+| 設定ファイルの項目を足した・消した | `Config.KNOWN_KEYS` と `config/jche.properties` のひな形を直す（`KNOWN_KEYS` に無い項目は「読まない項目」として警告される。食い違いは `test/warnings/run.sh` が検出する。`docs/config-file-format-qa.md` の Q11） |
 | 利用者に見せる文言を足した | `MessagesEn.java` と `MessagesJa.java` の同じ分野・同じ並び・同じキーに足す（`test/nls`）。起動コマンドは `msg <キー>`。Eclipse / VSCode プラグインは置き場所が別（下記） |
 | 実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）を変えた | 3 か所を同時に直す: `MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`MethodSelection#resolvedDeclaration`。正本は `docs/resolution-selection-design.md` の 4 節 |
 | JDT の版を上げた | `CallHierarchyExporter.java` と `Jche.java` の `//DEPS`、`pom.xml` の 3 か所と README（`test/pom`・`test/readme` が見る）。`bash test/cacheversion/run.sh --update` で記録だけ合わせる |

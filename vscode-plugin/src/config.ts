@@ -1,5 +1,5 @@
 // Copyright 2026 Inoue Kazuhiro (instreest). SPDX-License-Identifier: Apache-2.0
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { t } from './messages';
@@ -9,7 +9,8 @@ import { t } from './messages';
  *
  * 優先順位は次のとおりで、上から順に当てはまった1つを使う（docs/vscode-plugin-design.md §3）。
  * 1. 利用者が設定（`jche.configFile`）で明示したファイル
- * 2. ワークスペースフォルダ直下の `jche.properties`（以前の名前の `config.properties` も。複数あれば呼び出し側が選ばせる）
+ * 2. ワークスペースフォルダ直下の `*.properties` のうち、中身がこのツールの設定らしいもの（`jche.properties` を先頭に。
+ *    以前の名前の `config.properties` も同じ扱い。複数あれば呼び出し側が選ばせる）
  * 3. どれも無ければ自動生成 … **`project.root` だけ**書いた最小の設定
  *
  * 自動生成で `source.folders` や `library.folders` を書かないのは意図的である。
@@ -37,11 +38,45 @@ export function labelOf(source: ConfigSource, workspaceRoot: string): string {
  * （設定ファイルをプロジェクトごとに増やす使い方があるため）。以前の名前の `config.properties` に特別な
  * 扱いは無い（解析対象のプロジェクトが自前の設定に使っていることがあるため。ほかの名前と同じく候補には並ぶ）。
  * `launcher.properties` は起動コマンドの設定なので除く。
+ *
+ * 候補にするのは**中身がこのツールの設定らしいもの**だけ（{@link looksLikeJcheConfig}）。名前だけで拾うと、
+ * 直下に `gradle.properties` や `application.properties` が 1 つだけあるプロジェクトで、それを黙って設定として
+ * 使ってしまう（`project.root` が無いというエラーになり、自動生成の設定で動くはずの解析が始まらない）。
+ * 利用者が `jche.configFile` で明示したファイルは、この判定を通さない。
  */
 const PREFERRED_NAMES = ['jche.properties'];
 function nameRank(name: string): number {
     const i = PREFERRED_NAMES.indexOf(name);
     return i < 0 ? PREFERRED_NAMES.length : i;
+}
+
+/** このツールの設定だと分かる項目（1 つでもあれば候補にする）。Eclipse 版の `ProjectAnalysis.CONFIG_MARKER_KEYS` と同じ */
+const CONFIG_MARKER_KEYS = ['project.root', 'source.folders', 'entry.packages'];
+
+/**
+ * このツールの設定ファイルらしいか。名前が `jche.properties` でも中身が別物（空・他のツールの設定）なら候補にしない
+ * （Eclipse 版の `ProjectAnalysis.looksLikeJcheConfig` と同じ見方。docs/config-file-name-qa.md の Q3）。
+ * 本体の読み手（`jche.config.ConfigFile`）と同じく 1 行の「項目=値」の項目名だけを見る。注釈行は項目名が
+ * `#` で始まるので当たらない。読めないときは false（別物を掴むより、自動生成の設定で動くほうが害が小さい）。
+ */
+export function looksLikeJcheConfig(file: string): boolean {
+    let text: string;
+    try {
+        text = readFileSync(file, 'utf8');
+    } catch {
+        return false;
+    }
+    for (const line of text.split(/\r?\n/)) {
+        const eq = line.indexOf('=');
+        if (eq < 0) {
+            continue;
+        }
+        const key = line.slice(0, eq).replace(/^\uFEFF/, '').trim();
+        if (CONFIG_MARKER_KEYS.includes(key)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function findConfigFiles(folder: string): string[] {
@@ -51,6 +86,7 @@ export function findConfigFiles(folder: string): string[] {
     const names = readdirSync(folder)
         .filter((name) => name.endsWith('.properties') && name !== 'launcher.properties')
         .filter((name) => statSync(path.join(folder, name)).isFile())
+        .filter((name) => looksLikeJcheConfig(path.join(folder, name)))
         .sort((a, b) => nameRank(a) - nameRank(b) || a.localeCompare(b));
     return names.map((name) => path.join(folder, name));
 }

@@ -32,7 +32,7 @@
 | `conditions/` | `conditions.target` の `call-conditions.csv` | `CallConditionScanner` / `report` | — | regression |
 | `ctorbody/` | コンストラクタ本体（JLS 8.8.7）と暗黙の `super()` の読み取り | `analysis` | — | regression |
 | `jls/` | JLS SE 26 の節ごとの期待値と javac 26 のバイトコードとの突き合わせ | `analysis` / `graph` | JDK 26（jbang が取得） | regression |
-| `warnings/` | `warnings.txt` の有無と中身（正常時は作らない・対処が載る） | `Warnings` / `Log.warn` を出す場所 | — | regression |
+| `warnings/` | `warnings.txt` の有無と中身（正常時は作らない・対処が載る）。設定の項目名の書き間違いの警告と、既知の項目の一覧（`Config.KNOWN_KEYS`）の食い違い | `Warnings` / `Log.warn` を出す場所・設定の項目を足したとき | — | regression |
 | `rules/` | 同梱のライブラリ呼び出し規則（`JdkCallbacks` / `BundledFrameworkEntries`）が parse でき JDK に実在すること | ライブラリ呼び出し規則 | — | regression |
 | `pattern/` | `entry.packages` / `exclude.packages` のパターン（途中の `*` / `**` を含む）が当たるべきものにだけ当たること | `PackagePattern` | — | regression |
 | `readme/` | README の日本語側と英語側の節の並び・形がそろい、アンカーが解決し、JDT の版が `//DEPS` と同じこと | `README.md`・docs から README へのリンク | — | jbangw |
@@ -42,7 +42,7 @@
 | `pom/` | `//DEPS` と `pom.xml` の依存の一致 | JDT の版 | — | pom |
 | `jdt-floor/` | 本体が JDT の下限（3.28.0。Eclipse 2021-12）の jar だけでコンパイルでき、そのまま `regression/` の期待値と一致すること | `src/jche` で JDT の API を使うところ（`analysis` ほか）・`regression/` の題材 | Maven | jdt-floor |
 | `jbangw/` | `jbangw/` が本家から黙って変わっていないこと | `jbangw/` | — | jbangw |
-| `action/` | 複合アクションが依存 jar の警告を注釈とサマリに出すこと（jbang はスタブ） | `action.yml` / `.github/action/` | — | action |
+| `action/` | 複合アクションが依存 jar の警告を注釈とサマリに出すこと（jbang はスタブ） | `action.yml` / `.github/action/` | — | jbangw |
 | `plugin/` | Eclipse プラグインの定義（`plugin.xml` 等）がそろっていること | `eclipse-plugin/` | — | eclipse-plugin |
 | `plugin-api/` | Eclipse プラグインが下限の Eclipse 4.17 の jar と `--release 11` でコンパイルできること | `eclipse-plugin/` | Maven | eclipse-plugin |
 | `plugin-config/` | Eclipse プラグインが自動生成した設定を解析側が同じ読み方で読み戻せること | `EclipseProjectConfig` / `ConfigFile` | — | eclipse-plugin |

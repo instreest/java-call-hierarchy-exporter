@@ -101,7 +101,7 @@
 | [output-files-simplify-qa.md](output-files-simplify-qa.md) | — | 出力ファイルの役割の整理。`resolved-classpath.txt` を `run.log` にまとめる判断、依存 jar を取得しない（ネットワークに出ない）仕様の確認、想定どおりに動かなかった実行でだけ出す `warnings.txt`（何を出したら作るか、典型の項目、ビルドが通っていないことの判定）、案内の相対パスの起点を設定の読み方に合わせる |
 | [config-folder-qa.md](config-folder-qa.md) | #62 | 既定の設定ファイルを `config/` に置く。相対パスの起点 |
 | [config-file-name-qa.md](config-file-name-qa.md) | — | 設定ファイルの名前。同梱の既定を `config.properties` から `jche.properties` に改名した経緯（以前の名前も読む。プラグインの誤検出は中身で防ぐ） |
-| [config-file-format-qa.md](config-file-format-qa.md) | — | 設定ファイルの読み方。`Properties#load` をやめてバックスラッシュをそのまま読む（Windows のパスをそのまま書ける。行末の `\` の続きは次の行の形で見分ける） |
+| [config-file-format-qa.md](config-file-format-qa.md) | — | 設定ファイルの読み方。`Properties#load` をやめてバックスラッシュをそのまま読む（Windows のパスをそのまま書ける。行末の `\` の続きは次の行の形で見分ける。読まない項目名は警告し、`true` / `false` の誤記はエラーにする） |
 | [cli-app-qa.md](cli-app-qa.md) | #63 | 起動コマンドと対話モード。`.cmd` が MS932 でなければならない理由（Q15） |
 | [cli-noninteractive-qa.md](cli-noninteractive-qa.md) | #83 | 引数ありのときは何も尋ねずに解析だけを行う（起動コマンドの初回の質問・知らないオプション・終了コード） |
 | [network-download-confirm-qa.md](network-download-confirm-qa.md) | #86 | ネットワークからの取得（JBang 本体・JDK・依存 jar）の前に操作者の確認を必須にする（`--offline` での起動と目印ファイル、端末が無いときの扱い） |
@@ -116,7 +116,7 @@
 | [eclipse-plugin-java-floor-qa.md](eclipse-plugin-java-floor-qa.md) | — | プラグインの下限を Java 8 / Eclipse 4.6 から Java 11 / Eclipse 4.17 へ上げる。「解析対象の Java の版」と「Eclipse を動かす Java の版」を取り違えていた話、Java 8 対応が何を買って何を払っていたか |
 | [jdt-floor-qa.md](jdt-floor-qa.md) | — | 解析本体の JDT の下限を 3.28.0（Eclipse 2021-12。Java 17 まで解析可）にする。下限より新しい API 4 つを `JdtCompat` で名前で引く形にした理由と形、版ごとに名前で引く API がどれだけ増えるかの実測、古い JDT で読めなくなる文法と同じ結果になること、下限の検査（`test/jdt-floor`） |
 | [syntax-error-report-qa.md](syntax-error-report-qa.md) | — | 構文エラーで読めなかったファイルを黙って落とさず報告する。型解決のエラーと分けて数える理由、キャッシュの F 行に持たせた理由（2回目以降も言い続けるため）、`var` の使い方の誤りを構文エラーに数えない理由（switch 式の検査（網羅していない・default が無い・switch 式の外への break など）も同じ。形式 v36。cache-unification-qa.md の Q63） |
-| [vscode-plugin-qa.md](vscode-plugin-qa.md) | — | VSCode プラグインの設計判断（VSCode の作法との折り合い、標準の呼び出し階層に相乗りしない理由、`AT` を足した理由と断り方、`.vsix` を手動で作るワークフロー） |
+| [vscode-plugin-qa.md](vscode-plugin-qa.md) | — | VSCode プラグインの設計判断（VSCode の作法との折り合い、標準の呼び出し階層に相乗りしない理由、`AT` を足した理由と断り方、`.vsix` を手動で作るワークフロー、設定ファイルの候補を中身で見分ける） |
 | [eclipse-maven-qa.md](eclipse-maven-qa.md) | #39 | Eclipse（Pleiades）で開くための `pom.xml`。Gradle や jbang-eclipse を選ばなかった理由 |
 | [ci-speed-qa.md](ci-speed-qa.md) | — | CI（`smoke.yml`）の所要時間を 12 分から 3 分前後に縮める。`test/incremental` を節に分けて `--shard K/N` で 4 ジョブに並列化、lint でコンパイルしたクラスをほかの検査に渡して再コンパイルを省く、回帰テストを `java -cp` で動かす。AppCDS を採らなかった理由 |
 | [github-actions-qa.md](github-actions-qa.md) | #48 | 複合アクションとしての設計。入力から設定ファイルを生成する判断。依存 jar の警告を英語・日本語どちらのログからも拾う（Q31） |
