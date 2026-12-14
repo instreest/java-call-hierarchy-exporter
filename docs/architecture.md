@@ -42,6 +42,7 @@ java-call-hierarchy-exporter.sh / .cmd            起動コマンド。JDK・JBa
           │   │               │   └ FactVisitor             AST を訪問して事実を集める（CallSiteRecorder・OriginTracker・
           │   │               │                             TypeContextTracker・FieldFactCollector・ImplicitCalls・…に分担）
           │   │               └ BlockWriter                 1 ファイル分の事実（jche.cache.FileAnalysis）を 1 ブロックとして書く
+          │   │                   └ BlockRows               事実をブロックの行にする（入出力をしない関数。行の並び・記号表・I 行・検査値）
           │   ├ [フェーズ2] jche.graph.CallGraphBuilder     キャッシュ（相手のものも）を 1 回スキャンして CallGraph・MethodTable・
           │   │                                             TypeHierarchy・OverrideIndex・ValueStore・GuardTable を組む
           │   │             jche.dataflow.DataflowBuilder   フェーズ2b。ファクトリの戻り値など経路に依らない値をグラフ全体から一括で確定

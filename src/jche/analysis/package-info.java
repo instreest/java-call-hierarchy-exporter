@@ -38,6 +38,7 @@
  *     StaleTypes / ReanalysisReason / ReanalysisCascade   どのファイルを解析し直すか
  *     OldBlock / OldCache / DepsIndex                      旧キャッシュの読みと一時ファイル
  *     BlockWriter                                          解析結果を 1 ブロックとして書く
+ *       BlockRows                                          解析結果をブロックの行にする（入出力をしない）
  *   CallEdgeExtractor     JDT に渡すバッチの組み方（ProjectScan・SameUnitFiles）と、失敗したときの立て直し
  *   FactVisitor           AST の訪問。事実の収集を次に分担する
  *     BindingNames        バインディング → キャッシュに書く名前（メソッドのキー・型名・修飾子）と I 行の依存

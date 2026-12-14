@@ -143,7 +143,7 @@ final class FieldAccesses {
             boolean inBlock = false;
             while (in.next()) {
                 char type = in.rowType();
-                if (type == CacheFormat.ROW_FILE || type == CacheFormat.ROW_END) {
+                if (in.isBlockBoundary()) {
                     if (inBlock) {
                         break;
                     }

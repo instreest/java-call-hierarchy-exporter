@@ -24,7 +24,7 @@
  * <h2>決まり</h2>
  * <ul>
  *   <li>形式・収集範囲・書き手が作る文字列を変えたら {@link jche.cache.CacheFormat#VERSION} を上げる（迷ったら上げる）</li>
- *   <li>行を足すときは {@link jche.cache.CacheFormat} の並びに合わせて書き手（jche.analysis.BlockWriter）と読み手
+ *   <li>行を足すときは {@link jche.cache.CacheFormat} の並びに合わせて書き手（jche.analysis.BlockRows）と読み手
  *       （jche.graph.CallGraphBuilder）の両方を直す</li>
  *   <li>メソッドを指す列は S 行の番号、値は N 行のノード番号で、どれもブロックの中だけで通じる</li>
  *   <li>読む・書く処理は {@link jche.cache.CacheLock} の内側に置く。一時ファイルは {@link jche.cache.TempFiles} で作る</li>
