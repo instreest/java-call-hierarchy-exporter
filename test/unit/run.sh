@@ -8,6 +8,7 @@
 # 見るもの（検査プログラムは対象と同じパッケージに置く。package-private の入口に触るため）:
 #   jche/graph/MethodSelectionCheck.java    実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）
 #   jche/analysis/StaleTypesCheck.java      差分更新で解析し直すブロックの判定
+#   jche/analysis/BatchRecoveryCheck.java   一括パースの立て直し（JDT が止まったバッチをどう組み直すか。偽の解析で見る）
 #   jche/analysis/BlockRowsCheck.java       キャッシュのブロックの書く形（BlockRows）と読む形（FileRow・forEachBlock）
 #   jche/config/MavenPomCheck.java          pom.xml の読み取り（親の継承・BOM・${...}）と依存 jar の収集
 #

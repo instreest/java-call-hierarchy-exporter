@@ -239,7 +239,8 @@ CI（`.github/workflows/smoke.yml`）と同じものを手元で実行できる�
   ファイルの型を先に解決させる）。バッチによって見えたり見えなかったりする型のファイル（名前の違うファイルで宣言した
   型・jar が参照するソースの入れ子の型）は事実を集めない「添えるファイル」として後ろに渡し、`module-info.java` は別の
   バッチにする。JDT が途中で止まったら、残りを 1 ファイルずつ自前で読み直さず、関わるファイルを添える・半分に分ける・
-  脇に置いて 1 つだけで解析する（どれも同じ `createASTs`）。入口は `jche.analysis.CallEdgeExtractor#analyzeBatch`
+  脇に置いて 1 つだけで解析する（どれも同じ `createASTs`。どれを選びどのバッチを作り直すかは `jche.analysis.BatchRecovery`。
+  JDT を知らない手続きなので `test/unit` の `BatchRecoveryCheck` で確かめられる）。入口は `jche.analysis.CallEdgeExtractor#analyzeBatch`
   （`docs/cache-design.md` の「JDT に一緒に渡すファイル（バッチ）」、`docs/cache-unification-qa.md` の「v42 の穴探し（形式 v43）」）
 - ソースの一覧・依存 jar とクラスフォルダの指紋は、JDT と同じ読み方で作る（シンボリックリンクをたどる `jche.util.FileTree`、
   クラスフォルダの `.java`、jar の目次はファイルのバイトから読む `ZipDirectory`）。ずれると差分更新が変化を見落とす

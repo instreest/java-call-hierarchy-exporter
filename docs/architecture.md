@@ -38,7 +38,9 @@ java-call-hierarchy-exporter.sh / .cmd            起動コマンド。JDK・JBa
           │   │                                     フェーズ1 を走らせ、相手のキャッシュをフェーズ2 で名前で結合する（docs/workspace-callers-design.md）
           │   ├ [フェーズ1] jche.analysis.CacheUpdater      旧キャッシュを読みながら新キャッシュを書くストリーミングマージ。
           │   │               ├ StaleTypes / LibraryDiff    どのファイルを解析し直すか（変わったファイル・その型を使うファイル・jar の変化）
+          │   │               │   └ StaleRule               解析し直す規則の表（規則・理由・確かめている検査）
           │   │               ├ CallEdgeExtractor           JDT に一緒に渡すファイルの組（バッチ）を作り、createASTs を呼ぶ
+          │   │               │   └ BatchRecovery           JDT が途中で止まったバッチの立て直し（添える・半分に分ける・脇に置く）
           │   │               │   └ FactVisitor             AST を訪問して事実を集める（CallSiteRecorder・OriginTracker・
           │   │               │                             TypeContextTracker・FieldFactCollector・ImplicitCalls・…に分担）
           │   │               └ BlockWriter                 1 ファイル分の事実（jche.cache.FileAnalysis）を 1 ブロックとして書く
