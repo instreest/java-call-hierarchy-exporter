@@ -1,5 +1,10 @@
 # キャッシュを 1 ファイルにまとめる — 実装時の QA 一覧
 
+> **この文書は経緯の記録で、追記しない。** 何度も追記してきたので、後ろの Q が前の Q の結論を改めている箇所がある。
+> 今の規則は [cache-design.md](cache-design.md)（差分更新の規則の一覧・バッチ・中断・壊れたキャッシュ）と
+> `jche.cache.CacheFormat`・`jche.analysis.StaleRule` の Javadoc で確かめる。新しい経緯は新しい Q&A に書く
+> （[docs-source-of-truth-qa.md](docs-source-of-truth-qa.md)）。
+
 Issue なし（2 ファイルに分けたキャッシュ（[cache-split-qa.md](cache-split-qa.md)）を見直した一連の作業）。
 
 解析結果のキャッシュは `analysis-cache.tsv` と `dataflow-cache.tsv` の 2 ファイルに分かれていた。

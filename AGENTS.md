@@ -29,4 +29,7 @@ CONTRIBUTING.md に全部書いてあるが、静かに壊れる（テストが�
 - 実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）を 3 か所のうち 1 か所だけ直した
   （`MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`MethodSelection#resolvedDeclaration`）
 - 事実を JDT に一緒に渡すファイルの組み方（バッチ）に依存させた。差分更新が全件解析と静かに食い違う（`test/incremental` で見る）
+- 決まったことを前からある `docs/*-qa.md` に追記して済ませた（Q&A はマージしたら追記しない経緯の記録。今の規則は正本＝
+  設計の文書・CONTRIBUTING・Javadoc に書き、経緯は新しい Q&A に書く。CONTRIBUTING.md の 7 節の表）
+- CONTRIBUTING.md に決まりを足して、印（【検査あり】【題材次第】【検査なし】）を付けなかった（`bash test/readme/run.sh` が検出する）
 - `main` に直接 push した。作業ブランチで開発し PR でマージする。コミットメッセージは日本語で何を・なぜ
