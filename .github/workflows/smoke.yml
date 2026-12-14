@@ -108,6 +108,12 @@ jobs:
       - name: Package pattern test (entry.packages / exclude.packages)
         run: JCHE_CP="$JCHE_CLASSES:$JDT_CP" bash test/pattern/run.sh
 
+      # 部品を単体で見る検査。実装を探す順（MethodSelection）・差分更新で解析し直すブロックの判定（StaleTypes）・
+      # pom.xml の読み取りと依存 jar の収集。題材を解析して CSV を比べる検査では「どの決まりを破ったか」が出ないので、
+      # 決まり 1 つにつき 1 つの形を手で組んで答えを当てる（数秒）
+      - name: Unit checks (method selection / stale types / pom.xml)
+        run: JCHE_CP="$JCHE_CLASSES:$JDT_CP" bash test/unit/run.sh
+
       # キャッシュの形式の版（CacheFormat.VERSION）の上げ忘れを捕まえる。決まった題材を全件解析した
       # キャッシュの事実の指紋を test/cacheversion/facts.txt に記録しておき、版・題材・環境が同じなのに
       # 事実が変わったら落とす（迷ったら上げる。上げ忘れは検査で捕まえる）

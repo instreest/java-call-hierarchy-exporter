@@ -119,6 +119,7 @@
 | [vscode-plugin-qa.md](vscode-plugin-qa.md) | — | VSCode プラグインの設計判断（VSCode の作法との折り合い、標準の呼び出し階層に相乗りしない理由、`AT` を足した理由と断り方、`.vsix` を手動で作るワークフロー、設定ファイルの候補を中身で見分ける） |
 | [eclipse-maven-qa.md](eclipse-maven-qa.md) | #39 | Eclipse（Pleiades）で開くための `pom.xml`。Gradle や jbang-eclipse を選ばなかった理由 |
 | [ci-speed-qa.md](ci-speed-qa.md) | — | CI（`smoke.yml`）の所要時間を 12 分から 3 分前後に縮める。`test/incremental` を節に分けて `--shard K/N` で 4 ジョブに並列化、lint でコンパイルしたクラスをほかの検査に渡して再コンパイルを省く、回帰テストを `java -cp` で動かす。AppCDS を採らなかった理由 |
+| [test-feedback-loop-qa.md](test-feedback-loop-qa.md) | — | 手元で検査を速く回す。`test/incremental` の節の選択（`--list` / `--only` / `--section`）と並列実行（`--jobs`）、実行ごとの作業フォルダ（`runs/`）、部品を単体で見る検査（`test/unit`）。単体の検査が見つけた直接の依存の exclusions の取りこぼし |
 | [github-actions-qa.md](github-actions-qa.md) | #48 | 複合アクションとしての設計。入力から設定ファイルを生成する判断。依存 jar の警告を英語・日本語どちらのログからも拾う（Q31） |
 | [actions-analysis-cache-qa.md](actions-analysis-cache-qa.md) | #79 | GitHub Actions で解析キャッシュを実行間で引き継ぐ |
 | [jpms-modularity-qa.md](jpms-modularity-qa.md) | — | JPMS でモジュール化するかの検討（結論: しない） |

@@ -306,6 +306,18 @@ commons-lang3、gson → error_prone_annotations の推移的な依存）、Grad
 ローカルに無い依存の警告、を確認した。jbang の JDK 25 の取得先（foojay）は遮断されていたので、
 `bash jbangw/jbang run --java 21 …` で JDK 21 で動かした（[fatjar-external-usage-qa.md](fatjar-external-usage-qa.md) の Q18 と同じ）。
 
+### Q22. 直接の依存に書いた exclusions が効いていなかった
+
+`DependencyCollector#collectOnce` は、推移的な依存には経路の exclusions とその依存自身の exclusions を足していたが、
+直接の依存（ルートの `pom.xml` に書いた依存）は空の一覧で積んでいて、その依存に書いた `<exclusions>` を捨てていた。
+exclusions をいちばんよく書くのはルートの `pom.xml` なので、実際には「ほぼ効いていなかった」。除いたはずの jar が
+クラスパスに入るだけなので呼び出しは消えない（多すぎる側）が、同じクラスを持つ別の jar を除くために書いた exclusion
+（ログの実装の差し替えなど）が効かず、Maven とは違うクラスを見ることがありうる。直接の依存にもその依存自身の
+exclusions を渡すようにした。題材（`test/localrepo`）に exclusion を使う形が無く、回帰テストでは見えていなかった。
+見つけたのは単体の検査 `test/unit` の `MavenPomCheck`（[test-feedback-loop-qa.md](test-feedback-loop-qa.md) の Q6）で、
+以後はそこが守る。キャッシュに入る事実の作り方は変わらない（変わるのは解析に渡すクラスパスで、クラスパスが変われば
+キャッシュは今までどおり解析し直す）ので、`CacheFormat.VERSION` は上げない。
+
 ---
 
 ## 限界（対応しないと決めたこと）
