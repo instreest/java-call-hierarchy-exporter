@@ -6139,8 +6139,9 @@ fi   # -- 依存 jar をクラスごとに比べる（型索引）
 
 # --- 型解決の状態の記録（F 行の解決状態と X 行。jche.cache.FileAnalysis#resolutionFailed・jche.cache.ResolutionFailure） ---
 # 書き手は、型解決に失敗したか（エラーがある・バインディングが無いか回復したものだった箇所がある・U 行に BINDING_FAILED が
-# ある）を F 行の解決状態（OK / FAILED）に書き、失敗した箇所を X 行（種別・名前・最初の行・箇所数）に書く。
-# 差分更新は FAILED のブロックを何かが変わった実行で解析し直す（名前は照合しない）。
+# ある）を F 行の解決状態（OK / FAILED / NAMED）に書き、失敗した箇所を X 行（種別・名前・最初の行・箇所数・説明）に書く。
+# 差分更新は FAILED のブロックを何かが変わった実行で解析し直す（名前は照合しない）。NAMED（どの失敗も足りない型の
+# 名前で説明できた）のブロックは I 行の名前で当てる（下の「名前で特定できた失敗」の節）。
 state_of() {   # $1=キャッシュの複製  $2=F 行のパス。解決状態（F 行の 8 列目）を出す
     awk -F'\t' -v p="$2" '$1 == "F" && $2 == p { print $8 }' "$1"
 }
@@ -6199,7 +6200,7 @@ edit_state_missing() {
     printf 'package st;\npublic class Gone { static final int COUNT = 1; }\n' | jfile st/Gone.java
 }
 case_of "無い型を使うファイル（あとから型を足す）" edit_state_missing yes setup_state_missing
-expect_state base.tsv src/st/Uses.java FAILED "無い型を使うファイルは失敗"
+expect_state base.tsv src/st/Uses.java NAMED "無い型を import して使うファイルは、名前で特定できた失敗"
 expect_state base.tsv src/st/Clean.java OK "エラーの無いファイルは成功"
 expect_failure base.tsv src/st/Uses.java "IMPORT:st.gone.Missing:2:1"
 expect_failure base.tsv src/st/Uses.java "TYPE:Missing:4:4"
@@ -6210,15 +6211,32 @@ expect_no_failures base.tsv src/st/Clean.java "エラーの無いファイルに
 expect_state inc.tsv src/st/Uses.java OK "型を足したあとの差分更新で成功に変わる"
 expect_no_failures inc.tsv src/st/Uses.java "型を足したあとは X 行が消える"
 
-# 関係の無いファイルを書き換えただけでも、失敗しているファイルは解析し直す（名前は照合しない）。X 行は全件解析と同じまま
+# 関係の無いファイルを書き換えたとき。失敗がどれも足りない型の名前（失敗した単一型 import と、先頭が解決できない
+# 修飾された名前）で説明できるファイルは NAMED で、解析し直さない（下の「名前で特定できた失敗」の節）
 edit_state_unrelated() {
     printf 'package st;\npublic class Clean { void ok() { new Clean().ok(); new Clean().ok(); } }\n' | jfile st/Clean.java
 }
 case_of "失敗しているファイルと関係の無い書き換え" edit_state_unrelated yes setup_state_missing
-expect_state inc.tsv src/st/Uses.java FAILED "関係の無い書き換えのあとも失敗のまま"
+expect_state inc.tsv src/st/Uses.java NAMED "関係の無い書き換えのあとも、名前で特定できた失敗のまま"
 expect_failure inc.tsv src/st/Uses.java "TYPE:Missing:4:4"
+if [ "$INC_PARSED" = 1 ]; then
+    echo "  OK   解析し直したのは、書き換えた Clean の 1 件（新規解析=$INC_PARSED）"
+else
+    echo "  NG   解析し直した件数が違います（新規解析=$INC_PARSED。期待は 1）"; fail=1
+fi
+
+# 説明できない失敗（オンデマンド import 頼みの無い型）のあるファイルは FAILED で、関係の無い書き換えでも解析し直す
+# （名前は照合しない）。X 行は全件解析と同じまま
+setup_state_unknown() {
+    setup_state_missing
+    printf 'package st;\nimport st.gone.Missing;\nimport st.wild.*;\npublic class Wide {\n    Missing held;\n    Wild other;\n}\n' \
+        | jfile st/Wide.java
+}
+case_of "説明できない失敗のあるファイルと関係の無い書き換え" edit_state_unrelated yes setup_state_unknown
+expect_state inc.tsv src/st/Wide.java FAILED "関係の無い書き換えのあとも失敗のまま"
+expect_failure inc.tsv src/st/Wide.java "TYPE:Wild:6:1"
 if [ "$INC_PARSED" = 2 ]; then
-    echo "  OK   解析し直したのは、書き換えた Clean と失敗している Uses の 2 件（新規解析=$INC_PARSED）"
+    echo "  OK   解析し直したのは、書き換えた Clean と失敗している Wide の 2 件（新規解析=$INC_PARSED）"
 else
     echo "  NG   解析し直した件数が違います（新規解析=$INC_PARSED。期待は 2）"; fail=1
 fi
@@ -6233,11 +6251,249 @@ edit_state_silent() {
     printf 'package sl.gone;\npublic class Thing {\n    public Object value;\n}\n' | jfile sl/gone/Thing.java
 }
 case_of "無い型の名前を書いていないファイル（無い型の値のフィールドを読む）" edit_state_silent yes setup_state_silent
-expect_state base.tsv src/sl/Maker.java FAILED "無い型を戻り値に書いたファイルは失敗"
-expect_state base.tsv src/sl/Reader.java FAILED "無い型の値のフィールドを読むファイルは失敗"
+expect_state base.tsv src/sl/Maker.java NAMED "無い型を完全修飾名で戻り値に書いたファイルは、名前で特定できた失敗"
+expect_state base.tsv src/sl/Reader.java FAILED "無い型の値のフィールドを読むファイルは失敗（足りない型を自分では名指していない）"
 expect_failure base.tsv src/sl/Reader.java "NAME:value:3:1"
 expect_state inc.tsv src/sl/Reader.java OK "型を足したあとの差分更新で成功に変わる"
 fi   # -- 型解決の状態の記録（F 行の解決状態と X 行）
+
+# --- 名前で特定できた失敗（F 行の解決状態 NAMED。jche.analysis.FailureExplainer・docs/unresolved-names-qa.md） ---
+# 失敗がどれも「失敗した単一型 import」か「完全修飾名」で説明できるファイルは、何かが変わった実行で必ず解析し直す代わりに、
+# I 行の名前で当てる。足りない型ができたとき・同じ単純名の型が自分のパッケージやオンデマンド import のパッケージや親型に
+# できたとき・ほかのファイルの宣言の型が解決できるようになったときに、解析し直して全件解析と同じになることを見る。
+# 足りない型のパッケージ（gone.lib・far.pkg）は題材のパッケージ nm の下に置かない（下に置くと、パッケージができたときに
+# 型とパッケージの衝突の決まりで nm のファイルをすべて解析し直すので、名前で当たったのかが件数から分からない）。
+named_parsed() {   # $1=期待する新規解析の件数  $2=説明
+    if [ "$INC_PARSED" = "$1" ]; then
+        echo "  OK   $2（新規解析=$INC_PARSED）"
+    else
+        echo "  NG   $2 のはずが、新規解析=$INC_PARSED です（期待は $1）"; grep -a -F "[cache]" inc.log | head -3; fail=1
+    fi
+}
+expect_explained() {   # $1=キャッシュの複製  $2=F 行のパス  $3=期待する X 行（種別:名前:説明）
+    if awk -F'\t' -v p="$2" '$1 == "F" { on = ($2 == p) } on && $1 == "X" { print $2 ":" $3 ":" $6 }' "$1" | grep -q -x -F "$3"; then
+        echo "  OK   $2 の X 行に $3 がある"
+    else
+        echo "  NG   $2 の X 行に $3 がありません"; fail=1
+    fi
+}
+# 題材: 無い型を単一型 import と完全修飾名で使う Uses と、関係の無い Clean
+setup_named() {
+    jfile nm/Uses.java <<'JAVA'
+package nm;
+import java.util.ArrayList;
+import java.util.List;
+import gone.lib.Lib;
+import gone.lib.Outer.Inner;
+public class Uses {
+    Lib held;
+    Inner inner;
+    List<Lib> all = new ArrayList<>();
+    void go(Lib p) {
+        held.run();
+        Lib.start();
+        new Lib().run();
+        p.field.touch();
+        p.next().next().run();
+        all.forEach(x -> x.run());
+        all.get(0).run();
+        p.each(y -> y.run());
+        int n = Lib.COUNT;
+        far.pkg.Other.go();
+        far.pkg.Other other = null;
+    }
+}
+JAVA
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+named_lib() {   # 足りない型 gone.lib.Lib のソース。本文は Uses が使うメンバーをすべて持つ
+    jfile gone/lib/Lib.java <<'JAVA'
+package gone.lib;
+public class Lib {
+    public static final int COUNT = 1;
+    public Lib field;
+    public void run() { }
+    public void touch() { }
+    public Lib next() { return this; }
+    public static void start() { }
+    public void each(java.util.function.Consumer<Lib> c) { c.accept(this); }
+}
+JAVA
+}
+
+if section "名前で特定できた失敗（F 行の解決状態 NAMED）"; then
+edit_named_unrelated() {
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+case_of "名前で特定できた失敗と関係の無い書き換え" edit_named_unrelated yes setup_named
+expect_state base.tsv src/nm/Uses.java NAMED "単一型 import と完全修飾名だけで失敗を説明できるファイル"
+expect_explained base.tsv src/nm/Uses.java "IMPORT:gone.lib.Lib:NAMED"
+expect_explained base.tsv src/nm/Uses.java "TYPE:Lib:NAMED"
+expect_explained base.tsv src/nm/Uses.java "NAME:far.pkg.Other:NAMED"
+expect_explained base.tsv src/nm/Uses.java "NAME:y:NAMED"
+named_parsed 1 "解析し直したのは書き換えた Clean だけ"
+expect_state inc.tsv src/nm/Uses.java NAMED "関係の無い書き換えのあとも NAMED のまま"
+
+# import していた足りない型をソースに足す。import に書いた名前（I 行）に当たる
+case_of "import していた足りない型を足す" named_lib yes setup_named
+named_parsed 2 "解析し直したのは、足した Lib と、それを import していた Uses"
+
+# 入れ子の型の import（import gone.lib.Outer.Inner）の外側の型ごと足す。名前の頭の部分で当たる
+edit_named_nested() {
+    printf 'package gone.lib;\npublic class Outer {\n    public static class Inner { }\n}\n' | jfile gone/lib/Outer.java
+}
+case_of "import していた足りない入れ子の型を足す" edit_named_nested yes setup_named
+named_parsed 2 "解析し直したのは、足した Outer と、その入れ子の型を import していた Uses"
+
+# 式の中に完全修飾名で書いた足りない型を足す。書いてあった名前を I 行に足してあるので当たる
+setup_named_fqn() {
+    printf 'package nm;\npublic class Far {\n    void go() { far.pkg.Other.go(); }\n}\n' | jfile nm/Far.java
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+edit_named_fqn() {
+    printf 'package far.pkg;\npublic class Other {\n    public static void go() { }\n}\n' | jfile far/pkg/Other.java
+}
+case_of "式の中に完全修飾名で書いた足りない型を足す" edit_named_fqn yes setup_named_fqn
+expect_state base.tsv src/nm/Far.java NAMED "式の中の完全修飾名だけが失敗しているファイル"
+named_parsed 2 "解析し直したのは、足した Other と、それを完全修飾名で書いていた Far"
+expect_state inc.tsv src/nm/Far.java OK "型を足したあとは成功に変わる"
+
+# import が失敗していると、JDT は同じパッケージの同じ単純名の型に解決する。同じパッケージに型を足したら解析し直す
+edit_named_same_package() {
+    printf 'package nm;\npublic class Lib {\n    public void run() { }\n}\n' | jfile nm/Lib.java
+}
+case_of "import が失敗している単純名と同じ名前の型を、同じパッケージに足す" edit_named_same_package yes setup_named
+
+# オンデマンド import のパッケージに同じ単純名の型を足す
+setup_named_on_demand() {
+    printf 'package nm.pool;\npublic class Present { }\n' | jfile nm/pool/Present.java
+    printf 'package nm;\nimport gone.lib.Lib;\nimport nm.pool.*;\npublic class Wide {\n    Present here;\n    void go(Lib p) { p.run(); }\n}\n' \
+        | jfile nm/Wide.java
+}
+edit_named_on_demand() {
+    printf 'package nm.pool;\npublic class Lib {\n    public void run() { }\n}\n' | jfile nm/pool/Lib.java
+}
+case_of "import が失敗している単純名と同じ名前の型を、オンデマンド import のパッケージに足す" \
+    edit_named_on_demand yes setup_named_on_demand
+expect_state base.tsv src/nm/Wide.java NAMED "解決できるオンデマンド import があっても、失敗が単一型 import だけなら NAMED"
+
+# 親型に同じ単純名のメンバーの型を足す（継承したメンバーの型は単一型 import を隠す。JLS 6.4.1）。親型は I 行にある
+setup_named_inherited() {
+    printf 'package nm;\npublic class Base { }\n' | jfile nm/Base.java
+    printf 'package nm;\nimport gone.lib.Lib;\npublic class Child extends Base {\n    void go(Lib p) { p.run(); }\n}\n' | jfile nm/Child.java
+}
+edit_named_inherited() {
+    printf 'package nm;\npublic class Base {\n    public static class Lib {\n        public void run() { }\n    }\n}\n' | jfile nm/Base.java
+}
+case_of "import が失敗している単純名と同じ名前のメンバーの型を、親型に足す" edit_named_inherited yes setup_named_inherited
+expect_state base.tsv src/nm/Child.java NAMED "親型がすべて解決できているファイル"
+expect_state inc.tsv src/nm/Child.java NAMED "import は失敗のまま（使う箇所は親型のメンバーの型に解決する）"
+
+# 足りない型のパッケージだけができる（型は無いまま）。JDT のエラーの引数（org.missing から org.missing.Lib へ）が変わる
+edit_named_package_only() {
+    printf 'package gone.lib;\npublic class Unrelated { }\n' | jfile gone/lib/Unrelated.java
+}
+case_of "足りない型のパッケージだけができる" edit_named_package_only yes setup_named
+expect_state inc.tsv src/nm/Uses.java NAMED "型は無いままなので NAMED のまま"
+
+# ほかのファイルの宣言から来た、同じ単純名の別の無い型。Holder の Lib は one.lib.Lib、User の Lib は two.lib.Lib で、
+# JDT はどちらも同じ回復した型（鍵 LLib;）にする。one.lib.Lib を足すと Holder の宣言が変わり、User まで連鎖する
+setup_named_collision() {
+    printf 'package nm;\nimport one.lib.Lib;\npublic class Holder {\n    public Lib made;\n}\n' | jfile nm/Holder.java
+    printf 'package nm;\nimport two.lib.Lib;\npublic class User {\n    void go(Holder h, Lib mine) { h.made.run(); mine.run(); }\n}\n' \
+        | jfile nm/User.java
+}
+edit_named_collision() {
+    printf 'package one.lib;\npublic class Lib {\n    public void run() { }\n}\n' | jfile one/lib/Lib.java
+}
+case_of "ほかのファイルの宣言の、同じ単純名の別の無い型を足す" edit_named_collision yes setup_named_collision
+
+# 親型が無いファイルは、失敗した箇所がどれも説明できても FAILED（親型のメンバーが import を隠しうる）
+setup_named_missing_parent() {
+    printf 'package nm;\nimport gone.lib.Lib;\nimport gone.lib.Parent;\npublic class Heir extends Parent {\n    void go(Lib p) { p.run(); }\n}\n' \
+        | jfile nm/Heir.java
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+case_of "親型が無いファイルと関係の無い書き換え" edit_named_unrelated yes setup_named_missing_parent
+expect_state base.tsv src/nm/Heir.java FAILED "親型が無いファイルは FAILED"
+named_parsed 2 "解析し直したのは、書き換えた Clean と失敗している Heir"
+
+# ある型に無いメソッドの呼び出しが混ざるファイルは FAILED（足りないのが何かを名前から言えない）
+setup_named_mixed() {
+    printf 'package nm;\nimport gone.lib.Lib;\npublic class Mixed {\n    void go(Lib p, String s) { p.run(); s.nothing(); }\n}\n' | jfile nm/Mixed.java
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+case_of "説明できない失敗が混ざるファイルと関係の無い書き換え" edit_named_unrelated yes setup_named_mixed
+expect_state base.tsv src/nm/Mixed.java FAILED "ある型に無いメソッドの呼び出しがあるファイルは FAILED"
+expect_explained base.tsv src/nm/Mixed.java "CALL:nothing:UNKNOWN"
+expect_explained base.tsv src/nm/Mixed.java "CALL:run:NAMED"
+named_parsed 2 "解析し直したのは、書き換えた Clean と失敗している Mixed"
+fi   # -- 名前で特定できた失敗（F 行の解決状態 NAMED）
+
+if section "名前で特定できた失敗と依存 jar"; then
+# 足りない型を jar で足す。関係の無いパッケージのクラスだけを足した jar では解析し直さない
+setup_named_jar() {
+    setup_named
+    rm -rf jarsrc
+    printf 'package org.other;\npublic class Thing { }\n' | jsrc nj/org/other/Thing.java
+    lib_jar nj
+}
+edit_named_jar_unrelated() {
+    printf 'package org.other;\npublic class More { }\n' | jsrc nj/org/other/More.java
+    lib_jar nj
+}
+case_of "関係の無いパッケージのクラスを jar に足す" edit_named_jar_unrelated yes setup_named_jar
+named_parsed 0 "名前で特定できた失敗のファイルは解析し直さない"
+expect_state inc.tsv src/nm/Uses.java NAMED "NAMED のまま"
+
+edit_named_jar_lib() {
+    mkdir -p jarsrc/nj/gone/lib
+    cat > jarsrc/nj/gone/lib/Lib.java <<'JAVA'
+package gone.lib;
+public class Lib {
+    public static final int COUNT = 1;
+    public Lib field;
+    public void run() { }
+    public void touch() { }
+    public Lib next() { return this; }
+    public static void start() { }
+    public void each(java.util.function.Consumer<Lib> c) { c.accept(this); }
+}
+JAVA
+    lib_jar nj
+}
+case_of "import していた足りない型を jar に足す" edit_named_jar_lib yes setup_named_jar
+named_parsed 1 "解析し直したのは、その型を import していた Uses"
+
+# jar が 1 つも無い状態から、足りない型の入った jar を置く
+setup_named_no_jar() {
+    setup_named
+    rm -rf jarsrc
+}
+case_of "jar が無い状態から、足りない型の入った jar を置く" edit_named_jar_lib yes setup_named_no_jar
+named_parsed 1 "解析し直したのは、その型を import していた Uses"
+
+# jar のクラスの親が無い（mid.Mid の親 top.Top の jar を置かない）。JDT は「親型が無い」エラーを、一緒に解析したファイルの
+# 最初の 1 つにしか出さないので、エラーには頼らず、宣言する型の親型を自分で辿って FAILED にする
+setup_named_broken_parent() {
+    rm -rf jarsrc
+    printf 'package top;\npublic class Top {\n    public static class Lib { }\n}\n' | jsrc nt/top/Top.java
+    lib_jar nt
+    printf 'package mid;\npublic class Mid extends top.Top { }\n' | jsrc nm2/mid/Mid.java
+    lib_jar nm2 work/lib/nt.jar
+    rm work/lib/nt.jar
+    printf 'package nm;\nimport gone.lib.Lib;\npublic class First extends mid.Mid {\n    void go(Lib p) { p.run(); }\n}\n' | jfile nm/First.java
+    printf 'package nm;\nimport gone.lib.Lib;\npublic class Second extends mid.Mid {\n    void go(Lib p) { p.run(); }\n}\n' | jfile nm/Second.java
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+edit_named_broken_unrelated() {
+    printf 'package nm;\npublic class Clean { void ok() { new Clean().ok(); new Clean().ok(); } }\n' | jfile nm/Clean.java
+}
+case_of "親型の親が jar に無いファイルと関係の無い書き換え" edit_named_broken_unrelated yes setup_named_broken_parent
+expect_state base.tsv src/nm/First.java FAILED "親型を辿りきれないファイルは FAILED"
+expect_state base.tsv src/nm/Second.java FAILED "エラーの付かなかった 2 つ目のファイルも FAILED"
+named_parsed 3 "解析し直したのは、書き換えた Clean と失敗している 2 件"
+fi   # -- 名前で特定できた失敗と依存 jar
 
 echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（シャード $SHARD_K/$SHARD_N）"
 if [ $fail = 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

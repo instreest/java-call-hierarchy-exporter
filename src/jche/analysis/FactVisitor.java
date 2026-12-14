@@ -116,6 +116,7 @@ final class FactVisitor extends ASTVisitor {
     private final FieldFactCollector fieldFacts;
     private final TypeContextTracker types;
     private final CallSiteRecorder calls;
+    private final FailureExplainer explainer;
     private final FieldAccessRecorder fieldAccesses;
     /** ラムダ式の合成メソッドの名前（このファイルぶんを先に配ってある） */
     private final LambdaNames lambdaNames;
@@ -156,6 +157,14 @@ final class FactVisitor extends ASTVisitor {
     }
 
     /**
+     * 失敗した箇所が足りない型の名前で説明できるかを決める係（{@link #noteFailure}）。ファイルを訪問し終えたら、
+     * ファイル全体の決まり（{@link FailureExplainer#allExplained}）を {@link CallEdgeExtractor} が確かめる
+     */
+    FailureExplainer explainer() {
+        return explainer;
+    }
+
+    /**
      * @param recordAllConditions 判定できない条件も guard に残す（条件の調査用。
      *                            {@link GuardCollector} の記録用モード）。キャッシュへは書かない
      */
@@ -169,8 +178,9 @@ final class FactVisitor extends ASTVisitor {
         this.fieldFacts = new FieldFactCollector(out, names, origins);
         // 型コンテキストは、合成した暗黙のコンストラクタから暗黙の super() の辺を張るので、
         // 呼び出しの記録係を先に作って渡す
+        this.explainer = new FailureExplainer(cu, out);
         this.calls = new CallSiteRecorder(cu, out, names,
-                new GuardCollector(origins, recordAllConditions));
+                new GuardCollector(origins, recordAllConditions), explainer);
         this.types = new TypeContextTracker(out, names, overrideFacts, calls);
         // ラムダの名前は、本体の先読み（OriginTracker）より先に決まっている必要がある
         this.lambdaNames = new LambdaNames(cu, names);
@@ -1206,33 +1216,40 @@ final class FactVisitor extends ASTVisitor {
      *       名前は式の位置に無い）と、フィールドの参照（{@code a.b().f}・{@code super.f}）</li>
      * </ul>
      * 呼び出し先（メソッド・コンストラクタ）は {@link CallSiteRecorder#record} が記録する。
-     * 無いか回復したものかは区別しない（どちらになるかは一緒に解析したファイルで変わりうる。{@link #preVisit2}）
+     * 無いか回復したものかは区別しない（どちらになるかは一緒に解析したファイルで変わりうる。{@link #preVisit2}）。
+     * 箇所ごとに、足りない型の名前で説明できるか（{@link FailureExplainer}）も記録する
      */
     private void noteFailure(ASTNode node) {
         if (node instanceof SimpleType || node instanceof QualifiedType || node instanceof NameQualifiedType) {
             if (!resolved(((Type) node).resolveBinding())) {
-                out.noteFailure(ResolutionFailure.TYPE, writtenTypeOf((Type) node), lineOf(node));
+                out.noteFailure(ResolutionFailure.TYPE, writtenTypeOf((Type) node), lineOf(node),
+                        explainer.typeExplained((Type) node));
             }
         } else if (node instanceof Annotation a) {
             if (!resolved(a.resolveTypeBinding())) {
-                out.noteFailure(ResolutionFailure.TYPE, a.getTypeName().getFullyQualifiedName(), lineOf(a.getTypeName()));
+                out.noteFailure(ResolutionFailure.TYPE, a.getTypeName().getFullyQualifiedName(), lineOf(a.getTypeName()),
+                        explainer.annotationExplained(a));
             }
         } else if (node instanceof ImportDeclaration imp) {
             if (!resolved(imp.resolveBinding())) {
                 out.noteFailure(ResolutionFailure.IMPORT,
-                        imp.getName().getFullyQualifiedName() + (imp.isOnDemand() ? ".*" : ""), lineOf(imp));
+                        imp.getName().getFullyQualifiedName() + (imp.isOnDemand() ? ".*" : ""), lineOf(imp),
+                        explainer.importExplained(imp));
             }
         } else if (node instanceof Name n) {
             if (inExpressionPosition(n) && !resolved(n.resolveBinding())) {
-                out.noteFailure(ResolutionFailure.NAME, n.getFullyQualifiedName(), lineOf(n));
+                out.noteFailure(ResolutionFailure.NAME, n.getFullyQualifiedName(), lineOf(n),
+                        explainer.expressionNameExplained(n));
             }
         } else if (node instanceof FieldAccess f) {
             if (!resolved(f.resolveFieldBinding())) {
-                out.noteFailure(ResolutionFailure.NAME, f.getName().getIdentifier(), lineOf(f.getName()));
+                out.noteFailure(ResolutionFailure.NAME, f.getName().getIdentifier(), lineOf(f.getName()),
+                        explainer.fieldExplained(f.getExpression(), f.getName()));
             }
         } else if (node instanceof SuperFieldAccess f) {
             if (!resolved(f.resolveFieldBinding())) {
-                out.noteFailure(ResolutionFailure.NAME, f.getName().getIdentifier(), lineOf(f.getName()));
+                out.noteFailure(ResolutionFailure.NAME, f.getName().getIdentifier(), lineOf(f.getName()),
+                        explainer.fieldExplained(null, f.getName()));
             }
         }
     }

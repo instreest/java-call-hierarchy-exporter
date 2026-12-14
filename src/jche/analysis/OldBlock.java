@@ -34,9 +34,14 @@ final class OldBlock {
     final List<String> typeRows = new ArrayList<>();
     /**
      * F 行の解決状態が失敗か（{@link CacheFormat#resolutionFailedOf}）。型解決に失敗していたブロックは、
-     * 何かが変わった実行では必ず解析し直す（{@link CacheUpdater#reanalyzeDependents}）
+     * 何かが変わった実行では必ず解析し直す（{@link CacheUpdater#reanalyzeDependents}）。{@link #resolutionNamed} なら除く
      */
     final boolean resolutionFailed;
+    /**
+     * F 行の解決状態が「名前で特定できた失敗」か（{@link CacheFormat#resolutionNamedOf}）。必ず解析し直す代わりに、
+     * I 行の名前で当てる
+     */
+    final boolean resolutionNamed;
     /** F 行の直後の行をまだ読んでいないか */
     boolean firstRow = true;
     /** I 行（F 行の直後）の依存。I 行が無ければ空 */
@@ -52,6 +57,7 @@ final class OldBlock {
         this.syntaxErrors = CacheFormat.syntaxErrorsOf(f);
         this.unresolved = CacheFormat.unresolvedOf(f);
         this.resolutionFailed = CacheFormat.resolutionFailedOf(f);
+        this.resolutionNamed = CacheFormat.resolutionNamedOf(f);
         this.expectedCrc = CacheFormat.crcOf(f);
         this.start = start;
         this.irregularAtStart = irregularAtStart;

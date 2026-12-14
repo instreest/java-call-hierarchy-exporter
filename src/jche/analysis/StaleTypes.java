@@ -26,7 +26,8 @@ import jche.config.ProjectLayout;
  *
  * <p>判定は<b>型かパッケージの単位</b>で、名前の一部（単純名・エラーの引数に現れた名前）は照合しない。
  * 型解決に失敗していたブロックは、名前を照合せず、何かが変わった実行では必ず解析し直す
- * （{@link CacheUpdater#reanalyzeDependents}）。新しい型による名前の隠蔽（JLS 6.4.1）は、その型ができたパッケージ
+ * （{@link CacheUpdater#reanalyzeDependents}）。失敗がどれも足りない型の名前で説明できたブロック（{@link FailureExplainer}）
+ * だけは、I 行に載ったその名前（型の単位）で当てる。新しい型による名前の隠蔽（JLS 6.4.1）は、その型ができたパッケージ
  * （自分のパッケージ・オンデマンド import のパッケージ）で当てる（{@link #hidesNamesIn}）。名前を切って照合する規則は、
  * 何を区切りにするか・何を拾うかの入れ忘れがそのまま静かな取りこぼしになったので、やめた
  * （docs/cache-unification-qa.md の Q131）。

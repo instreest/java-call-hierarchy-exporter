@@ -1088,7 +1088,10 @@ public final class CallEdgeExtractor {
             namesOf(problem.getArguments(), writtenNameAt(cu, problem), result.unresolvedNames);
         }
         collectImports(cu, result);
-        cu.accept(new FactVisitor(cu, result, recordAllConditions));
+        FactVisitor visitor = new FactVisitor(cu, result, recordAllConditions);
+        cu.accept(visitor);
+        // 失敗した箇所がどれも足りない型の名前で説明できたファイルだけ、エラーと親型も確かめる（F 行の解決状態 NAMED）
+        result.failuresExplained = result.allFailuresNamed() && visitor.explainer().allExplained(cu.getProblems());
         return result;
     }
 

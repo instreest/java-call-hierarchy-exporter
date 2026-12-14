@@ -29,9 +29,16 @@ final class OldCache {
     final BitSet irregular = new BitSet();
     /**
      * 型解決に失敗していたブロック（F 行の解決状態が失敗。{@link jche.cache.CacheFormat#resolutionFailedOf}）。
-     * 何かが変わった実行では、名前を照合せず必ず解析し直す（クラスの説明「型解決に失敗していたファイル」）
+     * 何かが変わった実行では、名前を照合せず必ず解析し直す（クラスの説明「型解決に失敗していたファイル」）。
+     * 名前で特定できた失敗（{@link #namedFailures}）のブロックは入れない
      */
     final BitSet unresolvedTypes = new BitSet();
+    /**
+     * 型解決に失敗していたが、どの失敗も足りない型の名前で説明できたブロック（F 行の解決状態が
+     * {@link jche.cache.CacheFormat#RESOLUTION_NAMED}）。I 行の名前で当てる。解析し直したときの連鎖は、失敗していた
+     * ブロックと同じ決まり
+     */
+    final BitSet namedFailures = new BitSet();
     /** {@link #packages} の文字列を共有するための表 */
     private final Map<String, String> packageNames = new HashMap<>();
     int size;
@@ -48,7 +55,7 @@ final class OldCache {
     boolean writtenAsIs;
 
     void add(String path, long start, long end, int errorCount, int syntaxErrorCount, int unresolvedCount,
-             boolean irregularBlock, boolean failedTypes, String pkg) {
+             boolean irregularBlock, boolean failedTypes, boolean namedFailure, String pkg) {
         if (size == paths.length) {
             int grown = size + (size >> 1) + 16;
             paths = Arrays.copyOf(paths, grown);
@@ -68,7 +75,9 @@ final class OldCache {
         if (irregularBlock) {
             irregular.set(size);
         }
-        if (failedTypes) {
+        if (namedFailure) {
+            namedFailures.set(size);
+        } else if (failedTypes) {
             unresolvedTypes.set(size);
         }
         packages[size] = (pkg == null) ? null : packageNames.computeIfAbsent(pkg, k -> k);

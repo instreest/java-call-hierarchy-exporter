@@ -94,7 +94,7 @@ Eclipse / VSCode のプラグインは `jche.server.Server`（`--server`）を�
 |---|---|---|
 | `jche` | 入口 3 つと結果の入れ物 | `Jche`、`CallHierarchyExporter`、`Exporter`、`AnalysisSnapshot` |
 | `jche.config` | 設定ファイルの読み取り、`project.root` からの自動判定、ビルドファイル（Maven / Gradle）から依存 jar を集める | `Config`、`ConfigFile`、`ProjectDetector`、`ProjectLayout`、`BuildFileClasspath`（→ `MavenBuild` / `GradleBuild`）、`ToolRoot`、`Plugins` |
-| `jche.analysis` | **解決**。JDT で AST を訪問し事実を集め、差分更新でキャッシュを書き直す | `CacheUpdater`、`StaleTypes`、`CallEdgeExtractor`、`FactVisitor`、`BindingNames`、`OverrideFacts`、`CallSiteRecorder`、`OriginTracker`、`ImplicitCalls`、`LibraryDiff`、`BlockWriter` |
+| `jche.analysis` | **解決**。JDT で AST を訪問し事実を集め、差分更新でキャッシュを書き直す | `CacheUpdater`、`StaleTypes`、`CallEdgeExtractor`、`FactVisitor`、`BindingNames`、`OverrideFacts`、`CallSiteRecorder`、`FailureExplainer`、`OriginTracker`、`ImplicitCalls`、`LibraryDiff`、`BlockWriter` |
 | `jche.cache` | **キャッシュ**。`analysis-cache.tsv` の形式と、行 1 つ 1 つの record。錠と一時ファイル | `CacheFormat`（形式の正本）、`FileAnalysis`、`CacheReader`、`CacheLock`、`TempFiles`、`CacheDump`（目で読める形に戻す道具） |
 | `jche.graph` | **選択**。キャッシュからグラフを組み、受け手の型の候補を絞り、動く本体を選ぶ | `CallGraphBuilder`、`CallGraph`、`MethodTable`、`TypeHierarchy`、`BindKind`、`CallResolver`、`Resolution`（ラベルの語彙）、`MethodSelection`、`DataflowResolver`、`ValueStore`、`SpringBeans`、`LibraryCallRules`、`EntryPoints` |
 | `jche.dataflow` | フェーズ 2b。経路に依らない値（ファクトリの戻り値の畳み込みなど）をグラフ全体から一括で確定する | `DataflowBuilder`、`DataflowFacts` |

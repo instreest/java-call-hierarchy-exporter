@@ -304,6 +304,13 @@ import jche.util.Warnings;
  * <b>名前を照合せず必ず解析し直す</b>（パス3 の最初）。連鎖させるか（解析し直した型を変わった型にするか）は、ほかの
  * 解析し直したファイルと同じ決まり（宣言の指紋・jar に触れていた・sealed かアノテーション型）で決める。
  * 何も変わっていない実行では解析し直さない（旧キャッシュをそのまま残す）。
+ *
+ * <p>ただし、<b>どの失敗も足りない型の名前で説明できたブロック</b>（F 行の解決状態が {@code NAMED}。失敗した単一型 import か
+ * 完全修飾名だけで、失敗した箇所・JDT のエラーをすべて説明でき、宣言する型の親型がすべて解決できている。
+ * {@link FailureExplainer}）は、必ず解析し直す代わりに、ほかのブロックと同じく I 行の名前で当てる（パス3 の依存の判定）。
+ * 足りない型の名前は I 行に載っていて、同じ単純名の型がほかの場所（自分のパッケージ・オンデマンド import のパッケージ・
+ * 親型）にできたときは、成功しているブロックと同じ決まり（新しい型・パッケージ・親型の依存）で当たる。解析し直したときの
+ * 連鎖は、失敗していたブロックと同じ決まり（jar に触れていれば必ず連鎖）にする（docs/unresolved-names-qa.md）。
  * 費用は失敗しているファイルの数に比例する。コンパイルエラーが常態のプロジェクト（生成ソースを置かずに解析する・Lombok）では
  * 毎回それらのファイルを解析し直すことになるので、warnings.txt の「コンパイルエラーがある」の項目で、ビルドしてから
  * 解析するよう案内する。Doma のように生成物をソースが名指さないフレームワークでは、生成物が無くてもエラーにならない
@@ -1531,7 +1538,8 @@ public final class CacheUpdater {
      * <ul>
      *   <li>検査値が合い、サイズと内容ハッシュも一致する … 有効。書き写す候補（{@code old}）に積み、
      *       依存（I 行）を索引（{@code deps}）に書く。型解決に失敗していたブロックもここに入る
-     *       （何かが変わった実行ではパス3 で必ず解析し直す。{@link #reanalyzeDependents}）</li>
+     *       （何かが変わった実行ではパス3 で必ず解析し直す。名前で特定できた失敗のブロックは依存で当てる。
+     *       {@link #reanalyzeDependents}）</li>
      *   <li>それ以外 … 無効。宣言していた型（H 行）を「変わった型」に加える
      *       （改名・削除された型を参照していたファイルを解析し直すため）</li>
      * </ul>
@@ -1572,7 +1580,7 @@ public final class CacheUpdater {
                 stale.declaredInValidBlock(t.typeFqn());
             }
             old.add(rel, block.start, end, block.errors, block.syntaxErrors, block.unresolved,
-                    irregularAtEnd != block.irregularAtStart, block.resolutionFailed,
+                    irregularAtEnd != block.irregularAtStart, block.resolutionFailed, block.resolutionNamed,
                     declared.isEmpty() ? null : declared.get(0).pkg());
             if (!block.deps.isEmpty()) {
                 deps.add(old.size - 1, block.deps);
@@ -1651,6 +1659,7 @@ public final class CacheUpdater {
                 first = false;
             }
             // 型解決に失敗していたブロックは、名前を照合せず必ず解析し直す（クラスの説明「型解決に失敗していたファイル」）。
+            // 名前で特定できた失敗（NAMED）のブロックはここに入れず、下の select で I 行の名前に当てる。
             // 無い型・見えない型の名前は依存（I 行の型）に残らないので、依存では見つけられない。ここに来るのは何かが
             // 変わった実行だけ（isEmpty なら上で返している）。連鎖させるか（jarDriven・libraryDriven）は I 行から決める（下の select）
             for (int i = old.unresolvedTypes.nextSetBit(0); i >= 0; i = old.unresolvedTypes.nextSetBit(i + 1)) {
@@ -1668,7 +1677,8 @@ public final class CacheUpdater {
                 if (stale.touchesOpaque(depsCsv, old.packages[index])) {
                     writer.jarDriven.add(rel);
                 } else if (stale.touchesLibrary(depsCsv, old.packages[index])) {
-                    (old.unresolvedTypes.get(index) ? writer.jarDriven : writer.libraryDriven).add(rel);
+                    (old.unresolvedTypes.get(index) || old.namedFailures.get(index)
+                            ? writer.jarDriven : writer.libraryDriven).add(rel);
                 }
                 if (!valid.contains(rel)) {
                     return;   // すでに再解析に回した

@@ -116,6 +116,7 @@
 | [eclipse-plugin-java-floor-qa.md](eclipse-plugin-java-floor-qa.md) | — | プラグインの下限を Java 8 / Eclipse 4.6 から Java 11 / Eclipse 4.17 へ上げる。「解析対象の Java の版」と「Eclipse を動かす Java の版」を取り違えていた話、Java 8 対応が何を買って何を払っていたか |
 | [jdt-floor-qa.md](jdt-floor-qa.md) | — | 解析本体の JDT の下限を 3.28.0（Eclipse 2021-12。Java 17 まで解析可）にする。下限より新しい API 4 つを `JdtCompat` で名前で引く形にした理由と形、版ごとに名前で引く API がどれだけ増えるかの実測、古い JDT で読めなくなる文法と同じ結果になること、下限の検査（`test/jdt-floor`） |
 | [syntax-error-report-qa.md](syntax-error-report-qa.md) | — | 構文エラーで読めなかったファイルを黙って落とさず報告する。型解決のエラーと分けて数える理由、キャッシュの F 行に持たせた理由（2回目以降も言い続けるため）、`var` の使い方の誤りを構文エラーに数えない理由（switch 式の検査（網羅していない・default が無い・switch 式の外への break など）も同じ。形式 v36。cache-unification-qa.md の Q63） |
+| [unresolved-names-qa.md](unresolved-names-qa.md) | — | 型解決の失敗のうち、足りない型を名前（失敗した単一型 import・完全修飾名）で言えるものを分け（`F` 行の解決状態 `NAMED`）、その名前の型ができたときだけ解析し直す。JDT の標準の機能では見分けられないこと、説明できる失敗の決まり、名前の照合をやめた経緯（cache-unification-qa.md の Q131）との違い、同じ単純名の型がほかの場所にできたとき、`NAMED` にならない失敗（形式 v49） |
 | [vscode-plugin-qa.md](vscode-plugin-qa.md) | — | VSCode プラグインの設計判断（VSCode の作法との折り合い、標準の呼び出し階層に相乗りしない理由、`AT` を足した理由と断り方、`.vsix` を手動で作るワークフロー） |
 | [eclipse-maven-qa.md](eclipse-maven-qa.md) | #39 | Eclipse（Pleiades）で開くための `pom.xml`。Gradle や jbang-eclipse を選ばなかった理由 |
 | [ci-speed-qa.md](ci-speed-qa.md) | — | CI（`smoke.yml`）の所要時間を 12 分から 3 分前後に縮める。`test/incremental` を節に分けて `--shard K/N` で 4 ジョブに並列化、lint でコンパイルしたクラスをほかの検査に渡して再コンパイルを省く、回帰テストを `java -cp` で動かす。AppCDS を採らなかった理由 |
