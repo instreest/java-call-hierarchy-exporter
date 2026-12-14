@@ -213,3 +213,19 @@ Eclipse 版は同じ作りで足りているため、先に複雑にはしない
 
 成果物の名前には `vscode-plugin/package.json` の版を入れる（`java-call-hierarchy-exporter-<版>-vsix`）。
 `.vsix` のファイル名は版を持たない固定名なので、落としたものが何の版か分からなくなるため。
+
+### Q16. 直下の `*.properties` を、名前だけで設定ファイルの候補にしてよいか
+
+**しない。中身がこのツールの設定らしいもの（`project.root` / `source.folders` / `entry.packages` のどれかの行がある）
+だけを候補にする**（`config.ts` の `looksLikeJcheConfig`）。
+
+以前は直下の `*.properties`（`launcher.properties` を除く）をすべて候補にし、1 つだけならそれを使っていた。
+Gradle や Spring Boot のプロジェクトは直下に `gradle.properties` / `application.properties` を持つことが多く、
+それが 1 つだけあると黙って設定として使い、`project.root` が無いというエラーで解析が始まらなかった
+（設定ファイルが無ければ自動生成で動く、という入口の敷居の低さが崩れる）。2 つ以上あれば、関係の無いファイルが
+選択肢に並んだ。
+
+Eclipse 版は同じ問題を `ProjectAnalysis.looksLikeJcheConfig` で解いていたので、同じ見方にそろえた
+（[config-file-name-qa.md](config-file-name-qa.md) の Q3）。名前を `jche.properties` に限る案は採らなかった:
+設定ファイルをプロジェクトごとに増やして直下に並べる使い方（`batch.properties` と `web.properties` など）を
+選択の画面ごと残すためである。設定 `jche.configFile` で明示したファイルは、この判定を通さない。

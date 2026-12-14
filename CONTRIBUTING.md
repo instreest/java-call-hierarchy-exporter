@@ -48,7 +48,7 @@ bash test/regression/run.sh
 | ソースは `src/jche` 直下（`src/main/java` ではない） | JBang の `//SOURCES` がスクリプトのあるフォルダからの相対で、`jche.config.ToolRoot` もこの置き場所（`src/jche/CallHierarchyExporter.java`）を目印にしている（`docs/entrypoint-package-qa.md`） |
 | テストは JUnit ではなく bash の `run.sh` と自前の `*Check.java` | 主な検査が「題材プロジェクトを解析して、期待値の CSV や全件解析の結果と比べる」形で、JUnit にしても速くも読みやすくもならない。依存ゼロ・実行 JDK 固定（JDK 25。JDT が実行 JVM のブートクラスパスを解析に使うので、版が違うと結果が変わる）の利点も保てる。一覧は [test/README.md](test/README.md) |
 | 実行 JDK は 25 に固定、言語機能は Java 17（`--release 17`） | 上と同じ理由で実行 JDK を固定する。言語レベルは古い環境（Pleiades 同梱の JDK 17）でもコンパイルできる下限 |
-| `jche.config.Config` は 48 個の `public final` フィールドで getter が無い | 設定ファイルを読んだ結果を持つ読み取り専用の不変の値オブジェクトで、読む側が包み直す値は無いので getter を置いていない。項目の意味の正本は `config/jche.properties` のコメントで、`Config` には複製しない |
+| `jche.config.Config` は 51 個の `public final` フィールドで getter が無い | 設定ファイルを読んだ結果を持つ読み取り専用の不変の値オブジェクトで、読む側が包み直す値は無いので getter を置いていない。項目の意味の正本は `config/jche.properties` のコメントで、`Config` には複製しない |
 | コメント・文書は日本語、利用者に見せる文言は英語が既定 | 読む相手（このリポジトリを触る人）と、使う相手（画面・ログ・CSV を読む人）が違う。文言の置き場所は下の「コードの決まり」 |
 | `java-call-hierarchy-exporter.cmd` だけ MS932・CRLF | cmd が画面のコードページで読むため（`docs/cli-app-qa.md` の Q15）。編集するときも MS932 のまま保存する |
 | パッケージ名が `jche`（逆 DNS でない） | JBang の単体ツールとして短い名前を選んだ。利用者の拡張が import する `jche.extension` の互換のため変えない |
@@ -84,8 +84,9 @@ bash test/regression/run.sh
 | `src/jche` のどこでも | lint（JDK 25）・`test/regression` |
 | 書き手（`analysis` / `cache`）でキャッシュに入る事実が変わりうる | `CacheFormat.VERSION` を上げる（迷ったら上げる）→ `bash test/cacheversion/run.sh --update` で `facts.txt` を更新。`test/incremental` を回す |
 | 差分更新が見る依存を足した | `test/incremental` に全件解析との一致の検査を足す |
+| 設定ファイルの項目を足した・消した | `Config.KNOWN_KEYS` と `config/jche.properties` のひな形を直す（`KNOWN_KEYS` に無い項目は「読まない項目」として警告される。食い違いは `test/warnings/run.sh` が検出する。`docs/config-file-format-qa.md` の Q11） |
 | 利用者に見せる文言を足した | `MessagesEn.java` と `MessagesJa.java` の同じ分野・同じ並び・同じキーに足す（`test/nls`）。起動コマンドは `msg <キー>`。Eclipse / VSCode プラグインは置き場所が別（下記） |
-| 実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）を変えた | 3 か所を同時に直す: `MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`ExternalUsageScanner#inheritedFrom`。正本は `docs/resolution-selection-design.md` の 4 節 |
+| 実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）を変えた | 3 か所を同時に直す: `MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`MethodSelection#resolvedDeclaration`。正本は `docs/resolution-selection-design.md` の 4 節 |
 | JDT の版を上げた | `CallHierarchyExporter.java` と `Jche.java` の `//DEPS`、`pom.xml` の 3 か所と README（`test/pom`・`test/readme` が見る）。`bash test/cacheversion/run.sh --update` で記録だけ合わせる |
 | JDT の API を新しく使った（`analysis` ほか） | 下限（3.28.0）に無い API なら `jche.analysis.JdtCompat` に置いて名前で引く。`bash test/jdt-floor/run.sh` で下限の jar でもコンパイルでき、回帰テストが通ることを見る |
 | 機能を足した・設計判断をした | `docs/<機能>-qa.md` に Q&A を残し、`docs/README.md` の索引に 1 行足す |
@@ -220,7 +221,8 @@ CI（`.github/workflows/smoke.yml`）と同じものを手元で実行できる�
 - **実装を探す順の写しは 3 か所にあり、順を変えるときは同時に直す。** 正本は `docs/resolution-selection-design.md` の 4 節で、
   `jche.graph.MethodSelection#search`（選択）のほかに、`jche.analysis.ImplicitCalls#findNoArgMethod`（拡張 for の `iterator()`・
   try-with-resources の `close()`。JDT のバインディングを材料にする解決の層なので `MethodSelection` に寄せられない）と
-  `jche.external.ExternalUsageScanner#inheritedFrom`（jar からの被参照）が同じ順を持つ。3 つのクラス javadoc が互いを指す
+  `jche.graph.MethodSelection#resolvedDeclaration`（jar からの被参照の解決。`ExternalUsageScanner` が呼ぶ。以前の別実装
+  `ExternalUsageScanner#inheritedFrom` は消してここに寄せた）が同じ順を持つ。3 つのクラス javadoc が互いを指す
   （`docs/resolution-selection-qa.md` の Q10。Issue #189）
 - AST の読み取りは Java 言語仕様に合わせる。オーバーライドの判定・暗黙のコンストラクタ呼び出し・
   定数の畳み込みは、自前で近似せず JDT のバインディング（`IMethodBinding.overrides` など）に任せ、

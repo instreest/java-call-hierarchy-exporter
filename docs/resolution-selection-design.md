@@ -86,7 +86,7 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 |---|---|---|---|---|
 | `jche.graph.MethodSelection#search` | 選択（正本） | キャッシュの H・D・O 行 | O 行・H 行の継承した実装・パッケージアクセス | — |
 | `jche.analysis.ImplicitCalls#findNoArgMethod` | 解決（拡張 for の `iterator()`・try-with-resources の `close()`。JDT に尋ねる式が無い） | JDT の `ITypeBinding`（型引数を置換したメソッドのバインディング） | public の宣言だけ（`Iterable` / `AutoCloseable` の実装は public でなければならない） | パッケージアクセス（除く）。層が違い材料が違うので `MethodSelection` には寄せられない |
-| `jche.external.ExternalUsageScanner#inheritedFrom` | 被参照（jar の invoke 命令の解決） | キャッシュの H・D 行 | 本体のある宣言 | O 行・継承した実装・パッケージアクセス（点検表 #6。別途 `MethodSelection` の入口に置き換える） |
+| `jche.graph.MethodSelection#resolvedDeclaration`（`ExternalUsageScanner#lookupRef` が呼ぶ） | 被参照（jar の invoke 命令の解決。JVMS 5.4.3.3） | キャッシュの H・D・O 行 | 本体のある宣言を先に、無ければ抽象の宣言。O 行・H 行の継承した実装（ブリッジの形） | パッケージアクセス（解決はディスクリプタの一致だけ）。以前の別実装 `ExternalUsageScanner#inheritedFrom` は消してここに寄せた（点検表 #6） |
 
 | JVMS 5.4.6 の手順 | JVMS の条件 | このツール（`MethodSelection`） | 材料の行 | 近似・違い | 検査 |
 |---|---|---|---|---|---|

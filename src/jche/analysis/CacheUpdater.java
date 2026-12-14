@@ -1,15 +1,10 @@
 // Copyright 2026 Inoue Kazuhiro (instreest). SPDX-License-Identifier: Apache-2.0
 package jche.analysis;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
@@ -19,46 +14,29 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 import jche.cache.BlockChecksum;
 import jche.cache.CacheFormat;
 import jche.cache.CacheReader;
-import jche.cache.CallSite;
-import jche.cache.CallSiteValues;
 import jche.cache.ConstantFact;
-import jche.cache.FieldAccessFact;
-import jche.cache.FieldAssignFact;
-import jche.cache.FieldDeclFact;
 import jche.cache.FileAnalysis;
-import jche.cache.FunctionalImplFact;
-import jche.cache.Guard;
-import jche.cache.HintFact;
 import jche.cache.LibraryFact;
-import jche.cache.MethodDeclFact;
-import jche.cache.OverrideFact;
-import jche.cache.ReturnFact;
-import jche.cache.SymbolTable;
 import jche.cache.TempFiles;
 import jche.cache.TypeFact;
 import jche.cache.UnresolvedCallFact;
-import jche.cache.ValueNode;
 import jche.analysis.CallEdgeExtractor.SourceFile;
 import jche.config.Config;
 import jche.config.ProjectLayout;
@@ -67,7 +45,6 @@ import jche.util.Log;
 import jche.util.Progress;
 import jche.util.RunControl;
 import jche.util.Messages;
-import jche.util.Warnings;
 
 /**
  * フェーズ1: 旧キャッシュを先頭から読みながら新キャッシュを書き出す、ストリーミングマージ。
