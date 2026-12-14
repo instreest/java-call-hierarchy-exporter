@@ -34,7 +34,7 @@
 | `jls/` | JLS SE 26 の節ごとの期待値と javac 26 のバイトコードとの突き合わせ | `analysis` / `graph` | JDK 26（jbang が取得） | regression |
 | `warnings/` | `warnings.txt` の有無と中身（正常時は作らない・対処が載る）。設定の項目名の書き間違いの警告と、既知の項目の一覧（`Config.KNOWN_KEYS`）の食い違い | `Warnings` / `Log.warn` を出す場所・設定の項目を足したとき | — | regression |
 | `rules/` | 同梱のライブラリ呼び出し規則（`JdkCallbacks` / `BundledFrameworkEntries`）が parse でき JDK に実在すること | ライブラリ呼び出し規則 | — | regression |
-| `unit/` | 部品を単体で見る（実装を探す順・差分更新で解析し直すブロックの判定・`pom.xml` の読み取りと依存 jar の収集）。本体を起動しないので数秒 | `MethodSelection` / `TypeHierarchy` / `StaleTypes` / `Maven*` / `DependencyCollector` | — | regression |
+| `unit/` | 部品を単体で見る（実装を探す順・差分更新で解析し直すブロックの判定・キャッシュのブロックの書く形と読む形・一括パースの立て直し・`pom.xml` の読み取りと依存 jar の収集）。本体を起動しないので数秒 | `MethodSelection` / `TypeHierarchy` / `StaleTypes` / `StaleRule` / `BatchRecovery` / `BlockRows` / `FileRow` / `CacheReader#forEachBlock` / `Maven*` / `DependencyCollector` | — | regression |
 | `pattern/` | `entry.packages` / `exclude.packages` のパターン（途中の `*` / `**` を含む）が当たるべきものにだけ当たること | `PackagePattern` | — | regression |
 | `readme/` | README の日本語側と英語側の節の並び・形がそろい、アンカーが解決し、JDT の版が `//DEPS` と同じこと | `README.md`・docs から README へのリンク | — | jbangw |
 | `cli/` | 起動コマンドと対話モード（メニューへの答えをパイプで流す） | `cli` / `.sh` | — | regression |
@@ -152,7 +152,9 @@ README の日本語側と英語側の節の並び・節ごとの形（表の行�
 部品を単体で見る検査（引数に名前の一部を渡すとその検査だけ。例 `bash test/unit/run.sh StaleTypes`）。本体を起動せず題材も解析しないので数秒で回り、落ちたときに破った決まりの名前が出る。題材を通した検査（`regression/`・`incremental/`）の代わりではない
 
 - `MethodSelectionCheck`（`jche.graph`）: 実装を探す順。クラスのメソッドが default に勝つ・最も特定的な親インターフェース・親クラスの private を飛ばす（自分の private は採る）・インターフェースの static / private を採らない・継承した実装・型引数を具体化した上書き（O 行）・本体が無ければ選択は -1 で解決は抽象の宣言・パッケージアクセスは別パッケージから上書きされない・`hasOverriders`（final / static / private / jar のメソッド）・jar のクラスが挟まる連鎖（`passesBinaryClass`）。選択（`search`）と解決（`resolvedDeclaration`）の 2 つの写しを同じ形で突き合わせ、型と宣言を表に入れる順を逆にしても同じ答えになることも見る
-- `StaleTypesCheck`（`jche.analysis`）: 差分更新で解析し直すブロックの判定。変わった型と `p.*`・部分型の閉包（H 行と変わった型のどちらが先でも同じ）・新しいトップレベルの型による隠蔽（前回もあった型・入れ子の型は数えない）・名前の頭が変わった型・できた／無くなったパッケージ・変わった jar のパッケージ（頭の一致・無名パッケージ・自分のパッケージ）・理由の優先（ソースが jar より先）・中身の分からないパッケージ。触れる例と触れない例を並べる
+- `StaleTypesCheck`（`jche.analysis`）: 差分更新で解析し直すブロックの判定。変わった型と `p.*`・部分型の閉包（H 行と変わった型のどちらが先でも同じ）・新しいトップレベルの型による隠蔽（前回もあった型・入れ子の型は数えない）・名前の頭が変わった型・できた／無くなったパッケージ・変わった jar のパッケージ（頭の一致・無名パッケージ・自分のパッケージ）・理由の優先（ソースが jar より先）・中身の分からないパッケージ。触れる例と触れない例を並べる。当たった規則の名前（`StaleRule`。規則・理由・確かめている `incremental/` の節の表）も当て、表のすべての規則に例があることを見る
+- `BatchRecoveryCheck`（`jche.analysis`）: 一括パースの立て直し（`BatchRecovery`）。JDT の代わりに止まり方を決めた偽の解析（本体で溢れる・準備の段で溢れる・例外なしの打ち切り・添えるファイルが止める）を渡し、選ぶ段と積むバッチを見る。途中で溢れたら前後を別のバッチにして止まったファイルを脇に置く・最初で溢れたら最初の組だけで試す・後ろが原因なら半分ずつに分けて行き着く・打ち切りは関わるファイルを添えて 1 回で直す・添えるファイルを外したら同じバッチを解析し直す・同じ名前の組を前後に分けない。無作為な止まり方 300 通りで、終わること・どのファイルも「受け取る」か「脇に置く」のちょうど一方に 1 回なること・必ず止まるファイルを受け取らないこと・バッチの中が元の並びであること・解析の回数が件数に比例する程度であることも見る。JDT がその題材で本当にそう止まるかは見ない（`incremental/` の「バッチの組み方」）
+- `BlockRowsCheck`（`jche.analysis`）: キャッシュのブロックの書く形（`BlockRows`）と読む形（`FileRow`・`DependenciesRow`・`CacheReader#forEachBlock`）。先頭が F 行で次が I 行・F 行と I 行は読んで書き直しても同じ行・F 行の検査値が残りの行から求めたものと合う・自分の宣言する型を I 行に書かない・解析できなかったファイルの印（内容ハッシュが空）・壊れた F 行は落ちずにどれとも一致しない値になる・ブロックの切れ目（次の F 行・Z 行で締める。ファイルの終わりで終わったブロックは `complete` でない）・行の欠けたブロックは検査値が合わない
 - `MavenPomCheck`（`jche.config`）: `${...}` の展開、親からの継承（`relativePath` とローカルリポジトリ、子に近い方が勝つ、展開は重ねた後）、BOM の import、親が無い・循環している・壊れた POM、依存 jar の収集（近い方が勝つ・推移的な test / provided / optional を除く・exclusions・ルートの `dependencyManagement`・見つからない jar / POM / 版の報告）。一時フォルダに小さな `pom.xml` とローカルリポジトリを書く（`~/.m2` は見ない）
 
 ### `bash test/pattern/run.sh`

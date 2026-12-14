@@ -16,12 +16,14 @@ import jche.cache.TypeFact;
  * 規則 1 つにつき「触れる例」と「触れない例」を並べる。全件解析との一致そのものは {@code test/incremental} が見る
  * （ここで見るのは判定の関数だけで、I 行に何を載せるか・いつ集合に足すかは見ない）。
  *
- * <p>規則の一覧は {@link StaleTypes} と {@link CacheUpdater} のクラスの説明、docs/cache-design.md の「差分更新」。
+ * <p>規則の一覧は {@link StaleRule}（規則・理由・確かめている検査の表）と {@link CacheUpdater} のクラスの説明、docs/cache-design.md の「差分更新」。
  */
 public final class StaleTypesCheck {
 
     private static int failures;
     private static int checked;
+    /** {@code rule}・{@code collision} で当たった規則（表のすべての規則に例があることを見る） */
+    private static final Set<StaleRule> SEEN = java.util.EnumSet.noneOf(StaleRule.class);
 
     private StaleTypesCheck() {
     }
@@ -166,6 +168,37 @@ public final class StaleTypesCheck {
         expect("packageOfUnit(a/b/C.java)", "a.b", StaleTypes.packageOfUnit("a/b/C.java"));
         expect("packageOfUnit(C.java)", "", StaleTypes.packageOfUnit("C.java"));
 
+        // ---- 規則の表（StaleRule）: 当たった規則を名前で返す。表のすべての規則に、ここに例がある ----
+        rule("新しい型が名前を隠す", fresh, "java.util.List", "p", StaleRule.NEW_TYPE_HIDES_NAMES);
+        rule("変わった型", changed, "x.Y,p.A", "z", StaleRule.CHANGED_TYPE);
+        rule("部分型の閉包で変わった型", addedFirst, "p.SubSub", "z", StaleRule.CHANGED_TYPE);
+        rule("名前の頭が変わった型", shadow, "a.b.C", "z", StaleRule.UNDER_CHANGED_TYPE);
+        rule("変わった型の入れ子の型（クラスファイルの名前）", changed, "p.A$Inner", "z", StaleRule.UNDER_CHANGED_TYPE);
+        rule("できたパッケージをオンデマンド import", packages, "a.c.*", "z", StaleRule.PACKAGE_APPEARED_OR_VANISHED);
+        rule("無くなったパッケージの型", packages, "a.old.T", "z", StaleRule.PACKAGE_APPEARED_OR_VANISHED);
+        rule("変わった型のパッケージをオンデマンド import", changed, "p.*", "z", StaleRule.ON_DEMAND_OF_CHANGED_PACKAGE);
+        rule("自分のパッケージが中身の分からないパッケージ", opaque, "java.util.List", "p", StaleRule.OPAQUE_OWN_PACKAGE);
+        rule("中身の分からないパッケージの型", opaque, "p.X", "z", StaleRule.OPAQUE_TYPE);
+        rule("中身の分からないパッケージをオンデマンド import", opaque, "p.*", "z", StaleRule.OPAQUE_ON_DEMAND);
+        rule("自分のパッケージが jar にもある", library, "java.util.List", "org.lib", StaleRule.LIBRARY_OWN_PACKAGE);
+        rule("jar のパッケージの型", library, "org.lib.K", "z", StaleRule.LIBRARY_TYPE);
+        rule("型の名前が jar のパッケージの頭と同じ", library, "org", "z", StaleRule.LIBRARY_TYPE);
+        rule("jar のパッケージの頭をオンデマンド import", library, "org.*", "z", StaleRule.LIBRARY_ON_DEMAND);
+        rule("当たらなければ規則は無い", library, "org.libx.K", "z", null);
+        // いくつも当たるときは、ソースの変化・中身の分からないパッケージ・変わった jar の順（集計の内訳はソースが先）
+        rule("ソースと jar の両方ならソースの規則", both, "org.lib.K,p.A", "z", StaleRule.CHANGED_TYPE);
+        StaleTypes opaqueAndLibrary = new StaleTypes(Set.of("org.lib"));
+        opaqueAndLibrary.addOpaque("p");
+        rule("中身の分からないパッケージと jar の両方", opaqueAndLibrary, "org.lib.K,p.X", "z", StaleRule.OPAQUE_TYPE);
+        // 型とパッケージの衝突は I 行を見ない
+        collision("できたパッケージの親のパッケージ", packages, "a", StaleRule.COLLIDES_WITH_SOURCE_PACKAGE);
+        collision("jar のパッケージの親のパッケージ", library, "org", StaleRule.COLLIDES_WITH_LIBRARY_PACKAGE);
+        collision("関係の無いパッケージ", packages, "z", null);
+        for (StaleRule r : StaleRule.values()) {
+            expect("規則 " + r + " に例がある", true, SEEN.contains(r));
+            expect("規則 " + r + " の内訳は UNTOUCHED でない", true, r.reason != ReanalysisReason.UNTOUCHED);
+        }
+
         if (failures == 0) {
             System.out.println("  OK   解析し直すブロックの判定（StaleTypes）: " + checked + " 件");
         } else {
@@ -183,6 +216,26 @@ public final class StaleTypesCheck {
                                 ReanalysisReason expected) {
         expect(what + ": touches(\"" + depsCsv + "\", " + ownPackage + ")", expected,
                 stale.touches(depsCsv, ownPackage));
+    }
+
+    /** 当たる規則の名前を当てる。集計の内訳（{@code touches}）が規則のものと同じことも見る */
+    private static void rule(String what, StaleTypes stale, String depsCsv, String ownPackage, StaleRule expected) {
+        StaleRule actual = stale.ruleFor(depsCsv, ownPackage);
+        expect(what + ": ruleFor(\"" + depsCsv + "\", " + ownPackage + ")", expected, actual);
+        expect(what + ": touches は規則の内訳", StaleRule.reasonOf(actual), stale.touches(depsCsv, ownPackage));
+        if (actual != null) {
+            SEEN.add(actual);
+        }
+    }
+
+    private static void collision(String what, StaleTypes stale, String ownPackage, StaleRule expected) {
+        StaleRule actual = stale.collisionRule(ownPackage);
+        expect(what + ": collisionRule(" + ownPackage + ")", expected, actual);
+        expect(what + ": collidesWithChangedPackage は規則の内訳", StaleRule.reasonOf(actual),
+                stale.collidesWithChangedPackage(ownPackage));
+        if (actual != null) {
+            SEEN.add(actual);
+        }
     }
 
     private static void expect(String what, Object expected, Object actual) {

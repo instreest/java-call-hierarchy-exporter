@@ -168,5 +168,5 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 | 呼び出し先・修飾子・修飾する型の読み方（JLS の写し） | 解決 | `CallSiteRecorder`・`BindingNames`・`TypeContextTracker`・`ImplicitCalls` | 必要 | `test/jls`・`test/cacheversion --update` |
 | 上書き・実装の関係の事実 | 解決 | `OverrideFacts` | 必要 | `test/jls`（ブリッジとの突き合わせ）・`test/cacheversion --update` |
 | 差分更新が拾う依存 | 解決（キャッシュ更新） | `StaleTypes`・`BindingNames`（I 行）・`CacheUpdater` | I 行の中身が変わるなら必要 | `test/incremental` |
-| 行の形式・並び | キャッシュ | `CacheFormat`・各 record・`BlockWriter`（書き手）・`CallGraphBuilder`（読み手） | 必要 | `test/cachevalue`・`test/incremental`・`test/cacheversion --update` |
+| 行の形式・並び | キャッシュ | `CacheFormat`・各 record（F 行は `FileRow`、I 行は `DependenciesRow`）・`BlockRows`（書き手）・`CacheReader#forEachBlock` と `CallGraphBuilder`（読み手） | 必要 | `test/unit`（`BlockRowsCheck`）・`test/cachevalue`・`test/incremental`・`test/cacheversion --update` |
 | 注記・`resolved-by` の文言 | 出力 | `jche.report` | 不要 | `test/regression`（期待値の更新） |

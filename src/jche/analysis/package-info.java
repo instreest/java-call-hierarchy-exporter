@@ -36,9 +36,12 @@
  * <pre>
  *   CacheUpdater          差分更新のパスの順序（旧キャッシュの読み・解析し直すファイルの選別・書き写し）
  *     StaleTypes / ReanalysisReason / ReanalysisCascade   どのファイルを解析し直すか
+ *     StaleRule                                            解析し直す規則の表（規則・理由・確かめている検査）
  *     OldBlock / OldCache / DepsIndex                      旧キャッシュの読みと一時ファイル
  *     BlockWriter                                          解析結果を 1 ブロックとして書く
- *   CallEdgeExtractor     JDT に渡すバッチの組み方（ProjectScan・SameUnitFiles）と、失敗したときの立て直し
+ *       BlockRows                                          解析結果をブロックの行にする（入出力をしない）
+ *   CallEdgeExtractor     JDT に渡すバッチの組み方（ProjectScan・SameUnitFiles）
+ *     BatchRecovery       JDT が途中で止まったバッチの立て直し（JDT を知らない手続き）
  *   FactVisitor           AST の訪問。事実の収集を次に分担する
  *     BindingNames        バインディング → キャッシュに書く名前（メソッドのキー・型名・修飾子）と I 行の依存
  *     OverrideFacts       上書き・実装の関係（O 行・H 行の 8 列目・M 行の鍵。JDT の overrides / isSubsignature）

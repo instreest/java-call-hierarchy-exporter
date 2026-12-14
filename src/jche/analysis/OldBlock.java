@@ -5,8 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jche.cache.BlockChecksum;
-import jche.cache.CacheFormat;
 import jche.cache.CacheReader;
+import jche.cache.FileRow;
 
 /**
  * パス1 で読んでいる途中の旧キャッシュのブロック 1 つ。ブロックの終わり（次の F 行・Z 行・
@@ -44,14 +44,14 @@ final class OldBlock {
     /** I 行の自分の宣言の指紋（宣言の連鎖。{@link CacheUpdater#oldDeclarations}）。I 行が無ければ空 */
     String declarations = "";
 
-    OldBlock(String[] f, boolean inSources, boolean identical, long start, long irregularAtStart) {
-        this.rel = (f.length >= 2) ? f[1] : null;
+    OldBlock(FileRow f, boolean inSources, boolean identical, long start, long irregularAtStart) {
+        this.rel = f.path();
         this.inSources = inSources;
         this.identical = identical;
-        this.errors = CacheFormat.errorsOf(f);
-        this.syntaxErrors = CacheFormat.syntaxErrorsOf(f);
-        this.unresolved = CacheFormat.unresolvedOf(f);
-        this.expectedCrc = CacheFormat.crcOf(f);
+        this.errors = f.errors();
+        this.syntaxErrors = f.syntaxErrors();
+        this.unresolved = f.unresolved();
+        this.expectedCrc = f.crc();
         this.start = start;
         this.irregularAtStart = irregularAtStart;
     }
