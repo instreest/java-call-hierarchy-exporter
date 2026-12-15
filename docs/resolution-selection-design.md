@@ -86,7 +86,7 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 |---|---|---|---|---|
 | `jche.graph.MethodSelection#search` | 選択（正本） | キャッシュの H・D・O 行 | O 行・H 行の継承した実装・パッケージアクセス | — |
 | `jche.analysis.ImplicitCalls#findNoArgMethod` | 解決（拡張 for の `iterator()`・try-with-resources の `close()`。JDT に尋ねる式が無い） | JDT の `ITypeBinding`（型引数を置換したメソッドのバインディング） | public の宣言だけ（`Iterable` / `AutoCloseable` の実装は public でなければならない） | パッケージアクセス（除く）。層が違い材料が違うので `MethodSelection` には寄せられない |
-| `jche.external.ExternalUsageScanner#inheritedFrom` | 被参照（jar の invoke 命令の解決） | キャッシュの H・D 行 | 本体のある宣言 | O 行・継承した実装・パッケージアクセス（点検表 #6。別途 `MethodSelection` の入口に置き換える） |
+| `jche.graph.MethodSelection#resolvedDeclaration`（`ExternalUsageScanner#lookupRef` が呼ぶ） | 被参照（jar の invoke 命令の解決。JVMS 5.4.3.3） | キャッシュの H・D・O 行 | 本体のある宣言を先に、無ければ抽象の宣言。O 行・H 行の継承した実装（ブリッジの形） | パッケージアクセス（解決はディスクリプタの一致だけ）。以前の別実装 `ExternalUsageScanner#inheritedFrom` は消してここに寄せた（点検表 #6） |
 
 | JVMS 5.4.6 の手順 | JVMS の条件 | このツール（`MethodSelection`） | 材料の行 | 近似・違い | 検査 |
 |---|---|---|---|---|---|
@@ -124,12 +124,12 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 |---|---|---|---|
 | 親の親（祖父母）の型のメソッドを足す・消す | H 7 列目の先の宣言、O 行 | 「親型の連鎖」（変わった型の部分型をすべて変わった型にする。`StaleTypes#register` の部分型の索引） | `test/incremental`（祖父母の型の変更） |
 | jar の親クラス・親インターフェースのメソッドを足す | `passesBinaryClass`・`superinterfaces` の jar の宣言 | I 行 (e)（jar の型の頭に現れる型）と L 行の jar の指紋 | `test/incremental`（jar の型の親にメソッドを足す） |
-| jar の型の親型が変わる（jar の差し替え） | H 9 列目（jar の型の親子）、`transitiveSubtypes` / `mostSpecific` | I 行 (e) で解析し直したファイルの H 行が変わり、型階層の安全網で残りを全件解析 | `test/incremental`（jar の型の親の変化） |
+| jar の型の親型が変わる（jar の差し替え） | H 9 列目（jar の型の親子）、`transitiveSubtypes` / `mostSpecific` | I 行 (e) でその型を使うファイルを解析し直し、その型を継承するソースの型を変わった型にして利用者へ連鎖させる（`BlockWriter#libraryDriven`。Q144） | `test/incremental`（jar の型の親の変化） |
 | 親型の型引数を変える（`Repo<User>` → `Repo<Order>`） | O 行・H 8 列目 | I 行 (e)（親型の型引数）と、自分の宣言の指紋（I 行の指紋の列。宣言の連鎖） | `test/incremental`（型引数にだけ現れる型の親） |
 | 中間のクラスが親をやめる・持つ | H 7 列目・8 列目 | 親型の連鎖 | `test/incremental`（継承した実装が変わる） |
 | 同じパッケージに型を足して import を隠す | C 行の呼び出し先そのもの | 「新しい型」（同じパッケージ・そのパッケージのオンデマンド import のブロックを解析し直す。`StaleTypes#touches`。名前は照合しない） | `test/incremental` |
 | 型解決に失敗していたファイル（無い型の名前は I 行に残らない） | C 行・U 行 | 何かが変わった実行では名前を照合せず必ず解析し直す（`CacheUpdater#reanalyzeDependents`） | `test/incremental`（無かった型を足す） |
-| 型階層そのものが変わる（親の付け替え・入れ子の型の追加） | H 行すべて | 安全網: 解析し直したファイルの H 行が旧キャッシュと違えば残りを全件解析（`BlockWriter#hierarchyDigestOf`・`CacheUpdater#analyzeAllIfHierarchyChanged`） | `test/incremental`（親を付け替える） |
+| 型階層そのものが変わる（親の付け替え・入れ子の型の追加） | H 行すべて | 書き換えたファイルの型と、その部分型すべて（親型の連鎖）を変わった型にし、それらを I 行に持つファイルを解析し直す（全件解析には切り替えない。`docs/cache-unification-qa.md` の Q145） | `test/incremental`（親を付け替える・インターフェースに親を足す） |
 
 書き手の変更で H・O・D・C 行の内容が変わりうるなら、`CacheFormat.VERSION` を上げる（上げ忘れは `test/cacheversion` が捕まえる）。
 
@@ -168,5 +168,5 @@ JDT の `IMethodBinding` が解決、`MethodSelection` が選択に当たる。`
 | 呼び出し先・修飾子・修飾する型の読み方（JLS の写し） | 解決 | `CallSiteRecorder`・`BindingNames`・`TypeContextTracker`・`ImplicitCalls` | 必要 | `test/jls`・`test/cacheversion --update` |
 | 上書き・実装の関係の事実 | 解決 | `OverrideFacts` | 必要 | `test/jls`（ブリッジとの突き合わせ）・`test/cacheversion --update` |
 | 差分更新が拾う依存 | 解決（キャッシュ更新） | `StaleTypes`・`BindingNames`（I 行）・`CacheUpdater` | I 行の中身が変わるなら必要 | `test/incremental` |
-| 行の形式・並び | キャッシュ | `CacheFormat`・各 record・`BlockWriter`（書き手）・`CallGraphBuilder`（読み手） | 必要 | `test/cachevalue`・`test/incremental`・`test/cacheversion --update` |
+| 行の形式・並び | キャッシュ | `CacheFormat`・各 record（F 行は `FileRow`、I 行は `DependenciesRow`）・`BlockRows`（書き手）・`CacheReader#forEachBlock` と `CallGraphBuilder`（読み手） | 必要 | `test/unit`（`BlockRowsCheck`）・`test/cachevalue`・`test/incremental`・`test/cacheversion --update` |
 | 注記・`resolved-by` の文言 | 出力 | `jche.report` | 不要 | `test/regression`（期待値の更新） |

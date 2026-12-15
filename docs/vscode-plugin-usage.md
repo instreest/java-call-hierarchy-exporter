@@ -148,6 +148,8 @@ app.Order.status   Order.java                            ← フィールド（�
 ## 設定ファイル
 
 ワークスペースフォルダ直下に `jche.properties` があればそれを使う（複数の `*.properties` があれば選ばせ、覚える。以前の名前の `config.properties` に特別な扱いは無い）。
+候補にするのは中身がこのツールの設定らしいもの（`project.root` / `source.folders` / `entry.packages` のどれかの行がある）だけで、
+`gradle.properties` のような別のツールのファイルは使わない（設定 `jche.configFile` で明示したファイルは中身を見ない）。
 無ければ **`project.root` だけの設定を自動生成**し、ソースフォルダ・依存 jar・文字コードはプロジェクトの中身
 （`pom.xml` / `build.gradle` / フォルダ構成）から決める（[build-tool-classpath.md](build-tool-classpath.md)）。
 

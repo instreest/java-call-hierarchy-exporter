@@ -6,15 +6,12 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -301,7 +298,7 @@ public final class CallEdgeExtractor {
      * JDT は、1 つのファイルの解析で例外（スタックの溢れ・JDT の内部の誤り）を出すと、そのバッチの残りを返さない。
      * 例外を出さずに残りを返さずに戻ることもある（依存 jar に無いクラスを、ソースパスから読んだ型の中で参照して
      * いると、JDT は解析をまるごと打ち切る）。どちらのときも、それまでに受け取ったファイルの事実はまだ集めていない
-     * （上の決まり）ので、それらも解析し直す。どう解析し直すかは {@link Batch#analyzeAll}。以前は残りを 1 ファイルずつ
+     * （上の決まり）ので、それらも解析し直す。どう解析し直すかは {@link BatchRecovery}。以前は残りを 1 ファイルずつ
      * 自前で読み直しており、読み方（文字コードの誤りの扱い・BOM・コンパイル単位の名前）も組の扱いもバッチと違い、
      * 例外の無い打ち切りでは何も言わずに残りを 1 ファイルずつにしていた。今は解析し直すファイルも、1 つだけで解析する
      * ファイルも、同じ {@code createASTs} で読む。
@@ -387,97 +384,51 @@ public final class CallEdgeExtractor {
         }
 
         /**
-         * {@code files} をまとめて解析する。JDT が途中で止まったら、止まった 1 回ごとに次のどれか 1 つをして、
-         * 解析し直すバッチを作業の列に積む（{@code work}。元の並びで、前のものから）。
-         * <ol>
-         *   <li><b>関わるファイルを添える</b>（スタックの溢れのときは除く）。止まったファイル（受け取れなかった最初の
-         *       ファイルと、その同じ名前の組。{@link SameUnitFiles}）に関わるファイル（{@link #relatedFiles}）のうち、
-         *       まだ JDT に渡していないものがあれば、それを以後ずっと添えて（{@link #stopContext}）解析し直す。
-         *       例外の無い打ち切りは、ソースパスから読んだ型の中の、依存 jar に無いクラスで起き、その型を同じバッチに
-         *       入れれば起きない。その型はたいてい止まったファイルと同じパッケージか、名前を書いた型なので、添えれば
-         *       全件解析で同じバッチにいたときと同じ事実になる。添えたものはバッチの残りにも添えるので、同じ原因で
-         *       多くのファイルが止まっても、止まるのは 1 回で済む。スタックの溢れはファイルの深さで起き、添えても
-         *       直らないので、この段を飛ばす</li>
-         *   <li><b>最初の組だけで試し、止まらなければ半分に分ける</b>（まだ 1 つも受け取っていず、組が 2 つ以上あるとき）。
-         *       JDT は本体を解決する前に、バッチの全ファイルの構文解析・型の束縛・親型のつなぎを済ませる（深く入れ子に
-         *       した型の宣言はそこで溢れる）ので、1 つも受け取っていなければ、どのファイルで止まったかは分からない。
-         *       ふつうは最初のファイルの本体の解決で止まっている（深い式・打ち切り）ので、最初の組だけを 1 回の
-         *       {@code createASTs} で試す（{@link #stopsAlone}。事実は集めない）。それでも止まれば、その組が原因なので
-         *       次の「脇に置く」に進む（残りは元のまま 1 つのバッチで続く）。止まらなければ原因はバッチの後ろにあるので、
-         *       前後の半分に分けて（同じ名前の組は分けない）それぞれ解析し直す。最初のファイルを確かめずに外すと、原因が
-         *       バッチの後ろにあるとき、前から 1 つずつ関係の無いファイルを外しながらバッチ全体を何十回も解析し直し、
-         *       関係の無いファイルの名前を挙げることになる。半分に分ければ log2(件数) 段で原因のファイルに行き着き、
-         *       原因でないファイルはまとめて解析される。はじめから半分に分けないのは、分けるとバッチの大きさ（全件解析と
-         *       差分更新とで違う）で JDT の呼び出しの組み方が変わり、呼び出しの組み方に依ることが分かっている事実
-         *       （見つからないクラスのエラーが最初に出会ったファイルにだけ付く。docs/cache-unification-qa.md の
-         *       「打ち切ったファイルの失敗の理由」の Q の残るもの）が、ふつうの形（最初のファイルが原因）でまで
-         *       全件解析と差分更新とで食い違うため</li>
-         *   <li><b>添えるファイルが止めていないかを確かめる</b>（1 つも受け取らないうちに止まり、最初の組だけでも止まった
-         *       とき。{@link #dropBrokenContext}）。添えるファイルだけを JDT に渡してみて、それだけでも例外で止まれば、
-         *       半分ずつに分けて原因のファイルを見つけ、この実行の残りでは添えない（{@link CallEdgeExtractor#brokenContext}）。
-         *       型の宣言を数千段つないだファイルは、添えるだけでバッチの全ファイルを止める（JDT は最初のファイルを返す前に
-         *       全ユニットの親型をつなぐ）。確かめるのは止まったときだけなので、ふつうは費用がかからない</li>
-         *   <li><b>止まったファイルを脇に置く</b>（1 つでも受け取ったあと、組が 1 つだけのとき、または最初の組だけでも
-         *       止まったとき）。JDT は準備を済ませて渡した順に解決しているので、受け取れなかった最初のファイルで止まって
-         *       いる。その組を脇に置き、最後に 1 つずつ、そのファイルに関わるファイル（{@link #relatedFiles}）を添えて
-         *       解析する（{@link #alone}）。それでも受け取れなければ失敗として数える（{@link Sink#failed}。warnings.txt の
-         *       「打ち切られた」に載る）</li>
-         * </ol>
-         * どの場合も、止まる前に受け取ったファイル（事実はまだ集めていない）は、止まったファイルからあとに同じ名前の組の
-         * もう片方がいるものを除いて、それだけで 1 つのバッチとして解析し直し、止まったファイルからあとは別のバッチにする。
-         * 一度 JDT が最後まで解決できたファイルの並びなので、ふつうはそのまま通る。止まったところで分けずに全部をまとめ
-         * 直すと、止まるファイルがいくつもあるバッチでは、前のほうのファイルを止まるたびに解析し直すことになる（止まる数 ×
-         * バッチの大きさ）。分けておけば、どのファイルも解析し直すのは高々数回で済む。
-         *
-         * <p>繰り返しは終わる。添えるたびに {@link #stopContext} が増え（ソースのファイルの数で頭打ち）、
-         * それ以外のときは作業の列に積むバッチが元より小さい（分けた・脇に置いた）。
+         * {@code files} をまとめて解析する。JDT が途中で止まったときの立て直し（関わるファイルを添える・半分に分ける・
+         * 添えるファイルを外す・脇に置く。どれを選び、どのバッチを作り直すか）は {@link BatchRecovery} が決める。
+         * ここは、その手続きが使う操作（JDT を呼ぶ・添えるファイルを足す・1 つだけで解析する）を渡すだけ
          */
         private void analyzeAll(List<SourceFile> files, Map<SourceFile, List<SourceFile>> deferred)
                 throws IOException {
-            Deque<List<SourceFile>> work = new ArrayDeque<>();
-            work.add(files);
-            Set<SourceFile> aside = new LinkedHashSet<>();
-            while (!work.isEmpty()) {
-                List<SourceFile> todo = work.poll();
-                Map<String, SourceFile> pending = byPath(todo);
-                List<SourceFile> finished = new ArrayList<>();
-                Throwable stop = parse(pending, stopContext, deferred, finished);
-                if (pending.isEmpty()) {
-                    continue;   // 事実を集めて渡し終えた
+            new BatchRecovery<>(new BatchRecovery.Engine<SourceFile>() {
+                @Override
+                public BatchRecovery.Attempt<SourceFile> parse(List<SourceFile> todo) throws IOException {
+                    Map<String, SourceFile> pending = byPath(todo);
+                    List<SourceFile> finished = new ArrayList<>();
+                    Throwable stop = Batch.this.parse(pending, stopContext, deferred, finished);
+                    return new BatchRecovery.Attempt<>(finished, new ArrayList<>(pending.values()), stop);
                 }
-                List<SourceFile> unit = firstUnit(pending);
-                String at = unit.get(0).relativePath();
-                // 1 つも受け取らないうちに止まり、組が 2 つ以上あれば、どのファイルで止まったかは分からない
-                List<List<SourceFile>> halves = finished.isEmpty() ? halves(todo) : List.of(todo);
-                boolean unknown = halves.size() == 2;
-                logStop(stop, at, unknown, todo.size());
 
-                // 1. 関わるファイルを添える
-                if (!(stop instanceof StackOverflowError) && addRelated(unit, todo)) {
-                    Log.info(Messages.format("analysis.batchRetry", todo.size(), at));
-                    splitAt(todo, finished, pending, List.of(), at, work);
-                    continue;
+                @Override
+                public String unitNameOf(SourceFile file) {
+                    return layout.unitNameOf(file.path());
                 }
-                // 2. どのファイルで止まったか分からなければ、最初の組だけで試し、止まらなければ半分に分ける
-                if (unknown && !stopsAlone(unit)) {
-                    Log.info(Messages.format("analysis.batchSplit", todo.size()));
-                    work.push(halves.get(1));
-                    work.push(halves.get(0));
-                    continue;
+
+                @Override
+                public String nameOf(SourceFile file) {
+                    return file.relativePath();
                 }
-                // 3. 1 つも受け取らないうちに止まり、最初の組だけでも止まるなら、添えるファイルが止めていないかを確かめる
-                if (finished.isEmpty() && stop != null && dropBrokenContext(unit)) {
-                    work.push(todo);
-                    continue;
+
+                @Override
+                public boolean addRelated(List<SourceFile> unit, List<SourceFile> todo) {
+                    return Batch.this.addRelated(unit, todo);
                 }
-                // 4. 止まったファイル（の組）を脇に置き、最後に 1 つだけで解析する
-                aside.addAll(unit);
-                Log.info(Messages.format("analysis.batchSetAside", at, todo.size() - unit.size()));
-                splitAt(todo, finished, pending, unit, at, work);
-            }
-            for (SourceFile f : aside) {
-                alone(f, deferred);
-            }
+
+                @Override
+                public boolean stopsAlone(List<SourceFile> unit) throws IOException {
+                    return Batch.this.stopsAlone(unit);
+                }
+
+                @Override
+                public boolean dropBrokenContext(List<SourceFile> unit) throws IOException {
+                    return Batch.this.dropBrokenContext(unit);
+                }
+
+                @Override
+                public void alone(SourceFile file) throws IOException {
+                    Batch.this.alone(file, deferred);
+                }
+            }).run(files);
         }
 
         /**
@@ -512,7 +463,7 @@ public final class CallEdgeExtractor {
          * （2 つのファイルにまたがって深い）なら、両方を原因にする。組が 1 つなら、それが原因
          */
         private List<SourceFile> brokenUnits(List<SourceFile> files) throws IOException {
-            List<List<SourceFile>> halves = halves(files);
+            List<List<SourceFile>> halves = BatchRecovery.halves(files, f -> layout.unitNameOf(f.path()));
             if (halves.size() < 2) {
                 return files;
             }
@@ -563,23 +514,6 @@ public final class CallEdgeExtractor {
         }
 
         /**
-         * 止まったことをログに書く。どのファイルで止まったか分からない（1 つも受け取らないうちに止まり、組が 2 つ以上
-         * ある）なら、関係の無いファイルを原因のように挙げないよう、名前を挙げない
-         */
-        private void logStop(Throwable stop, String at, boolean unknown, int size) {
-            if (stop instanceof StackOverflowError) {
-                Log.info(unknown ? Messages.format("analysis.batchTooDeepEarly", size)
-                        : Messages.format("analysis.batchTooDeep", at));
-            } else if (stop != null) {
-                Log.info(unknown ? Messages.format("analysis.batchFailedEarly", size, stop)
-                        : Messages.format("analysis.batchFailed", at, stop));
-            } else {
-                Log.info(unknown ? Messages.format("analysis.batchStoppedEarly", size)
-                        : Messages.format("analysis.batchStopped", at));
-            }
-        }
-
-        /**
          * 止まったファイルの組（{@code unit}）に関わるファイルを {@link #stopContext} に足す。今回 JDT に渡して
          * いなかったもの（{@code todo} に無いもの）が 1 つでも増えたら true（添えて解析し直すと結果が変わりうる）。
          * {@code todo} の中のファイルも足しておく（止まったところで分けたあとのバッチでは、渡していないファイルになる）。
@@ -600,72 +534,6 @@ public final class CallEdgeExtractor {
                 }
             }
             return added;
-        }
-
-        /**
-         * 止まる前に受け取ったファイル（事実はまだ集めていない）を 1 つのバッチに、止まったファイルからあと
-         * （{@code aside} を除く）をもう 1 つのバッチにして、作業の列に積む（前のものから解析する）。
-         * 同じ名前の組は分けない（受け取ったファイルでも、組のもう片方がまだなら、あとのバッチに入れる）。
-         * 受け取ったファイルが無ければ、残り全部を 1 つのバッチにする
-         */
-        private void splitAt(List<SourceFile> todo, List<SourceFile> finished, Map<String, SourceFile> pending,
-                             List<SourceFile> aside, String at, Deque<List<SourceFile>> work) {
-            Set<String> pendingUnits = new HashSet<>();
-            for (SourceFile f : pending.values()) {
-                pendingUnits.add(layout.unitNameOf(f.path()));
-            }
-            Set<SourceFile> before = new LinkedHashSet<>();
-            for (SourceFile f : finished) {
-                if (!pendingUnits.contains(layout.unitNameOf(f.path()))) {
-                    before.add(f);
-                }
-            }
-            List<SourceFile> after = new ArrayList<>();
-            for (SourceFile f : todo) {
-                if (!before.contains(f) && !aside.contains(f)) {
-                    after.add(f);
-                }
-            }
-            if (!after.isEmpty()) {
-                work.push(after);
-            }
-            if (!before.isEmpty()) {
-                Log.info(Messages.format("analysis.batchRedoFinished", before.size(), at));
-                work.push(new ArrayList<>(before));
-            }
-        }
-
-        /**
-         * バッチを前後の半分に分ける（元の並びのまま。同じ名前の組は分けない）。組が 1 つしか無ければ分けられないので、
-         * 元のバッチ 1 つだけを返す
-         */
-        private List<List<SourceFile>> halves(List<SourceFile> files) {
-            Map<String, Integer> group = new LinkedHashMap<>();
-            for (SourceFile f : files) {
-                group.putIfAbsent(layout.unitNameOf(f.path()), group.size());
-            }
-            if (group.size() < 2) {
-                return List.of(files);
-            }
-            int mid = group.size() / 2;
-            List<SourceFile> front = new ArrayList<>();
-            List<SourceFile> back = new ArrayList<>();
-            for (SourceFile f : files) {
-                (group.get(layout.unitNameOf(f.path())) < mid ? front : back).add(f);
-            }
-            return List.of(front, back);
-        }
-
-        /** 受け取れなかった最初のファイルと、それと同じコンパイル単位の名前のファイル（組。pending の並び） */
-        private List<SourceFile> firstUnit(Map<String, SourceFile> pending) {
-            String name = layout.unitNameOf(pending.values().iterator().next().path());
-            List<SourceFile> unit = new ArrayList<>();
-            for (SourceFile f : pending.values()) {
-                if (layout.unitNameOf(f.path()).equals(name)) {
-                    unit.add(f);
-                }
-            }
-            return unit;
         }
 
         /**
@@ -692,7 +560,7 @@ public final class CallEdgeExtractor {
          * 残るか）を確かめる。事実は集めない（止まらなければ、組はバッチを分けたあとでふつうに解析する）。添えるファイルは
          * 止まったときのバッチのもの（{@link #stopContext}）に、組に関わるファイル（{@link #relatedFiles}。1 つだけで解析する
          * ときと同じ）を足す。どのファイルで止まったか分からないときに、最初の組が原因かを見分けるのに使う
-         * （{@link #analyzeAll}）
+         * （{@link BatchRecovery}）
          */
         private boolean stopsAlone(List<SourceFile> unit) throws IOException {
             Map<String, SourceFile> pending = byPath(unit);
@@ -1088,7 +956,10 @@ public final class CallEdgeExtractor {
             namesOf(problem.getArguments(), writtenNameAt(cu, problem), result.unresolvedNames);
         }
         collectImports(cu, result);
-        cu.accept(new FactVisitor(cu, result, recordAllConditions));
+        FactVisitor visitor = new FactVisitor(cu, result, recordAllConditions);
+        cu.accept(visitor);
+        // 失敗した箇所がどれも足りない型の名前で説明できたファイルだけ、エラーと親型も確かめる（F 行の解決状態 NAMED）
+        result.failuresExplained = result.allFailuresNamed() && visitor.explainer().allExplained(cu.getProblems());
         return result;
     }
 

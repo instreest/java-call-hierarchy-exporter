@@ -36,13 +36,17 @@
  * <pre>
  *   CacheUpdater          差分更新のパスの順序（旧キャッシュの読み・解析し直すファイルの選別・書き写し）
  *     StaleTypes / ReanalysisReason / ReanalysisCascade   どのファイルを解析し直すか
+ *     StaleRule                                            解析し直す規則の表（規則・理由・確かめている検査）
  *     OldBlock / OldCache / DepsIndex                      旧キャッシュの読みと一時ファイル
  *     BlockWriter                                          解析結果を 1 ブロックとして書く
- *   CallEdgeExtractor     JDT に渡すバッチの組み方（ProjectScan・SameUnitFiles）と、失敗したときの立て直し
+ *       BlockRows                                          解析結果をブロックの行にする（入出力をしない）
+ *   CallEdgeExtractor     JDT に渡すバッチの組み方（ProjectScan・SameUnitFiles）
+ *     BatchRecovery       JDT が途中で止まったバッチの立て直し（JDT を知らない手続き）
  *   FactVisitor           AST の訪問。事実の収集を次に分担する
  *     BindingNames        バインディング → キャッシュに書く名前（メソッドのキー・型名・修飾子）と I 行の依存
  *     OverrideFacts       上書き・実装の関係（O 行・H 行の 8 列目・M 行の鍵。JDT の overrides / isSubsignature）
  *     CallSiteRecorder    呼び出し箇所（C 行・U 行）。修飾する型（JLS 13.1）とレシーバの由来
+ *     FailureExplainer    型解決に失敗した箇所が、足りない型の名前で説明できるか（F 行の解決状態 NAMED・X 行の説明）
  *     TypeContextTracker  型（H 行。親クラスの連鎖）・合成メソッド・暗黙の super()・宣言の指紋
  *     ImplicitCalls       構文が呼ぶメソッド（拡張 for・try-with-resources・レコードパターン）
  *     LambdaNames         ラムダの合成メソッドの名前

@@ -201,6 +201,85 @@ public final class CacheReader implements Closeable {
         return CacheFormat.columnAt(columns(), index);
     }
 
+    /**
+     * 今の行がブロックの切れ目（F 行＝次のブロックの先頭、Z 行＝ブロックの並びの終わり）か。
+     * 「ブロックは F 行から次の F 行・Z 行の手前まで」（{@link CacheFormat}）の判定はここだけに置く
+     */
+    public boolean isBlockBoundary() {
+        char type = rowType();
+        return type == CacheFormat.ROW_FILE || type == CacheFormat.ROW_END;
+    }
+
+    /** 今の行（F 行）の中身 */
+    public FileRow fileRow() {
+        return FileRow.fromRow(columns());
+    }
+
+    /** 今の行（I 行）の中身 */
+    public DependenciesRow dependenciesRow() {
+        return DependenciesRow.fromRow(columns());
+    }
+
+    /**
+     * ブロック単位の読み取りの受け手（{@link #forEachBlock}）。どのメソッドでも、今の行は {@code in} から読める
+     * （{@link #line}・{@link #columns}・{@link #lineStart}・{@link #addTo} など）。
+     */
+    public interface BlockVisitor {
+        /** ブロックの外の行（最初のブロックより前の T 行・L 行。Z 行の後ろに行があればそれも） */
+        default void outside(CacheReader in) throws IOException {
+        }
+
+        /** ブロックの先頭（今の行は F 行） */
+        void begin(CacheReader in, FileRow file) throws IOException;
+
+        /** ブロックの中の行（F 行の次から。F 行の直後は I 行） */
+        void row(CacheReader in) throws IOException;
+
+        /**
+         * ブロックの終わり。{@link #begin} のたびに 1 回呼ばれる。{@code in.lineStart()} がブロックの終わりの位置、
+         * {@code in.irregularities()} がそこまでの数。
+         *
+         * @param complete 次の F 行か Z 行に出会って終わった（今の行はその行）なら true。ファイルの終わりで終わったなら
+         *                 false（書いている途中で切れたブロックかもしれない）
+         */
+        void end(CacheReader in, boolean complete) throws IOException;
+
+        /** Z 行（最終行） */
+        default void trailer(CacheReader in) throws IOException {
+        }
+    }
+
+    /**
+     * 今の位置から最後まで読み、行をブロックに分けて {@code visitor} に渡す。
+     *
+     * <p>ブロックを溜めて判定する読み手（差分更新のパス1・中断した実行からの引き継ぎ・内容ハッシュの書き直し）は、
+     * それぞれ「F 行か Z 行に出会ったら前のブロックを締める・最後のブロックはファイルの終わりで締める」を
+     * 自分で書いていた。締め忘れ（最後のブロック）と、切れたブロックの扱いの違いをここで受ける。
+     */
+    public void forEachBlock(BlockVisitor visitor) throws IOException {
+        boolean inBlock = false;
+        while (next()) {
+            if (isBlockBoundary()) {
+                if (inBlock) {
+                    visitor.end(this, true);
+                }
+                inBlock = is(CacheFormat.ROW_FILE);
+                if (inBlock) {
+                    visitor.begin(this, fileRow());
+                } else {
+                    visitor.trailer(this);
+                }
+            } else if (inBlock) {
+                visitor.row(this);
+            } else {
+                visitor.outside(this);
+            }
+        }
+        if (inBlock) {
+            visitor.end(this, false);
+        }
+    }
+
     /** F 行（ブロックの先頭）の相対パス。F 行でなければ空文字 */
     public String filePath() {
         return is(CacheFormat.ROW_FILE) ? column(1) : "";

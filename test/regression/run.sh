@@ -20,10 +20,9 @@
 #                          実行の形は通常ケースと同じ
 #   plugin               … 拡張（インスタンス解析条件のプラグイン）とライブラリ呼び出し規則（種類 C）。拡張なし
 #                          （config-before）→ 同梱の拡張（jche.properties。ファクトリのキーと対応表）→
-#                          自前の拡張（config-custom。plugins/*.java を実行時にコンパイル）→
+#                          廃止した plugin.folders（config-plugin-folders。置いた拡張は読まず、警告して CHA に戻る）→
 #                          種類 C のライブラリ呼び出し規則（config-call-rules。拡張を使わず表だけで絞る）→
 #                          ファクトリ＋キーのライブラリ呼び出し規則（config-call-rules-factory。拡張と同じ結果になる）→
-#                          算出規則の拡張（config-naming）→
 #                          右辺を採用できない規則（config-call-rules-miss）の順に実行し、
 #                          拡張・ライブラリ呼び出し規則ありでのみ具象クラスに絞れること、拡張もライブラリ呼び出し規則も
 #                          キャッシュを捨てさせないことを確認する
@@ -52,6 +51,12 @@
 #                          フォルダの形と同じ出力）の順に実行する。相手の起点（teamw.BatchMain.main）から test/demo の
 #                          メソッドまで階層が伸びること、相手にある実装（teamw.RemoteDao）が test/demo の CHA の候補に
 #                          入ること、相手のファイルの file 列が ../workspace-demo/ で始まることを期待値が持つ
+#   stacktrace           … call-hierarchy.csv の caller 列（Java のスタックトレース形式）が、JVM のスタックトレースと同じ
+#                          クラス（バイナリ名）・メソッド・ファイル・行を指すこと（stacktrace/project）。複数行にまたがる連鎖の各呼び出しの行、
+#                          別のファイルのクラスが実行するラムダの本体の行（ラムダを書いたメソッドとファイルを指す）、
+#                          ラムダの本体の中の型解決に失敗した行とライブラリ呼び出し規則のひな形の呼び出し箇所（合成メソッドの名前を出さない）、
+#                          内部・匿名・ローカルクラスのバイナリ名。jche.properties（expected/）→ 同じ設定でキャッシュを再利用 →
+#                          config-exclude.properties（ラムダを実行する側のパッケージを除外。expected-exclude/）の順に実行する
 #   multi                … 最後に whole と entry の設定ファイルを 1 回の起動にまとめて渡し（存在しない設定も
 #                          1 つ混ぜる）、設定ごとに出力フォルダができること、1 つが失敗しても残りが処理されて
 #                          終了コードが 1 になることを確認する。あわせて環境変数 JCHE_OUTPUT_DIR_FILE
@@ -67,7 +72,7 @@ cd "$(dirname "$0")"
 export JCHE_LANG=en
 ROOT=$(cd ../.. && pwd)
 JCHE_CMD=${JCHE_CMD:-"bash $ROOT/jbangw/jbang run $ROOT/src/jche/CallHierarchyExporter.java"}
-CASES=${CASES:-"whole entry novalues jarchange maven mavenmulti gradle plugin cacheblocks values workspace multi"}
+CASES=${CASES:-"whole entry novalues jarchange maven mavenmulti gradle plugin cacheblocks values workspace stacktrace multi"}
 fail=0
 
 latest_output() {   # $1=case  -> 最新の出力フォルダ（フォルダ名の先頭が日時なので、名前順の末尾）
@@ -298,13 +303,14 @@ cacheblocks_case() {
     rm -rf cacheblocks/.cache cacheblocks/output cacheblocks/run-*.log
     local dir=cacheblocks/.cache/demo_*
     # キャッシュが 1 ファイルだけで（以前の dataflow-cache.tsv が無い。同じフォルダを使う実行を 1 つずつにする
-    # 錠のファイル analysis-cache.tsv.lock は中身の無い印なので数えない）、各ブロックの検査値（F 行の最後の列。
+    # 錠のファイル analysis-cache.tsv.lock は中身の無い印なので数えない。依存 jar の型索引 library-index.tsv は
+    # 事実を持たず、無くても結果が変わらない付き添いのファイルなので数えない。jche.cache.LibraryIndex）、各ブロックの検査値（F 行の最後の列。
     # F 行の crc 列を空にした形とブロックの残りの行の CRC32）と、先頭の行の検査値（T 行の最後の列。ヘッダ行・L 行と
     # 最後の列を空にした T 行の CRC32）と、最終行のブロック数が合っていること
     expect_cache_intact() {   # $1=ラベル
         local cache bad
         cache=$(ls $dir/analysis-cache.tsv 2>/dev/null)
-        if [ -z "$cache" ] || [ "$(ls $dir | grep -v -x -F analysis-cache.tsv.lock | wc -l)" != 1 ]; then
+        if [ -z "$cache" ] || [ "$(ls $dir | grep -v -x -F analysis-cache.tsv.lock | grep -v -x -F library-index.tsv | wc -l)" != 1 ]; then
             echo "  DIFF cacheblocks キャッシュが analysis-cache.tsv の 1 ファイルではありません ($1): $(ls $dir 2>/dev/null)"
             fail=1; return
         fi
@@ -338,7 +344,7 @@ for line in lines[1:]:
                 errors.append('Z: ' + line.decode())
             continue
         blocks += 1
-        want = column(line, 7)
+        want = column(line, 8)   # F 行の最後の列（解決状態の次）
         crc = zlib.crc32(line[:line.rindex(b'\t') + 1] + b'\n')
     elif want is not None:
         crc = zlib.crc32(line + b'\n', crc)
@@ -522,6 +528,22 @@ values_case() {
     compare_suggested values expected-nodataflow "3回目: ライブラリ呼び出し規則のひな形"
 }
 
+# caller 列（スタックトレース形式）の題材のケース（stacktrace/jche.properties の冒頭の説明）
+stacktrace_case() {
+    echo "== stacktrace =="
+    rm -rf stacktrace/.cache stacktrace/output stacktrace/run-*.log
+    run stacktrace jche.properties 1 "1回目: キャッシュ無し" || return
+    compare stacktrace expected "1回目: キャッシュ無し"
+    compare_suggested stacktrace expected "1回目: ライブラリ呼び出し規則のひな形の呼び出し箇所"
+    run stacktrace jche.properties 2 "2回目" || return
+    expect_reused stacktrace 2 "2回目: キャッシュを再利用"
+    compare stacktrace expected "2回目: キャッシュ再利用"
+    # ラムダを実行する側を除外した設定。キャッシュは同じものを再利用し、読み手の表示だけが変わる
+    run stacktrace config-exclude.properties 3 "3回目: ラムダを実行する側を除外" || return
+    expect_reused stacktrace 3 "3回目: キャッシュを再利用"
+    compare stacktrace expected-exclude "3回目: ラムダを実行する側を除外"
+}
+
 # ライブラリ呼び出し規則のひな形（call-rules-suggested.txt）が期待と同じこと（期待のフォルダに無ければ、出力にも無いこと）
 compare_suggested() {   # $1=case  $2=期待出力のフォルダ  $3=ラベル
     local out
@@ -578,9 +600,13 @@ plugin_case() {
     expect_reused plugin 3 "3回目: 拡張が同じならキャッシュを再利用"
     compare plugin expected "3回目: 同じ拡張"
 
-    run plugin config-custom.properties 4 "4回目: 自前の拡張" || return
-    expect_log_contains plugin 4 "DiXmlProvider" "4回目: plugins/*.java をコンパイルして読み込んだ"
-    compare plugin expected-custom "4回目: 自前の拡張（DI 設定ファイルから絞れる）"
+    # 利用者が書いた拡張（plugin.folders）は読まない。黙って読み飛ばさず警告し、呼び出しは CHA の候補に戻す
+    run plugin config-plugin-folders.properties 4 "4回目: 廃止した plugin.folders" || return
+    expect_log_contains plugin 4 "plugin.folders in the config file is no longer read" \
+        "4回目: plugin.folders を読まないことを警告する"
+    expect_log_contains plugin 4 "Loading the extension failed: demo.DiXmlProvider" \
+        "4回目: フォルダの拡張は読み込まれない"
+    compare plugin expected-before "4回目: 拡張は効かず CHA に戻る（拡張なしと同じ出力）"
 
     # 種類 C のライブラリ呼び出し規則。拡張をいっさい使わず、ライブラリ呼び出し規則の行だけで同じように絞れる
     run plugin config-call-rules.properties 5 "5回目: 種類Cのライブラリ呼び出し規則" || return
@@ -620,18 +646,11 @@ plugin_case() {
         "6回目: Class リテラルのキーで絞れる"
     expect_same_as_mapping "6回目: 拡張と同じ結果（由来ラベルだけが違う）"
 
-    # 算出規則を書いた自前の拡張。採取の設定を書かなくても、ファクトリのキーが Hint として届く
-    run plugin config-naming.properties 7 "7回目: 算出規則の拡張" || return
-    expect_reused plugin 7 "7回目: 拡張を差し替えてもキャッシュを作り直さない"
-    expect_csv_contains plugin "App.factoryCall,UserDaoImpl.find" "7回目: 変数に受けた呼び出しを算出規則で絞る"
-    expect_csv_contains plugin "App.chainedCall,OrderDaoImpl.find" "7回目: 変数に受けない呼び出しも絞る"
-    expect_csv_contains plugin "RESOLVED:NAMING" "7回目: 拡張のラベルが出る"
-
     # 右辺を採用できない規則は、候補を落として CHA に戻す（呼び出しを落とさない）
-    run plugin config-call-rules-miss.properties 8 "8回目: 右辺を採用できない規則" || return
-    expect_log_contains plugin 8 "fxp.Dao#find => fxp.Service" \
-        "8回目: 当たったが採用できなかった規則を挙げる"
-    compare plugin expected-before "8回目: 採用できない規則は CHA に戻す（拡張なしと同じ出力）"
+    run plugin config-call-rules-miss.properties 7 "7回目: 右辺を採用できない規則" || return
+    expect_log_contains plugin 7 "fxp.Dao#find => fxp.Service" \
+        "7回目: 当たったが採用できなかった規則を挙げる"
+    compare plugin expected-before "7回目: 採用できない規則は CHA に戻す（拡張なしと同じ出力）"
 }
 
 # 集計行（ソース解析: 再利用=N …）がログに複数ある（相手のプロジェクトの分とこの実行自身の分）とき、どれも再利用が 0 でないこと
@@ -681,6 +700,9 @@ for c in $CASES; do
     fi
     if [ "$c" = values ]; then
         values_case; continue
+    fi
+    if [ "$c" = stacktrace ]; then
+        stacktrace_case; continue
     fi
     echo "== $c =="
     rm -rf "$c/.cache" "$c/output" "$c"/run-*.log

@@ -76,7 +76,8 @@ import jche.cache.TypeFact;
  *
  * <p>「クラスの連鎖 → 最も特定的な親インターフェース」の順は docs/resolution-selection-design.md の 4 節が正本で、
  * 同じ順の写しが jche.analysis.ImplicitCalls#findNoArgMethod（JDT のバインディングを材料にする解決の層）と
- * jche.external.ExternalUsageScanner#inheritedFrom（被参照）にもある。順を変えるときは 3 か所を同時に直す（Issue #189）。
+ * 同じクラスの {@link #resolvedDeclaration}（jar からの被参照の解決。jche.external.ExternalUsageScanner が呼ぶ）にもある。
+ * 順を変えるときは 3 か所を同時に直す（Issue #189）。
  */
 public final class MethodSelection {
 

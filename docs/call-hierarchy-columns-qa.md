@@ -109,7 +109,7 @@ Excel の数値フィルタにも空欄が混ざる。
 | `[UNREACHABLE] …condition '…' does not hold (…)` | 条件式と、この経路で分かっている値 |
 | `[UNEXPANDED:CYCLE]` / `[UNEXPANDED:DEPTH]` / `[EXTERNAL]` | 打ち切りの理由（解決方法とは別の軸なので列には入れない） |
 
-### Q7. 再実装用のプロンプトとお試し版（single-file）はどうしたか
+### Q7. 再実装用のプロンプトはどうしたか
 
 [prompt-B-detailed.md](prompt-B-detailed.md)（本体の仕様）と [prompt-A-minimal.md](prompt-A-minimal.md)
 （目的から設計させる版）は 2 列を含む形に更新した。prompt-A には列の仕様だけでなく、
@@ -120,14 +120,6 @@ Excel の数値フィルタにも空欄が混ざる。
 prompt-B の 3.3 にあるケース別の期待行は、`resolved-by` / `depth` の 2 列を省いた表記のままにし、
 その読み方を断り書きにした。1 件に確定した行だけは、どの段で決まったかが期待値そのものなので
 行末に `[RESOLVED:{ラベル}]` を残している（実際の出力では列に入る）。
-
-`single-file/`（お試し版）は追従させていない。あの版の `resolve()` は候補の配列だけを返し、
-段のラベルを持たない作りで、列を足すには解決の戻り値を変える改修が要る。
-「中心機能だけの 1 ファイル」という位置づけを優先し、
-[single-file/README.md](../single-file/README.md) に「この列は入っていない」と明記した。
-
-> その後、`single-file/` は本体の全ソースから生成する完全版になり、この 2 列も本体と同じに出る
-> （[single-file-qa.md](single-file-qa.md)）。
 
 ### Q8. 列名を `level` から `depth` に変えたのはなぜか。ほかの名前は考えたか
 
@@ -159,3 +151,27 @@ prompt-B の 3.3 にあるケース別の期待行は、`resolved-by` / `depth` 
   列の位置は変わらないので、列番号で読んでいる側は影響を受けない
 - 却下: 見出しを `root` と `call-hierarchy` のままにして README の説明だけ直す案
   （見出しが読み手の最初の手がかりなので、そこで食い違うと説明を読まない人に伝わらない）
+
+### Q10. `caller` 列（スタックトレース形式）が JVM のスタックトレースと食い違うのはどんなときか
+
+`caller` 列は `at バイナリ名.メソッド(ファイル:行)` で、「呼び出し元がこのノードを呼んでいる行」を指す。
+貼り付けたスタックトレースと照合し、Eclipse の Java Stack Trace Console でジャンプするために、JVM が出す形と同じにしてある。
+実機で確かめて直した食い違いが 2 つある（`test/regression/stacktrace`）。
+
+- **複数行にまたがる呼び出し**: 行番号を式の先頭（`a\n.b()\n.c()` の `a` の行）から取っていたので、連鎖の呼び出しが全部同じ行に
+  なった。javac の行番号表は、メソッド呼び出しを `(` のある行にする。今はメソッド名の末尾の行から取る
+  （`CallSiteRecorder#lineOf`。AST に `(` のノードが無いための代わりで、`.c\n()` のような書き方でだけ 1 行ずれる）。
+  `new` とコンストラクタ呼び出しは javac も式の先頭の行なので変えていない。書き手の変更なので `CacheFormat.VERSION` を v47 に上げた
+- **別のファイルのクラスが実行するラムダ**: 畳んだラムダの本体の中の呼び出しが、実行するメソッドの名前とファイルに本体の行を
+  組み合わせて出ていた（`Retry.java:25`。そのファイルに 25 行目が無いこともある）。今は caller 列だけ、ラムダを書いた
+  メソッドとそのファイルから作る（経緯は [lambda-collapse-qa.md](lambda-collapse-qa.md) の Q2）。
+  作り方は、表示用の `PathFrame#shownId` ではなくその段の本物のメソッド（畳んだ段ではラムダの本体）を
+  `CallHierarchyCsvWriter#stackTrace(MethodTable, int, int)` に渡し、そこでラムダの本体を書いたメソッドの名前に読み替える
+  （`MethodRef#lambdaEnclosingName`）。ラムダの本体の中の型解決に失敗した行と、ライブラリ呼び出し規則のひな形
+  （`call-rules-suggested.txt`）の呼び出し箇所も同じ入口を通すので、合成メソッドの名前（`lambda$…`）が出ず、
+  同じ呼び出し箇所が同じ表記になる（以前はこの 2 つに `lambda$viaRunner$0` が出ていた）。
+  合成名の付け方とその逆は `MethodRef#lambdaName` / `#lambdaEnclosingName` の 1 か所に置く
+
+直さなかったもの: ラムダ内の呼び出しの caller 列は、JVM の `lambda$main$0` ではなく囲むメソッド名のまま
+（ジャンプはファイル名と行で決まるので支障が無く、call-hierarchy 列でもラムダの合成メソッドを隠している設計と合わせるため）。
+内部クラス・匿名クラス・ローカルクラスのバイナリ名（`Outer$Inner`・`Outer$1`・`Outer$1Local`）は javac の `.class` 名と一致することを確かめた。

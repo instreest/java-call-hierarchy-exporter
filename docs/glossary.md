@@ -17,7 +17,7 @@
 
 ## 2. 解決の段（`resolved-by` 列の語彙）
 
-`call-hierarchy.csv` の `resolved-by` 列は「接頭辞 + ラベル」で、ラベルは `jche.graph.Resolution` の定数。
+`call-hierarchy.csv` の `resolved-by` 列は「接頭辞 + ラベル」で、ラベルは `jche.graph.Resolution.Kind`（解決の種類）の綴り。
 候補が 1 件に定まれば `RESOLVED:`、候補のままなら `UNEXPANDED:`、型解決に失敗していれば `UNRESOLVED:`。
 
 | 用語 | コード上の名前 | 意味 |
@@ -45,7 +45,7 @@
 | 継承した実装（H 行の 8 列目） | `MethodSelection#inheritedImplementationIn` | 親クラスから継承したメソッドが、型引数を置き換えた親インターフェースのメソッドを実装する組 |
 | 最も特定的（maximally-specific） | `TypeHierarchy#mostSpecific` | 親インターフェースの宣言のうち、より下位のもの。`default` の選び方（JLS 9.4.1） |
 | ライブラリ呼び出し規則 | `LibraryCallRules`、`TypeRules`（種類 C）、`CallbackRules`（種類 A）、`FrameworkEntries`（種類 B） | ソースの外（JDK・フレームワーク）との約束を書いた表。呼び戻し・入口・具象型の対応（[callback-contracts.md](callback-contracts.md)） |
-| 拡張（extension） | `jche.extension.TypeCandidateProvider`、設定の `plugin.folders`、`jche.config.Plugins` | 利用者が Java で書く差し込み口。**IDE のプラグイン（`eclipse-plugin/`・`vscode-plugin/`）とは別物** |
+| 拡張（extension） | `jche.extension.TypeCandidateProvider`、`jche.builtin.TypeMappingProvider`、`jche.config.Plugins` | 具象クラスの候補を返す差し込み口。読み込むのは同梱の実装だけで、利用者が Java で書いたものは読み込まない（以前の `plugin.folders` は廃止）。**IDE のプラグイン（`eclipse-plugin/`・`vscode-plugin/`）とは別物** |
 | 証拠（hint） | `jche.extension.Hint`、`HintFact` | 拡張に渡す、呼び出し箇所の局所的な材料（ファクトリのキーなど） |
 | 起点（エントリ） | `EntryPoints`、設定の `entry.packages` | 呼び出し階層を辿り始めるメソッド。全体モードでは誰からも呼ばれていないメソッド |
 | 被参照 | `jche.external.ExternalUsageScanner`、`EXTERNAL_USAGE:*` | 外部 jar のクラスファイルから自分のメソッドが参照されている箇所 |
@@ -60,6 +60,7 @@
 | 値の表 | `ValueStore`（読み手）、`ValueStoreBuilder`、`StringPool` | 値グラフをグラフ全体で通じる番号の列にしたもの。文字列に組み直さない |
 | 枠（slot） | `Slot`、`DataflowContext` | 経路の環境の 1 つの枠に入る、型付きの値（`long` 1 つ） |
 | 条件・ガード（G 行） | `Guard`、`GuardCollector`、`GuardTable`、`GuardEvaluator` | 呼び出し箇所を囲む条件分岐。この経路では成立しないと判定できれば打ち切る（`branch.pruning.enabled`） |
+| 候補の展開 | `expand.max.candidates`、`CANDIDATE:` / `UNEXPANDED:`、`StreamingTreeWalker` | 1 つに絞れなかった呼び出しを、候補の数が上限（既定 3）以下なら候補ごとに先へ降りること（`CANDIDATE:`）。超えたら候補を並べるだけで降りず（`UNEXPANDED:`）、`warnings.txt` に載せる |
 | 打ち切り | `[UNREACHABLE]`、`prunedCalls` | 条件が成立しない経路の呼び出しを階層から外すこと。誤って付けないことを `test/pruning` が守る |
 | 合成メソッド | `LambdaNames`、`lambda$囲みメソッド名$番号` | ラムダ式の本体を 1 つのノードにした、javac に似せた名前のメソッド |
 
@@ -76,6 +77,7 @@
 | バッチ | `CallEdgeExtractor#analyzeBatch` | JDT に一緒に渡すファイルの組。事実はこれに依らせない |
 | 添えるファイル | `CallEdgeExtractor`、`ProjectScan` | 事実は集めないが、解決のためにバッチに同梱するファイル（名前の違うファイルで宣言した型・jar が参照する入れ子の型） |
 | 錠 | `CacheLock`、`analysis-cache.tsv.lock` | 同じキャッシュのフォルダを使う実行を 1 つずつにする |
+| 依存 jar の型索引 | `LibraryIndex`、`library-index.tsv` | 前回の実行で見た依存 jar のクラスの一覧（エントリ名・大きさ・CRC・形の指紋＝メソッドの本体を除いた中身のハッシュ）。jar が変わったときにクラスごとに比べ、影響範囲を変わった型と名前が増減したパッケージに狭める。事実は持たず、無くても結果は変わらない |
 | 一時ファイル | `TempFiles`、`*.tmp` | キャッシュのフォルダに置く、1 回の実行の中だけの索引・中間データ。ヒープに置かない |
 | 形式の版 | `CacheFormat.VERSION`（`jche-cache-vNN`） | ヘッダ行の先頭。違えば丸ごと作り直す。書き手が作る事実が変わりうるなら上げる |
 | 中身の分からないパッケージ | `CacheUpdater`（解析に失敗したファイルの扱い） | 解析に失敗したファイルの置き場所のパッケージ。同じパッケージのファイルは名前を照合せず解析し直す |
@@ -92,8 +94,9 @@
 | ヘッダ | `CacheFormat#headerFor` | 形式の版・ソースレベル・文字コード・実行 JDK・JDT の版・ソースフォルダの一覧。版・レベル・文字コード・JDK・JDT のどれかが違えば丸ごと作り直す。ソースフォルダの一覧は、入れ子でないフォルダを足した・外しただけ（共通のフォルダの並びが同じ）なら使い続ける（`CacheFormat#headerReusable`） |
 | L | `LibraryFact` | 依存 jar（クラスフォルダ）。クラスパス順。指紋とパッケージの一覧 |
 | T | `CacheFormat#sourcesRow` | ソース一覧の指紋と、先頭の行の検査値。中断した実行からの引き継ぎに使う |
-| F | `FileAnalysis`（ブロックの先頭） | 相対パス・サイズ・エラー数・内容ハッシュ・構文エラー数・未解決数・検査値 |
+| F | `FileAnalysis`（ブロックの先頭） | 相対パス・サイズ・エラー数・内容ハッシュ・構文エラー数・未解決数・解決状態（`OK` / `FAILED` / `NAMED`。型解決に失敗したか。`NAMED` は、どの失敗も足りない型の名前で説明できた）・検査値 |
 | I | — | 依存する型の一覧と、自分の宣言の指紋。差分更新が使う |
+| X | `ResolutionFailure` | 型解決に失敗した箇所（種別 TYPE / IMPORT / CALL / NAME・名前・最初の行・箇所数・説明 NAMED / UNKNOWN）。記録のための行で、差分更新は X 行の名前を照合しない |
 | S | `SymbolTable`、`MethodRef` | ブロック内のメソッドの記号表 |
 | N | `ValueNode` | 値グラフのノード |
 | G | `Guard.Atom` | 条件分岐の表 |

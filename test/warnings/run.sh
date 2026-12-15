@@ -6,12 +6,16 @@
 # warnings.txt は「想定どおりの状態（ビルドが通り、依存 jar がすべて解決できている）で動かなかった」
 # 実行でだけ作る（docs/output-files-simplify-qa.md の Q3〜）。ここでは使い捨てのプロジェクトを作って、
 #   - 正常な状態では作らないこと
-#   - 典型の状態（依存 jar が無い・ローカルリポジトリが無い・設定の指定先が無い・コンパイルエラー・
-#     実行の失敗）で作り、該当の項目と明細が載ること
+#   - 典型の状態（依存 jar が無い・ローカルリポジトリが無い・設定の指定先が無い・entry.packages / exclude.packages の
+#     書き間違い・コンパイルエラー・実行の失敗）で作り、該当の項目と明細が載ること
 #   - どの実行でも「warnings.txt がある」⇔「run.log に [WARN] / [ERROR] の行がある」こと
 #   - コンパイルエラー・構文エラーのファイルの一覧（上限まで）が、差分更新でも全件解析と同じこと
 #   - パッケージの宣言がフォルダと合わないファイルを、全件解析でも差分更新でも警告すること
+#   - 実行時のクラスの候補が expand.max.candidates を超えて展開しなかった呼び出しがあるときだけ作り、
+#     候補をすべて展開した実行では作らないこと
 #   - 表示言語を日本語にすると日本語で書かれること
+#   - 設定ファイルの、このツールが読まない項目名（書き間違い）を警告し、true / false の項目の誤記はエラーで止めること。
+#     既知の項目の一覧（Config.KNOWN_KEYS）が、読み取り・ひな形・同梱の拡張の項目と食い違っていないこと
 # を確かめる。
 #
 # ツール本体は javac でコンパイルし、jbang が用意した JDK 25 と JDT の jar で動かす
@@ -143,6 +147,22 @@ expect_in_warnings config "src/missing"
 # 対処の案内の相対パスの起点が、Config の読み方と合っていること。library.jars は設定ファイルのフォルダから読む
 # （Config#resolveFromConfigDir）のに、以前の案内は project.root からと書いていた
 expect_in_warnings config "source.folders / library.folders / external.library.folders from project.root, and the other items (project.root / library.jars /"
+
+# 4b. entry.packages / exclude.packages の書き間違い（何にも当たらない・見た目どおりに当たらない指定）。
+#     設定を読む時点では run.log も warnings.txt も無いので、解析の始めに Exporter が出す。設定の指定先の欠け
+#     （フォルダ・ファイルが無い）とは別の項目に載り、対処もパターンの書き直しを案内すること
+make_project pattern "exclude.packages=java.**,***.**,sample.**#run,sample.app.Util#co*,sample.**.*Outer.Inner"
+analyze pattern
+check_invariant pattern
+expect_in_warnings pattern "A pattern in entry.packages / exclude.packages matches nothing or not what it seems to say"
+expect_in_warnings pattern "The pattern '***.**' in exclude.packages matches nothing. A pattern made only of * and **"
+expect_in_warnings pattern "The pattern 'sample.**#run' in exclude.packages matches nothing. ** cannot stand for a class name"
+expect_in_warnings pattern "The pattern 'sample.app.Util#co*' in exclude.packages matches nothing. * cannot be used in a method name"
+expect_in_warnings pattern "The pattern 'sample.**.*Outer.Inner' in exclude.packages does not match nested classes"
+grep -q -F "A folder or file given in the config file was not found" "$OUT/warnings.txt" 2>/dev/null \
+    && ng "pattern: 書き間違いが設定の指定先の欠けの項目に載った" || ok "pattern: 設定の指定先の欠けの項目には載らない"
+grep -q -F "[WARN] The pattern 'sample.**#run'" "$OUT/run.log" 2>/dev/null \
+    && ok "pattern: run.log にも書き間違いの警告がある" || ng "pattern: run.log に書き間違いの警告が無い"
 
 # 5. コンパイルエラー（型が無い）と構文エラー
 make_project build ""
@@ -426,8 +446,7 @@ expect_in_warnings deps_ja "依存 jar が解決できていません"
 
 # 8. 1 つの JVM で設定を続けて処理する（引数に設定を複数渡す。対話モードで解析を繰り返すのも同じ経路）。
 # どの設定の warnings.txt も、その設定だけを動かしたときと同じ中身になること。
-#   - 拡張の置き場所の警告（plugin.folders のフォルダが無い）が 2 つ目の設定にも載る
-#     （以前は拡張のクラスローダを JVM の中で使い回していて、最初の設定にしか載らなかった）
+#   - 廃止した plugin.folders（利用者が書いた拡張の置き場所）に値がある、という警告が 2 つ目の設定にも載る
 #   - message.language を書いていない設定は、前の設定の言語（ここでは ja）を引き継がず OS の言語（en）で書く
 #     （拡張の警告に関わらず warnings.txt ができるよう、どちらの設定にも無い jar を指定しておく）
 # 言語の引き継ぎを見るので JCHE_LANG を外し、OS の言語は user.language で英語に固定する
@@ -443,9 +462,9 @@ for n in 1 2; do
     OUT=$(ls -d work/multi/out$n/*/ 2>/dev/null | sort | tail -1 | sed 's#/$##')
     check_invariant "multi(c$n)"
     if [ "$n" = 1 ]; then
-        expect_in_warnings "multi(c1)" "plugin.folders のフォルダがありません"
+        expect_in_warnings "multi(c1)" "設定ファイルの plugin.folders は読まなくなった"
     else
-        expect_in_warnings "multi(c2)" "The folder in plugin.folders does not exist"
+        expect_in_warnings "multi(c2)" "plugin.folders in the config file is no longer read"
         # 見出しの「What to do:」（日本語なら「対処:」）で何語で書いたかを見る
         if [ -n "$OUT" ] && grep -q -F "What to do:" "$OUT/warnings.txt" 2>/dev/null \
                 && ! grep -q -F "対処:" "$OUT/warnings.txt"; then
@@ -555,6 +574,88 @@ for kind in jdk excluded ctor; do
         ng "busy_$kind: Leaf.x の行が ${ROWS:-0} 行（40 のはず）、または warnings.txt がある"
     fi
 done
+
+# 9b. 実行時のクラスの候補が複数のままの呼び出しは、候補の数が expand.max.candidates（既定 3）以下なら候補ごとに
+#     先へ展開し（resolved-by は CANDIDATE:）、超えたら候補を並べるだけで展開しない（UNEXPANDED:）。
+#     展開しなかった呼び出しがあるときだけ warnings.txt の項目に載せ、すべて展開した実行では warnings.txt を作らない
+#     （docs/candidate-expansion-qa.md）。Dao の実装は 2 つ、Svc の実装は 4 つ
+make_candidates() {   # $1=フォルダ名  $2=few（Dao だけを呼ぶ）/ many（Svc も呼ぶ）  $3=設定ファイルに足す行
+    local dir=work/$1 i
+    mkdir -p "$dir/src/p"
+    echo 'package p; public class Leaf { public static void x() { } public static void y() { } }' > "$dir/src/p/Leaf.java"
+    echo 'package p; public interface Dao { void find(); }' > "$dir/src/p/Dao.java"
+    echo 'package p; public interface Svc { void run(); }' > "$dir/src/p/Svc.java"
+    for i in 1 2; do
+        echo "package p; public class D$i implements Dao { public void find() { Leaf.x(); } }" > "$dir/src/p/D$i.java"
+    done
+    for i in 1 2 3 4; do
+        echo "package p; public class S$i implements Svc { public void run() { Leaf.y(); } }" > "$dir/src/p/S$i.java"
+    done
+    if [ "$2" = few ]; then
+        echo 'package p; public class Main { public void go(Dao d, Svc s) { d.find(); } }'
+    else
+        echo 'package p; public class Main { public void go(Dao d, Svc s) { d.find(); s.run(); s.run(); } }'
+    fi > "$dir/src/p/Main.java"
+    cat > "$dir/jche.properties" <<EOF
+project.root=.
+source.folders=src
+source.encoding=UTF-8
+output.folder=./out
+cache.folder=./.cache
+$3
+EOF
+}
+csv_has() {   # $1=ラベル  $2=call-hierarchy.csv の行に含むはずの文字列  $3=説明
+    grep -q -F -- "$2" "$OUT/call-hierarchy.csv" 2>/dev/null && ok "$1: $3" || ng "$1: $3（「$2」が無い）"
+}
+csv_lacks() {   # $1=ラベル  $2=call-hierarchy.csv に無いはずの文字列  $3=説明
+    grep -q -F -- "$2" "$OUT/call-hierarchy.csv" 2>/dev/null && ng "$1: $3（「$2」がある）" || ok "$1: $3"
+}
+CAND_TITLE="Some calls have too many runtime class candidates and were not expanded"
+
+# 候補が上限以下の呼び出しだけ: 候補をすべて展開し、warnings.txt は作らない
+make_candidates cand_few few ""
+analyze cand_few
+check_invariant cand_few
+[ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
+    && ok "cand_few: 候補をすべて展開した実行では warnings.txt を作らない" \
+    || ng "cand_few: 候補をすべて展開したのに warnings.txt がある（または出力が無い）"
+csv_has cand_few "D1.find,CANDIDATE:CHA,1,Main.go,D1.find,[CANDIDATE:CHA] 2 candidates: parameter" "候補の行は CANDIDATE:CHA"
+csv_has cand_few ",Main.go,D1.find,Leaf.x" "1 つ目の候補の先へ降りる"
+csv_has cand_few ",Main.go,D2.find,Leaf.x" "2 つ目の候補の先へ降りる"
+
+# 候補が上限を超える呼び出しがある: その呼び出しだけ展開せず、warnings.txt に載せる（上限以下の呼び出しは展開する）
+make_candidates cand_many many ""
+analyze cand_many
+check_invariant cand_many
+expect_in_warnings cand_many "$CAND_TITLE"
+expect_in_warnings cand_many "2 call site(s) to 1 method(s) have more than 3 runtime class candidates (expand.max.candidates)"
+expect_in_warnings cand_many "p.Svc.run() (4 candidates, 2 call site(s))"
+grep -q -F "p.Dao.find()" "$OUT/warnings.txt" 2>/dev/null \
+    && ng "cand_many: 展開した呼び出し（Dao.find）まで warnings.txt に載った" \
+    || ok "cand_many: 展開した呼び出しは warnings.txt に載らない"
+csv_has cand_many "S1.run,UNEXPANDED:CHA,1,Main.go,S1.run,[UNEXPANDED:CHA] 4 candidates: parameter" "上限を超えた候補の行は UNEXPANDED:CHA"
+csv_lacks cand_many ",Main.go,S1.run,Leaf.y" "上限を超えた候補の先へは降りない"
+csv_has cand_many ",Main.go,D2.find,Leaf.x" "同じ実行でも上限以下の呼び出しは展開する"
+
+# 上限を上げれば全部展開し、warnings.txt は作らない
+make_candidates cand_raised many "expand.max.candidates=4"
+analyze cand_raised
+check_invariant cand_raised
+[ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
+    && ok "cand_raised: 上限を上げてすべて展開した実行では warnings.txt を作らない" \
+    || ng "cand_raised: すべて展開したのに warnings.txt がある（または出力が無い）"
+csv_has cand_raised "S4.run,CANDIDATE:CHA,1,Main.go,S4.run,[CANDIDATE:CHA] 4 candidates: parameter" "候補の行は CANDIDATE:CHA"
+csv_has cand_raised ",Main.go,S4.run,Leaf.y" "4 つ目の候補の先へ降りる"
+
+# 1 以下にすると、候補が複数の呼び出しは展開しない（以前の動き）。展開しなかったので warnings.txt に載る
+make_candidates cand_off few "expand.max.candidates=1"
+analyze cand_off
+check_invariant cand_off
+expect_in_warnings cand_off "$CAND_TITLE"
+expect_in_warnings cand_off "p.Dao.find() (2 candidates, 1 call site(s))"
+csv_has cand_off "D1.find,UNEXPANDED:CHA,1,Main.go,D1.find,[UNEXPANDED:CHA] 2 candidates: parameter" "候補の行は UNEXPANDED:CHA"
+csv_lacks cand_off ",Main.go,D1.find,Leaf.x" "候補の先へは降りない"
 
 # 10. jar のクラス（q.Api）が参照するクラス（q.Missing）が無いとき、事実を集めるときの問い合わせが同じバッチの後ろの
 #    ファイル（app/B.java）のメソッドを先に解決させ、B の番で JDT が例外を投げて一括解析が落ちていた（「The batch analysis
@@ -676,5 +777,97 @@ check_jdt_fail assertion src/p/Patterns.java "java.lang.AssertionError: Unexpect
 printf '\n// changed\n' >> work/assertion/src/p/A.java
 analyze assertion
 check_jdt_fail assertion src/p/Patterns.java "java.lang.AssertionError: Unexpected operand at stack top" 差分更新
+
+# 9. 設定ファイルの項目名の書き間違い（docs/config-file-format-qa.md の Q11・Q12）
+#    9-1. 既知の項目の一覧（Config.KNOWN_KEYS）が、Config の読み取り・ひな形・同梱の拡張の項目とそろっていること。
+#         一覧に無い項目は「読まない項目」として警告されるので、項目を足して一覧を直し忘れると、正しい設定で警告が出る
+CONFIG_JAVA="$ROOT/src/jche/config/Config.java"
+known=$(sed -n '/static final Set<String> KNOWN_KEYS/,/);/p' "$CONFIG_JAVA" | grep -o '"[a-z][a-zA-Z.]*"' | tr -d '"' | sort -u)
+read_keys=$(grep -v '^ *\*' "$CONFIG_JAVA" | sed '/static final Set<String> KNOWN_KEYS/,/);/d' \
+    | grep -oE '(getProperty|require|intOf|longOf|boolOf)\((p, *)?"[a-z][a-zA-Z.]*"' | grep -o '"[^"]*"' | tr -d '"' | sort -u)
+template_keys=$(grep -oE '^#? ?[a-z][a-zA-Z]*(\.[a-zA-Z]+)+ *=' "$ROOT/config/jche.properties" | tr -d '# =' | sort -u)
+builtin_keys=$(grep -oE 'String KEY_[A-Z_]+ = "[^"]+"' "$ROOT/src/jche/builtin/TypeMappingProvider.java" | grep -o '"[^"]*"' | tr -d '"' | sort -u)
+[ "$(echo "$known" | wc -l)" -ge 30 ] && [ "$(echo "$read_keys" | wc -l)" -ge 30 ] && [ -n "$builtin_keys" ] \
+    && ok "keys: 既知の項目・読み取り・同梱の拡張の項目を拾えている" \
+    || ng "keys: 項目の一覧を拾えていない（Config.java の形が変わった。この検査を直す）"
+for src in read_keys template_keys builtin_keys; do
+    missing=$(comm -23 <(echo "${!src}") <(echo "$known") | paste -sd' ')
+    [ -z "$missing" ] && ok "keys: $src の項目はすべて Config.KNOWN_KEYS にある" \
+        || ng "keys: Config.KNOWN_KEYS に無い項目がある（$src）: $missing"
+done
+stale=$(comm -13 <(printf '%s\n%s\n' "$read_keys" "$builtin_keys" | sort -u) <(echo "$known") | paste -sd' ')
+[ -z "$stale" ] && ok "keys: Config.KNOWN_KEYS に、どこも読まない項目が残っていない" \
+    || ng "keys: Config.KNOWN_KEYS にあるのに、どこも読まない項目: $stale"
+
+#    9-2. 読まない項目名は警告して続ける。似た既知の項目があれば候補を添える
+make_project unknownkey "exclude.package=sample.app.**
+my.own.setting=1"
+analyze unknownkey
+check_invariant unknownkey
+[ "$STATUS" -eq 0 ] && ok "unknownkey: 読まない項目名があっても解析は続ける" || ng "unknownkey: 終了コード $STATUS"
+expect_in_warnings unknownkey "Setting exclude.package in the config file is not an item this tool reads, so the line has no effect. Did you mean exclude.packages?"
+expect_in_warnings unknownkey "Setting my.own.setting in the config file is not an item this tool reads, so the line has no effect. Check the spelling"
+
+#    9-3. 拡張を指定した設定では、拡張が読む項目かもしれない名前（既知の項目に似ていないもの）は警告しない。
+#         似た名前は書き間違いとして警告する
+make_project extkeys "resolver.candidate.providers=jche.builtin.TypeMappingProvider
+plugin.mapping.files=mapping.properties
+my.own.setting=1
+max.dept=10"
+: > work/extkeys/mapping.properties
+analyze extkeys
+check_invariant extkeys
+expect_in_warnings extkeys "Setting max.dept in the config file is not an item this tool reads, so the line has no effect. Did you mean max.depth?"
+grep -q -F "my.own.setting" "$OUT/run.log" 2>/dev/null \
+    && ng "extkeys: 拡張を指定しているのに、拡張の項目かもしれない名前を警告した" \
+    || ok "extkeys: 拡張を指定した設定では、既知の項目に似ていない名前を警告しない"
+grep -q -F "plugin.mapping.files in the config" "$OUT/run.log" 2>/dev/null \
+    && ng "extkeys: 同梱の拡張の項目を警告した" || ok "extkeys: 同梱の拡張の項目は警告しない"
+
+#    9-4. true / false の項目の誤記は、黙って false にせずエラーで止める。大文字小文字は問わない
+make_project badbool "spring.di.enabled=ture"
+analyze badbool
+[ "$STATUS" -ne 0 ] && grep -q -F "The value of setting spring.di.enabled must be true or false: 'ture'" work/badbool.console.log \
+    && ok "badbool: true / false 以外はエラーで止まる" \
+    || ng "badbool: true / false 以外で止まらない（終了コード $STATUS。work/badbool.console.log）"
+make_project okbool "cache.enabled=TRUE
+dataflow.enabled=False
+branch.pruning.enabled="
+analyze okbool
+check_invariant okbool
+[ "$STATUS" -eq 0 ] && [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
+    && ok "okbool: 大文字小文字の違いと空欄は受け付ける" || ng "okbool: 終了コード $STATUS か warnings.txt がある"
+
+#    9-5. 廃止した plugin.folders（利用者が書いた拡張の置き場所）。値があれば、拡張を指定した設定でも専用の文言で
+#         警告し、置いてある .java / .class は動かさない（思ってもみないコードを解析の環境で動かさない）。
+#         空欄の行は以前のひな形の写しに残っているだけなので、何も言わない
+make_project pluginfolders "plugin.folders=plugins
+resolver.candidate.providers=demo.Planted"
+mkdir -p work/pluginfolders/plugins/demo
+cat > work/pluginfolders/plugins/demo/Planted.java <<EOF
+package demo;
+public class Planted {
+    static {
+        try { java.nio.file.Files.createFile(java.nio.file.Path.of("$PWD/work/pluginfolders/planted-ran")); }
+        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+}
+EOF
+"$JAVAC_BIN" -nowarn -d work/pluginfolders/plugins work/pluginfolders/plugins/demo/Planted.java 2> /dev/null
+[ -f work/pluginfolders/plugins/demo/Planted.class ] && ok "pluginfolders: 検査用のクラスを置けた" \
+    || ng "pluginfolders: 検査用のクラスをコンパイルできない"
+analyze pluginfolders
+check_invariant pluginfolders
+[ "$STATUS" -eq 0 ] && ok "pluginfolders: 廃止した項目があっても解析は続ける" || ng "pluginfolders: 終了コード $STATUS"
+expect_in_warnings pluginfolders "plugin.folders in the config file is no longer read"
+expect_in_warnings pluginfolders "Loading the extension failed: demo.Planted"
+[ ! -e work/pluginfolders/planted-ran ] && ok "pluginfolders: plugin.folders に置いた .java / .class は動かない" \
+    || ng "pluginfolders: plugin.folders に置いたクラスが動いた"
+make_project pluginfolders_blank "plugin.folders="
+analyze pluginfolders_blank
+check_invariant pluginfolders_blank
+[ "$STATUS" -eq 0 ] && [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
+    && ok "pluginfolders_blank: 空欄の plugin.folders は警告しない" \
+    || ng "pluginfolders_blank: 終了コード $STATUS か warnings.txt がある"
 
 if [ "$fail" -eq 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

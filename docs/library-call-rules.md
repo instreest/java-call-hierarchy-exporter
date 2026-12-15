@@ -141,7 +141,8 @@ main                                                         … 起動の入口
 
 ## C. 具象クラスを1件に絞る
 
-インターフェース型で宣言された呼び出しは、実装が複数あると `[UNEXPANDED:CHA] N candidates` で止まり、
+インターフェース型で宣言された呼び出しは、実装が複数あると候補のままになります。候補が `expand.max.candidates`（既定 3）以下なら
+`[CANDIDATE:CHA] N candidates` として候補ごとに先へ降りますが、超えると `[UNEXPANDED:CHA] N candidates` で止まり、
 その先へ降りません。DI コンテナで注入されるフィールドのように、**どの実装で動くかが設定ファイル側に
 書いてある**ものは、その対応をライブラリ呼び出し規則に書けば 1 件に絞れます。
 
@@ -194,8 +195,9 @@ at jp.co.xxx.dao.UserDaoImpl.find(UserDaoImpl.java:6),UserDaoImpl.load,RESOLVED:
 
 キーは**呼び出し箇所に書かれている値**から引くので、ファクトリの中でクラス名を組み立てていても
 （`"jp.co.app.impl." + capitalize(key) + "Service"`）、解析器がその文字列演算を再現する必要はありません。
-キーが多すぎて表に並べたくない場合は、算出規則そのものを
-[拡張](instance-analysis-plugin.md#3b-算出規則を書く自前の拡張)に書きます。
+キーが多すぎて表に並べたくない場合も、いまは行をツールの外で生成して置きます
+（算出規則を Java で書く自前の拡張は読み込めなくなりました。
+[instance-analysis-plugin.md の 3b](instance-analysis-plugin.md#3b-キーが多すぎて並べたくないとき)）。
 
 ## 自前のフレームワーク分を足す
 
@@ -215,24 +217,14 @@ super jp.co.xxx.BaseAction#execute()
 jp.co.xxx.dao.UserDao => jp.co.xxx.dao.UserDaoImpl
 ```
 
-- パスは設定ファイルのフォルダからの相対（`plugin.folders` と同じ起点）。複数ならカンマ区切り
+- パスは設定ファイルのフォルダからの相対。複数ならカンマ区切り
 - 読み込んだ行数は実行ログに出ます。形が違う行は警告に出して読み飛ばします
 - `call.rules.builtin=false` にすると同梱の表を使わず、自前の表と拡張だけになります
 
-表では書けない条件（設定ファイルから機械的に作る、型の一覧を見て決める等）は、
-`jche.extension.RuleProvider` を実装した拡張で返します。読み込み方は
-[インスタンス解析条件のプラグイン](instance-analysis-plugin.md)と同じで、`plugin.folders` に
-`.java` を置き、クラス名を `call.rules.providers` に書きます。
-
-```java
-public class MyRules implements jche.extension.RuleProvider {
-    @Override
-    public List<String> lines() {
-        return List.of("jp.co.xxx.EventBus#on(jp.co.xxx.Handler) -> a0 : handle(jp.co.xxx.Event)",
-                       "@jp.co.xxx.Endpoint");
-    }
-}
-```
+表では書けない条件（設定ファイルから機械的に作る、型の一覧を見て決める等）を Java で返す自前の拡張
+（`jche.extension.RuleProvider` を `plugin.folders` に置く）は、**読み込めなくなりました**。思ってもみないコードが
+解析を動かす環境で動かないようにするためです（[plugin-folders-removal-qa.md](plugin-folders-removal-qa.md)）。
+行をツールの外で生成して `call.rules.files` のファイルに置いてください。
 
 `test/regression/whole/call-rules.txt` に、`test/demo` の自前フレームワーク分（`Dispatcher#submit` と
 `@Endpoint`）を足した例があります。

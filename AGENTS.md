@@ -17,8 +17,6 @@ Java プロジェクト全体のメソッド呼び出し階層を、Eclipse JDT 
 
 CONTRIBUTING.md に全部書いてあるが、静かに壊れる（テストが赤くならない・後で気づく）ものだけをここに再掲する。
 
-- 1 ファイル版（`single-file/`）を本体（`src/jche`）に合わせて書き換えた。1 ファイル版は本体と同期を取らない場合があるもので、
-  その目的に合わせて個別に更新する。`src/jche` を直しても 1 ファイル版を直す必要はない（`docs/single-file-qa.md` の Q8）
 - 書き手（`analysis` / `cache`）を直してキャッシュに入る事実が変わりうるのに `CacheFormat.VERSION` を上げていない
   （迷ったら上げる。上げたら `bash test/cacheversion/run.sh --update`）
 - 利用者に見せる文言をソースに直接書いた。英語を `MessagesEn.java`、日本語を `MessagesJa.java` の同じキーに足す。
@@ -29,6 +27,9 @@ CONTRIBUTING.md に全部書いてあるが、静かに壊れる（テストが�
 - `java-call-hierarchy-exporter.cmd` を UTF-8 で保存した（MS932・CRLF のまま保存する）
 - コメントに `Q番号` や `Issue #番号` だけを書いて結論を書かなかった（結論を 1 文で書き、参照は補助にする）
 - 実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）を 3 か所のうち 1 か所だけ直した
-  （`MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`ExternalUsageScanner#inheritedFrom`）
+  （`MethodSelection#search`・`ImplicitCalls#findNoArgMethod`・`MethodSelection#resolvedDeclaration`）
 - 事実を JDT に一緒に渡すファイルの組み方（バッチ）に依存させた。差分更新が全件解析と静かに食い違う（`test/incremental` で見る）
+- 決まったことを前からある `docs/*-qa.md` に追記して済ませた（Q&A はマージしたら追記しない経緯の記録。今の規則は正本＝
+  設計の文書・CONTRIBUTING・Javadoc に書き、経緯は新しい Q&A に書く。CONTRIBUTING.md の 7 節の表）
+- CONTRIBUTING.md に決まりを足して、印（【検査あり】【題材次第】【検査なし】）を付けなかった（`bash test/readme/run.sh` が検出する）
 - `main` に直接 push した。作業ブランチで開発し PR でマージする。コミットメッセージは日本語で何を・なぜ
