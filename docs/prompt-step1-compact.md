@@ -5,7 +5,7 @@ R2 Unsure => keep more candidates.
 R3 Same input => same bytes: no threads, no HashMap/HashSet iteration; keep recorded order of edges and candidates; sort ONLY where stated (String.compareTo).
 
 # 1 BUILD
-Java 25; only dependency org.eclipse.jdt:org.eclipse.jdt.core:3.46.0. `src/jche/CallHierarchyExporter.java` (package jche; main takes 1 arg = config path) starts with:
+Java 25; JDT is the only dependency. `src/jche/CallHierarchyExporter.java` (package jche; 1 arg = config path) starts with:
 ```
 //DEPS org.eclipse.jdt:org.eclipse.jdt.core:3.46.0
 //JAVA 25
@@ -107,7 +107,7 @@ enclosing(lambda): st = false; for n in ancestors, nearest first:
 Declare a method: type = enclosing method's type; name `lambda$<n>` (n unique in the type); params of key(fm); line = lambda start; private; hasBody; isLambda. Record a creation edge caller -> node (lambda start line, mods private, recv TYPE). Body calls: caller = node. If not possible: no node, no edge, body calls go to the outer caller.
 ## 5.6 Override fact
 For each source method M (not constructor/static/private) and each method S of every transitive supertype with the same name and param count where M.overrides(S) (JDT): if sig(S) != sig(M) record M => key(S). (9: UserRepo.save => `demo.Repo#save(java.lang.Object)`.)
-## 5.7 FN set: key(fm) of every lambda and method reference (fm = its functional method).
+## 5.7 FN set: key(fm) of every lambda and method reference (fm = its functional method), plus key(x) of each method x in its interface's superinterfaces with fm.isSubsignature(x).
 ## 5.8 Unresolved (not edges)
 - 5.4 construct with null binding: (caller, line, name, BINDING_FAILED), once per caller; name = method name, or `<init>`.
 - UNKNOWN caller: (none, line, name, CALLER_UNRESOLVED) for each 5.4 construct except lambdas.
@@ -173,7 +173,7 @@ pass(d, real, shown): saved = path[d]; path[d] = saved with real, shown replaced
 onPath(m,d): m is the real of path[0..d] or is in hidden
 limit(): max.rows > 0 and rows >= max.rows  # WARN once; ends the whole walk
 ```
-8.4 call-hierarchy.csv. Header `caller,callee,resolved-by,depth,call-hierarchy`. Row of frame k >= 1, cells: frame(path[k-1].real, path[k].line), label(path[k].shown), resolved-by, k, label(root), label(path[1].shown), .., label(path[k].shown), then the note if any. The root cell never changes.
+8.4 call-hierarchy.csv. Header `caller,callee,resolved-by,depth,call-hierarchy`. Row of frame k >= 1, cells: frame(path[k-1].real, path[k].line), label(path[k].shown), resolved-by, k, label(root), label(path[1].shown), .., label(path[k].shown), then the note if any. label(root) is always the walk's root, never path[0].shown.
 resolved-by, first match: multi and within `CANDIDATE:CHA`; multi `UNEXPANDED:CHA`; hasFn(e.callee) `UNEXPANDED:LAMBDA`; NO_IMPL `UNEXPANDED:NO_IMPL`; else `RESOLVED:<label>`.
 note = A, B or `A / B`.
 A, first match: cycle `[UNEXPANDED:CYCLE] returns to a method already on this path`; !t.hasSource `[EXTERNAL] no source to follow`; k == maxDepth `[UNEXPANDED:DEPTH] depth limit (<maxDepth>) reached`.
@@ -252,5 +252,5 @@ at demo.App.run(App.java:16),Sub.run,CANDIDATE:CHA,2,App.main,App.run,Sub.run,[C
 at demo.App.<init>(App.java:4),Dao.pick,RESOLVED:STATIC_BOUND:STATIC,2,App.main,App.App,Dao.pick
 at demo.App.run(App.java:17),call,UNRESOLVED:BINDING_FAILED,1,(unresolved),call,type resolution failed (missing classpath / dynamic call / etc.)
 ```
-Log: `Collected: 9 types / 26 methods / 19 edges`, `Entry points: 2` (App.main, Log.<init>). methods.csv: 14 rows.
-Test: keep this example under test/, run the tool, diff the CSVs; fix code, never the expected data.
+Log: `Collected: 9 types / 26 methods / 19 edges`, `Entry points: 2` (App.main, Log.<init>).
+Test: keep this example under test/; run, diff the CSVs; fix code, never the expected data.
