@@ -2,7 +2,12 @@
 package jche.graph;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 import jche.util.Log;
 import jche.util.Messages;
@@ -35,7 +40,7 @@ public final class RuleUsage {
         return Messages.get("graph.rules.origin.bundled");
     }
 
-    /** ライブラリ呼び出し規則の1行と、その出所（ライブラリ呼び出し規則のファイル名・拡張のクラス名・同梱） */
+    /** ライブラリ呼び出し規則の1行と、その出所（ライブラリ呼び出し規則のファイル名・同梱） */
     public record Line(String text, String origin, boolean bundled) {
     }
 
@@ -47,6 +52,17 @@ public final class RuleUsage {
     private final boolean[] applied;
     /** 種類Aのみ: 呼び出し先には一致したが、渡した値の具象型が決まらず繋げなかった行 */
     private final boolean[] reached;
+    /**
+     * 種類Cの算出の行のみ: 行 → 組み立てた型を採用できなかったキー（「キー =&gt; 組み立てた型」。見つけた順）。
+     * 行は他のキーで効いていることがあるので、行ごとの {@link #applied} では分からない。
+     * 覚えるのは 1 行につき {@link #MAX_UNADOPTED} 件まで（キーが大量に外れる行で報告を埋めない）
+     */
+    private final Map<Integer, Set<String>> unadopted = new TreeMap<>();
+    /** 上限を超えて、覚えなかったキーがある行 */
+    private final Set<Integer> unadoptedOverflow = new HashSet<>();
+
+    /** 採用できなかったキーを 1 行につき挙げる上限 */
+    static final int MAX_UNADOPTED = 20;
 
     public RuleUsage(List<Line> lines) {
         this.lines = List.copyOf(lines);
@@ -72,6 +88,26 @@ public final class RuleUsage {
     void markApplied(int row) {
         if (row >= 0 && row < applied.length) {
             applied[row] = true;
+        }
+    }
+
+    /**
+     * 算出の行にキーを当てて組み立てた型を、採用できなかった（解析対象に無い・その呼び出しの本体を持たない）。
+     *
+     * @param derived 「キー =&gt; 組み立てた型」。算出の行から組み立てた規則でなければ空文字で、何もしない
+     */
+    void markUnadopted(int row, String derived) {
+        if (row < 0 || row >= applied.length || derived == null || derived.isEmpty()) {
+            return;
+        }
+        Set<String> keys = unadopted.computeIfAbsent(row, k -> new LinkedHashSet<>());
+        if (keys.contains(derived)) {
+            return;
+        }
+        if (keys.size() >= MAX_UNADOPTED) {
+            unadoptedOverflow.add(row);
+        } else {
+            keys.add(derived);
         }
     }
 
@@ -127,6 +163,35 @@ public final class RuleUsage {
         reportNearMiss(types.reachedButUnappliedUser(),
                 Messages.get("graph.rules.nearMiss.type"),
                 Messages.get("graph.rules.nearMiss.typeHint"));
+        types.reportUnadopted();
+    }
+
+    /** 算出の行で、組み立てた型を採用できなかったキーを挙げる。無ければ何も出さない */
+    private void reportUnadopted() {
+        int count = 0;
+        for (Map.Entry<Integer, Set<String>> e : unadopted.entrySet()) {
+            if (!lines.get(e.getKey()).bundled()) {
+                count += e.getValue().size();
+            }
+        }
+        if (count == 0) {
+            return;
+        }
+        Log.info(Messages.format("graph.rules.unadopted", count));
+        for (Map.Entry<Integer, Set<String>> e : unadopted.entrySet()) {
+            Line line = lines.get(e.getKey());
+            if (line.bundled()) {
+                continue;
+            }
+            Log.info("    " + line.origin() + ": " + line.text());
+            for (String derived : e.getValue()) {
+                Log.info("        " + derived);
+            }
+            if (unadoptedOverflow.contains(e.getKey())) {
+                Log.info("        " + Messages.format("graph.rules.unadopted.more", MAX_UNADOPTED));
+            }
+        }
+        Log.info("    " + Messages.get("graph.rules.unadoptedHint"));
     }
 
     /** 「当たったが効かせられなかった」行を挙げる。無ければ何も出さない */

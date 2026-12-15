@@ -7,6 +7,7 @@
 #
 # 見るもの（検査プログラムは対象と同じパッケージに置く。package-private の入口に触るため）:
 #   jche/graph/MethodSelectionCheck.java    実装を探す順（親クラスの連鎖 → 最も特定的な親インターフェース）
+#   jche/graph/TypeRulesCheck.java          ライブラリ呼び出し規則の算出の行（キーを * で受ける行）の読み方と印の変換
 #   jche/analysis/StaleTypesCheck.java      差分更新で解析し直すブロックの判定
 #   jche/analysis/BatchRecoveryCheck.java   一括パースの立て直し（JDT が止まったバッチをどう組み直すか。偽の解析で見る）
 #   jche/analysis/BlockRowsCheck.java       キャッシュのブロックの書く形（BlockRows）と読む形（FileRow・forEachBlock）

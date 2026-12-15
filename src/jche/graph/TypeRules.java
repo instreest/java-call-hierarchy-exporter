@@ -2,9 +2,13 @@
 package jche.graph;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jche.cache.Origin;
 import jche.util.Log;
@@ -28,6 +32,26 @@ import jche.util.Messages;
  * </pre>
  * 右辺はカンマ区切りで複数書ける。ただし 1 件に絞れたときだけ展開される規則は変わらないので、
  * 複数書いた箇所は {@code [UNEXPANDED:CHA]} になる。
+ *
+ * <h2>算出の行（キーから型名を組み立てる C-3）</h2>
+ * キーを 1 つずつ並べる代わりに、キーを {@code *} で受けて右辺に置き換えの印を書ける。
+ * <pre>
+ *   jp.co.app.ServiceFactory#get("*")  =&gt; jp.co.app.impl.{Key}Service     … 文字列のキー
+ *   jp.co.app.DaoFactory#get(jp.co.app.Kind.*) =&gt; jp.co.app.dao.{KeyCamel}Impl  … 列挙定数（印に入るのは定数名）
+ *   jp.co.app.DaoBase#getDao(*.class)  =&gt; {package}.impl.{SimpleName}Impl  … Class リテラル
+ * </pre>
+ * 印は決まった数種類だけ（{@link #expand}）で、式や正規表現は書けない。ファクトリの中の文字列演算
+ * （{@code "jp.co.app.impl." + capitalize(key) + "Service"}）を、利用者が規則として書き写すためのもので、
+ * 以前は自前の拡張（Java）に書かせていた。利用者のコードを読み込んで動かす口を無くしたので
+ * （CONTRIBUTING.md の 6 節）、設定ファイルで書ける形にした（経緯は docs/computed-call-rules-qa.md）。
+ * <ul>
+ *   <li>キーを明示した行があれば、そちらが先に当たる（狭いほうが先）</li>
+ *   <li>実引数が複数あれば先頭から見て、<b>組み立てた型が解析対象にある最初のキー</b>を使う
+ *       （キーでない引数から組み立てた、存在しない型で止まらないため）</li>
+ *   <li>組み立てた型が解析対象に無い・その呼び出しの本体を持たないときは、ふつうの行と同じく候補を落として
+ *       CHA に戻す。行は他のキーで効いていることがあるので、採用できなかったキーは {@link RuleUsage} が
+ *       キーごとに挙げる</li>
+ * </ul>
  *
  * <p>型名は完全修飾名でも<b>単純名</b>でもよい（{@link TypeNames}）。単純名が複数の型に当たる
  * ときは使わず、どれのことか分からないと知らせる。誤った型に静かに解決するのを避けるため。
@@ -76,16 +100,34 @@ public final class TypeRules {
      * @param candidates   右辺の具象型の FQN
      * @param text         元の行（報告用）
      * @param row          ライブラリ呼び出し規則の何行目か（{@link RuleUsage} の添字）
+     * @param derived      算出の行から、ある呼び出しのキーで組み立てた規則なら「キー =&gt; 組み立てた型」。
+     *                     採用できなかったときの報告に使う。書いたとおりの行なら空文字
      */
     record Rule(String declaredType, String methodName, String key, char keyKind,
-                    String[] candidates, String text, int row) {
+                    String[] candidates, String text, int row, String derived) {
+
+        /** 算出の行（キーを {@code *} で受ける行）か。そのままでは引けず、キーを当てて規則を組み立てる */
+        boolean computed() {
+            return key.equals(WILDCARD) || (keyKind == Origin.CONST && key.endsWith("." + WILDCARD));
+        }
     }
+
+    /** 算出の行で、キーを受ける印 */
+    private static final String WILDCARD = "*";
+    /** 右辺の置き換えの印（{@code {Key}}） */
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z]*)\\}");
 
     /** C-1 / C-2: 左辺の型ごとの規則。同じ型に C-1 と C-2 が並ぶことがある */
     private final Map<String, List<Rule>> byType = new LinkedHashMap<>();
     /** C-3: "型FQN#メソッド名(キー)" ごとの規則 */
     private final Map<String, Rule> byFactoryKey = new LinkedHashMap<>();
+    /** 算出の行: "型FQN#メソッド名" ごと。書いた順（同じ形の行が 2 つあれば、先に書いたほうを使う） */
+    private final Map<String, List<Rule>> computedByFactory = new LinkedHashMap<>();
+    /** 算出の行にキーを当てて組み立てた規則の覚え書き（同じ呼び出しを経路ごとに何度も引くため） */
+    private final Map<String, Rule> derivedRules = new HashMap<>();
     private final RuleUsage usage;
+    /** 組み立てた型名を FQN に直し、解析対象にあるかを見る道具。null なら直さない・見ない */
+    private final TypeNames typeNames;
 
     /**
      * @param usage     読み込んだ行
@@ -93,6 +135,7 @@ public final class TypeRules {
      */
     public TypeRules(RuleUsage usage, TypeNames typeNames) {
         this.usage = usage;
+        this.typeNames = typeNames;
         List<RuleUsage.Line> lines = usage.lines();
         for (int row = 0; row < lines.size(); row++) {
             Rule c = parse(lines.get(row).text(), row);
@@ -102,6 +145,9 @@ public final class TypeRules {
             c = withFqn(c, typeNames);
             if (c.key().isEmpty()) {
                 byType.computeIfAbsent(c.declaredType(), k -> new ArrayList<>()).add(c);
+            } else if (c.computed()) {
+                computedByFactory.computeIfAbsent(c.declaredType() + "#" + c.methodName(),
+                        k -> new ArrayList<>()).add(c);
             } else {
                 // 同じファクトリ・同じキーの行が 2 つあれば、先に書いたほうを使う
                 byFactoryKey.putIfAbsent(leftSideOf(c), c);
@@ -128,11 +174,12 @@ public final class TypeRules {
         String[] candidates = new String[c.candidates().length];
         boolean changed = !type.equals(c.declaredType());
         for (int i = 0; i < candidates.length; i++) {
-            candidates[i] = resolve(typeNames, c.candidates()[i], c.text());
+            // 算出の行の右辺は印を含むひな形なので、ここでは直さない（キーを当てて組み立ててから直す）
+            candidates[i] = c.computed() ? c.candidates()[i] : resolve(typeNames, c.candidates()[i], c.text());
             changed |= !candidates[i].equals(c.candidates()[i]);
         }
         return changed
-                ? new Rule(type, c.methodName(), c.key(), c.keyKind(), candidates, c.text(), c.row())
+                ? new Rule(type, c.methodName(), c.key(), c.keyKind(), candidates, c.text(), c.row(), "")
                 : c;
     }
 
@@ -153,12 +200,12 @@ public final class TypeRules {
     }
 
     public boolean isEmpty() {
-        return byType.isEmpty() && byFactoryKey.isEmpty();
+        return byType.isEmpty() && byFactoryKey.isEmpty() && computedByFactory.isEmpty();
     }
 
     /** ファクトリ＋キーの行（C-3）を持つか。データフローを切った実行で知らせるために使う */
     public boolean hasFactoryRows() {
-        return !byFactoryKey.isEmpty();
+        return !byFactoryKey.isEmpty() || !computedByFactory.isEmpty();
     }
 
     /** 1行を読む。形が違えば null（黙って捨てず、呼び出し側がログに出せるよう null を返す） */
@@ -174,6 +221,16 @@ public final class TypeRules {
         String s = (line == null) ? "" : line.trim();
         int arrow = s.indexOf("=>");
         return arrow > 0 && s.substring(0, arrow).indexOf('(') >= 0;
+    }
+
+    /**
+     * 右辺に波括弧がある行か。読めなかったときに、置き換えの印の書き方の助言を添えるために見分ける
+     * （印を使えるのは算出の行だけで、綴りも決まっている）
+     */
+    static boolean hasPlaceholder(String line) {
+        String s = (line == null) ? "" : line;
+        int arrow = s.indexOf("=>");
+        return arrow > 0 && (s.indexOf('{', arrow) >= 0 || s.indexOf('}', arrow) >= 0);
     }
 
     /** @param row ライブラリ呼び出し規則の何行目か（利用状況の記録用） */
@@ -199,7 +256,20 @@ public final class TypeRules {
                 return null;
             }
             String inner = left.substring(open + 1, left.length() - 1).trim();
-            if (inner.length() >= 2 && inner.charAt(0) == '"'
+            if (inner.equals("\"" + WILDCARD + "\"")) {
+                // 算出の行。文字列のキーを何でも受け、右辺の印に入れる
+                key = WILDCARD;
+                keyKind = Origin.LITERAL;
+            } else if (inner.equals(WILDCARD + CLASS_SUFFIX)) {
+                // 算出の行。Class リテラルを何でも受ける
+                key = WILDCARD;
+                keyKind = Origin.CLASS;
+            } else if (inner.endsWith("." + WILDCARD)
+                    && isQualifiedName(inner.substring(0, inner.length() - WILDCARD.length() - 1))) {
+                // 算出の行。その列挙型の定数を何でも受ける（印に入るのは定数名）
+                key = inner;
+                keyKind = Origin.CONST;
+            } else if (inner.length() >= 2 && inner.charAt(0) == '"'
                     && inner.charAt(inner.length() - 1) == '"') {
                 // "…" で囲んだキー。文字列リテラルとコンパイル時定数の値に当たる
                 key = inner.substring(1, inner.length() - 1);
@@ -235,7 +305,89 @@ public final class TypeRules {
         if (!key.isEmpty() && methodName.isEmpty()) {
             return null;   // C-3 はメソッド名が要る
         }
-        return new Rule(type, methodName, key, keyKind, candidates, s, row);
+        Rule rule = new Rule(type, methodName, key, keyKind, candidates, s, row, "");
+        return placeholdersFit(rule) ? rule : null;
+    }
+
+    /**
+     * 右辺の印が、その行で使える綴りだけか。印を使えるのは算出の行だけで、種別ごとに使える印が決まっている
+     * （{@link #expand}）。知らない印・閉じていない波括弧・算出の行でないのに印がある行は、読めない行として弾く
+     * （印のまま型名として引くと、一度も当たらない行になるだけで書き間違いに気づけない）
+     */
+    private static boolean placeholdersFit(Rule rule) {
+        for (String candidate : rule.candidates()) {
+            Matcher m = PLACEHOLDER.matcher(candidate);
+            while (m.find()) {
+                if (!rule.computed() || expand(m.group(1), rule.keyKind(), "x.Y") == null) {
+                    return false;
+                }
+            }
+            String rest = m.replaceAll("");
+            if (rest.indexOf('{') >= 0 || rest.indexOf('}') >= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 置き換えの印 1 つを、キーの値で置き換えた文字列。その種別で使えない印なら null。
+     *
+     * <pre>
+     *   文字列のキー・列挙定数（定数名）          例) user_dao        例) USER
+     *     {key}        書いたまま                    user_dao            USER
+     *     {Key}        先頭の 1 文字だけ大文字       User_dao            USER
+     *     {KEY}        全部大文字                    USER_DAO            USER
+     *     {KeyCamel}   語ごとに先頭を大文字・残りを小文字にしてつなぐ   UserDao    User
+     *     {keyCamel}   同じ。ただし最初の語は全部小文字                 userDao    user
+     *   Class リテラル（jp.co.app.dao.UserDao）
+     *     {type}        型の FQN                     jp.co.app.dao.UserDao
+     *     {package}     最後の区切りより前           jp.co.app.dao
+     *     {SimpleName}  最後の区切りより後           UserDao
+     * </pre>
+     * 語の区切りは {@code _}・{@code -}・{@code .}・空白。変換を増やすときはここに足す
+     * （式を書かせる口にはしない。利用者のコードを動かさないという決まりの内側に留める）
+     *
+     * @param name  印の名前（波括弧の中）
+     * @param kind  キーの種別
+     * @param value キーの値。列挙定数は定数名、Class リテラルは型の FQN
+     */
+    static String expand(String name, char kind, String value) {
+        if (kind == Origin.CLASS) {
+            int dot = value.lastIndexOf('.');
+            return switch (name) {
+                case "type" -> value;
+                case "package" -> (dot < 0) ? "" : value.substring(0, dot);
+                case "SimpleName" -> value.substring(dot + 1);
+                default -> null;
+            };
+        }
+        return switch (name) {
+            case "key" -> value;
+            case "Key" -> value.isEmpty() ? value
+                    : value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
+            case "KEY" -> value.toUpperCase(Locale.ROOT);
+            case "KeyCamel" -> camel(value, true);
+            case "keyCamel" -> camel(value, false);
+            default -> null;
+        };
+    }
+
+    /** {@code USER_DAO} / {@code user-dao} → {@code UserDao}（{@code upperFirst} が false なら {@code userDao}） */
+    private static String camel(String value, boolean upperFirst) {
+        StringBuilder sb = new StringBuilder(value.length());
+        for (String word : value.split("[_\\-.\\s]+")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            String lower = word.toLowerCase(Locale.ROOT);
+            if (sb.length() == 0 && !upperFirst) {
+                sb.append(lower);
+            } else {
+                sb.append(lower.substring(0, 1).toUpperCase(Locale.ROOT)).append(lower.substring(1));
+            }
+        }
+        return sb.toString();
     }
 
     /** 右辺（カンマ区切りの具象型） */
@@ -258,17 +410,107 @@ public final class TypeRules {
      * @param ctx      この経路で分かっていること。無ければ null
      */
     Rule matchFactory(int recv, DataflowResolver dataflow, DataflowContext ctx) {
-        if (byFactoryKey.isEmpty() || dataflow.values().kind(recv) != Origin.RETURN) {
+        if (!hasFactoryRows() || dataflow.values().kind(recv) != Origin.RETURN) {
             return null;
         }
-        for (String left : factoryLeftSidesOf(recv, dataflow, ctx)) {
-            Rule hit = byFactoryKey.get(left);
+        List<FactoryCalls.Key> keys = FactoryCalls.keysOf(recv, dataflow, ctx);
+        for (FactoryCalls.Key key : keys) {
+            Rule hit = byFactoryKey.get(leftSideOf(key.typeAndName(), key.key(), key.kind()));
             if (hit != null) {
                 usage.markReached(hit.row());
                 return hit;   // 実引数の先頭から見て、最初に表に載っているキーを使う
             }
         }
+        if (computedByFactory.isEmpty()) {
+            return null;
+        }
+        // キーを明示した行が無ければ、算出の行。組み立てた型が解析対象にある最初のキーを使う。
+        // どのキーでも無ければ最初のものを返す（呼び出し側が採用できず CHA に戻し、採用できなかったキーとして挙がる）
+        Rule first = null;
+        for (FactoryCalls.Key key : keys) {
+            Rule rule = derive(key);
+            if (rule == null) {
+                continue;
+            }
+            if (first == null) {
+                first = rule;
+            }
+            if (anyCandidateKnown(rule)) {
+                usage.markReached(rule.row());
+                return rule;
+            }
+        }
+        if (first != null) {
+            usage.markReached(first.row());
+        }
+        return first;
+    }
+
+    /** 算出の行にその呼び出しのキーを当てて、規則を組み立てる。当たる行が無ければ null */
+    private Rule derive(FactoryCalls.Key key) {
+        List<Rule> rows = computedByFactory.get(key.typeAndName());
+        if (rows == null) {
+            return null;
+        }
+        for (Rule row : rows) {
+            String value = valueFor(row, key);
+            if (value == null) {
+                continue;
+            }
+            return derivedRules.computeIfAbsent(row.row() + "\u0000" + key.kind() + key.key(),
+                    k -> derive(row, key, value));
+        }
         return null;
+    }
+
+    /** その算出の行の印に入れる値。行がそのキーを受けないなら null */
+    private static String valueFor(Rule row, FactoryCalls.Key key) {
+        if (row.keyKind() != key.kind()) {
+            return null;
+        }
+        if (row.keyKind() != Origin.CONST) {
+            return key.key();
+        }
+        // 列挙定数は「型FQN.定数名」。行に書いた列挙型の定数だけを受け、印には定数名を入れる
+        String prefix = row.key().substring(0, row.key().length() - WILDCARD.length());
+        String name = key.key().startsWith(prefix) ? key.key().substring(prefix.length()) : "";
+        return (name.isEmpty() || name.indexOf('.') >= 0) ? null : name;
+    }
+
+    private Rule derive(Rule row, FactoryCalls.Key key, String value) {
+        List<String> candidates = new ArrayList<>(row.candidates().length);
+        List<String> shown = new ArrayList<>(row.candidates().length);
+        for (String template : row.candidates()) {
+            Matcher m = PLACEHOLDER.matcher(template);
+            StringBuilder sb = new StringBuilder();
+            while (m.find()) {
+                m.appendReplacement(sb, Matcher.quoteReplacement(expand(m.group(1), row.keyKind(), value)));
+            }
+            m.appendTail(sb);
+            String name = sb.toString();
+            shown.add(name);
+            // 型名の形をしていないもの（キーに記号が入っていた）は候補にしない。当てずっぽうの名前で引かない
+            if (isTypeName(name)) {
+                candidates.add((typeNames == null) ? name : typeNames.toFqn(name));
+            }
+        }
+        String left = leftSideOf(key.typeAndName(), key.key(), key.kind());
+        String derived = left.substring(left.indexOf('(') + 1, left.length() - 1) + " => " + String.join(", ", shown);
+        return new Rule(row.declaredType(), row.methodName(), key.key(), key.kind(),
+                candidates.toArray(new String[0]), row.text(), row.row(), derived);
+    }
+
+    /** 組み立てた型のどれかが解析対象にあるか（道具が無ければ、あるものとして扱う） */
+    private boolean anyCandidateKnown(Rule rule) {
+        if (typeNames == null) {
+            return rule.candidates().length > 0;
+        }
+        for (String candidate : rule.candidates()) {
+            if (typeNames.known(candidate)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -348,9 +590,11 @@ public final class TypeRules {
 
     /** 修飾名（{@code jp.co.app.Kind.USER}）の形か。列挙定数のキーと、ただの書き間違いを分ける */
     private static boolean isQualifiedName(String s) {
-        if (s.indexOf('.') < 0) {
-            return false;
-        }
+        return s.indexOf('.') >= 0 && isTypeName(s);
+    }
+
+    /** 型名（単純名か修飾名）の形か */
+    private static boolean isTypeName(String s) {
         for (String part : s.split("\\.", -1)) {
             if (part.isEmpty() || !Character.isJavaIdentifierStart(part.charAt(0))) {
                 return false;

@@ -4,7 +4,6 @@ package jche.config;
 import java.util.ArrayList;
 import java.util.List;
 
-import jche.extension.RuleProvider;
 import jche.extension.TypeCandidateProvider;
 import jche.util.Log;
 import jche.util.Messages;
@@ -47,16 +46,11 @@ public final class Plugins {
         return out;
     }
 
-    /**
-     * 拡張に設定を渡す。どのインターフェースも同じ形の {@code init(Properties, Path)} を
-     * 持つが、共通の親を作ると拡張ポイントが1つに見えてしまうため、ここで振り分ける。
-     */
+    /** 拡張に設定を渡す */
     private static void init(Object plugin, Config config) {
         try {
             if (plugin instanceof TypeCandidateProvider provider) {
                 provider.init(config.raw, config.configDir);
-            } else if (plugin instanceof RuleProvider rules) {
-                rules.init(config.raw, config.configDir);
             }
         } catch (RuntimeException e) {
             // 初期化に失敗した拡張は「設定が効いていない状態」で動くので、必ず知らせる

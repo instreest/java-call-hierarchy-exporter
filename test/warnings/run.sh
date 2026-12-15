@@ -838,10 +838,11 @@ check_invariant okbool
 [ "$STATUS" -eq 0 ] && [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
     && ok "okbool: 大文字小文字の違いと空欄は受け付ける" || ng "okbool: 終了コード $STATUS か warnings.txt がある"
 
-#    9-5. 廃止した plugin.folders（利用者が書いた拡張の置き場所）。値があれば、拡張を指定した設定でも専用の文言で
+#    9-5. 廃止した plugin.folders（利用者が書いた拡張の置き場所）と call.rules.providers（規則の行を返す拡張）。値があれば、拡張を指定した設定でも専用の文言で
 #         警告し、置いてある .java / .class は動かさない（思ってもみないコードを解析の環境で動かさない）。
 #         空欄の行は以前のひな形の写しに残っているだけなので、何も言わない
 make_project pluginfolders "plugin.folders=plugins
+call.rules.providers=demo.Planted
 resolver.candidate.providers=demo.Planted"
 mkdir -p work/pluginfolders/plugins/demo
 cat > work/pluginfolders/plugins/demo/Planted.java <<EOF
@@ -860,14 +861,16 @@ analyze pluginfolders
 check_invariant pluginfolders
 [ "$STATUS" -eq 0 ] && ok "pluginfolders: 廃止した項目があっても解析は続ける" || ng "pluginfolders: 終了コード $STATUS"
 expect_in_warnings pluginfolders "plugin.folders in the config file is no longer read"
+expect_in_warnings pluginfolders "call.rules.providers in the config file is no longer read"
 expect_in_warnings pluginfolders "Loading the extension failed: demo.Planted"
 [ ! -e work/pluginfolders/planted-ran ] && ok "pluginfolders: plugin.folders に置いた .java / .class は動かない" \
     || ng "pluginfolders: plugin.folders に置いたクラスが動いた"
-make_project pluginfolders_blank "plugin.folders="
+make_project pluginfolders_blank "plugin.folders=
+call.rules.providers="
 analyze pluginfolders_blank
 check_invariant pluginfolders_blank
 [ "$STATUS" -eq 0 ] && [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
-    && ok "pluginfolders_blank: 空欄の plugin.folders は警告しない" \
+    && ok "pluginfolders_blank: 空欄の plugin.folders・call.rules.providers は警告しない" \
     || ng "pluginfolders_blank: 終了コード $STATUS か warnings.txt がある"
 
 if [ "$fail" -eq 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

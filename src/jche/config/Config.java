@@ -149,8 +149,6 @@ public final class Config {
     public final List<String> candidateProviderClasses;
     /** ライブラリ呼び出し規則のファイル（call.rules.files。設定ファイルのフォルダからの相対） */
     public final List<Path> ruleFiles;
-    /** 規則を返す拡張のクラス（call.rules.providers） */
-    public final List<String> ruleProviderClasses;
     /** 同梱のライブラリ呼び出し規則を使うか（call.rules.builtin。既定 true） */
     public final boolean builtinRules;
 
@@ -337,7 +335,6 @@ public final class Config {
         // 拡張は設定ファイルのひな形には載せていない。使う場合はこのキーを足せば読み込まれる
         this.candidateProviderClasses = splitList(p.getProperty("resolver.candidate.providers", ""));
         this.ruleFiles = ruleFilesOf(p);
-        this.ruleProviderClasses = splitList(p.getProperty("call.rules.providers", ""));
         this.builtinRules = boolOf(p, "call.rules.builtin", true);
         this.raw = p;
 
@@ -488,7 +485,7 @@ public final class Config {
             "library.repositories", "source.encoding", "source.level",
             "entry.packages", "exclude.packages", "max.depth", "max.rows", "expand.max.candidates",
             "resolver.candidate.providers",
-            "call.rules.files", "call.rules.providers", "call.rules.builtin",
+            "call.rules.files", "call.rules.builtin",
             "plugin.mapping.files", "plugin.mapping.label", "plugin.mapping.applies.to.static.bound",
             "cache.enabled", "cache.folder", "dataflow.enabled", "dataflow.max.depth",
             "spring.di.enabled", "spring.di.bean.annotations", "branch.pruning.enabled", "conditions.target",
@@ -496,35 +493,46 @@ public final class Config {
             "output.folder", "output.encoding", "message.language");
 
     /**
-     * 廃止した項目。利用者が書いた拡張（{@code .java} / {@code .class} / {@code .jar}）の置き場所だった。
+     * 廃止した項目に値のある行が残っていたときの警告の文言。廃止した項目でなければ null。
+     *
+     * <p>どちらも利用者が書いた拡張（{@code .java} / {@code .class} / {@code .jar}）を読み込むための項目だった。
      * フォルダに紛れ込んだ思ってもみないコードが解析の環境で動かないように、読み込む仕組みごと止めた。
-     * 値のある行が残っていたら、拡張が効いていないことを専用の文言で知らせる（{@link #unknownKeyWarnings}。
+     * 値のある行が残っていたら、効いていないことを専用の文言で知らせる（{@link #unknownKeyWarnings}。
      * 黙って読み飛ばすと、拡張で絞っていた呼び出しが CHA の候補に戻ったことに気づけない）。
-     * 経緯は docs/plugin-folders-removal-qa.md
+     * {@code plugin.folders} は拡張の置き場所（経緯は docs/plugin-folders-removal-qa.md）、
+     * {@code call.rules.providers} はライブラリ呼び出し規則の行を返す拡張のクラス名（同梱の実装が無く、
+     * 置き場所を廃止したあとは読み込めるクラスが無かった。経緯は docs/computed-call-rules-qa.md）
      */
-    private static final String REMOVED_PLUGIN_FOLDERS = "plugin.folders";
+    private static String removedKeyWarning(String key) {
+        return switch (key) {
+            case "plugin.folders" -> Messages.get("config.pluginFolders.removed");
+            case "call.rules.providers" -> Messages.get("config.callRulesProviders.removed");
+            default -> null;
+        };
+    }
 
     /**
      * 設定ファイルにあるのに、このツールが読まない項目（{@link #KNOWN_KEYS} に無い名前）の警告の文言。
      * {@code exclude.package=} のような書き間違いは、黙って読み飛ばすと「除外したつもりで全件」のまま動き、
      * 出力を見るまで気づけない。エラーにはしない（拡張が {@code init} で自前の項目を読めるため）。
      *
-     * <p>拡張（{@code resolver.candidate.providers} / {@code call.rules.providers}）を指定した設定では、
+     * <p>拡張（{@code resolver.candidate.providers}）を指定した設定では、
      * 知らない名前は拡張の項目かもしれないので、既知の項目に似ている名前（書き間違いの見込みが高い）だけを警告する。
      * 拡張の項目のたびに warnings.txt ができると、「ファイルがある＝想定と違う状態」の約束が崩れる。
      * 出すのは {@link #patternWarnings} と同じく {@link jche.Exporter}（設定を読む時点では run.log がまだ無い）
      */
     public List<String> unknownKeyWarnings() {
-        boolean extensions = !candidateProviderClasses.isEmpty() || !ruleProviderClasses.isEmpty();
+        boolean extensions = !candidateProviderClasses.isEmpty();
         List<String> out = new ArrayList<>();
         for (String key : new TreeSet<>(raw.stringPropertyNames())) {
             if (KNOWN_KEYS.contains(key)) {
                 continue;
             }
-            if (REMOVED_PLUGIN_FOLDERS.equals(key)) {
+            String removed = removedKeyWarning(key);
+            if (removed != null) {
                 // 値が空の行は以前のひな形の写しに残っているだけなので、何も言わない
                 if (!raw.getProperty(key, "").isBlank()) {
-                    out.add(Messages.get("config.pluginFolders.removed"));
+                    out.add(removed);
                 }
                 continue;
             }

@@ -195,9 +195,53 @@ at jp.co.xxx.dao.UserDaoImpl.find(UserDaoImpl.java:6),UserDaoImpl.load,RESOLVED:
 
 キーは**呼び出し箇所に書かれている値**から引くので、ファクトリの中でクラス名を組み立てていても
 （`"jp.co.app.impl." + capitalize(key) + "Service"`）、解析器がその文字列演算を再現する必要はありません。
-キーが多すぎて表に並べたくない場合も、いまは行をツールの外で生成して置きます
-（算出規則を Java で書く自前の拡張は読み込めなくなりました。
-[instance-analysis-plugin.md の 3b](instance-analysis-plugin.md#3b-キーが多すぎて並べたくないとき)）。
+キーが多すぎて表に並べたくない場合は、次の「算出の行」で規則そのものを書けます。
+
+### キーから型名を組み立てる（算出の行）
+
+ファクトリがキーからクラス名を組み立てているなら、キーを 1 つずつ並べる代わりに、**キーを `*` で受けて
+右辺の印に入れる行**を書けます。
+
+```
+jp.co.app.ServiceFactory#get("*")           => jp.co.app.impl.{Key}Service        … 文字列のキー
+jp.co.app.DaoFactory#get(jp.co.app.Kind.*)  => jp.co.app.dao.{KeyCamel}DaoImpl    … その列挙型の定数
+jp.co.app.DaoBase#getDao(*.class)           => {package}.impl.{SimpleName}Impl    … Class リテラル
+```
+
+```java
+Service s = ServiceFactory.get("user");    // => jp.co.app.impl.UserService
+Dao d = DaoFactory.get(Kind.ORDER_ITEM);   // => jp.co.app.dao.OrderItemDaoImpl
+Dao u = DaoBase.getDao(UserDao.class);     // => jp.co.app.dao.impl.UserDaoImpl（UserDao が jp.co.app.dao にあるとき）
+```
+
+右辺に書ける印は次のものだけです。式や正規表現は書けません。
+
+| キーの種類 | 印 | 入るもの | `user_dao` の例 | `USER` の例 |
+|---|---|---|---|---|
+| 文字列・列挙定数 | `{key}` | 書いたまま | `user_dao` | `USER` |
+| | `{Key}` | 先頭の 1 文字だけ大文字（残りはそのまま） | `User_dao` | `USER` |
+| | `{KEY}` | 全部大文字 | `USER_DAO` | `USER` |
+| | `{KeyCamel}` | 語ごとに先頭を大文字・残りを小文字にしてつなぐ | `UserDao` | `User` |
+| | `{keyCamel}` | 同じ。ただし最初の語は全部小文字 | `userDao` | `user` |
+| `Class` リテラル | `{type}` | 型の FQN | `jp.co.app.dao.UserDao` | |
+| | `{package}` | FQN の最後の `.` より前 | `jp.co.app.dao` | |
+| | `{SimpleName}` | FQN の最後の `.` より後 | `UserDao` | |
+
+| 決まりごと | 内容 |
+|---|---|
+| 列挙定数 | 印に入るのは**定数名**（`Kind.ORDER_ITEM` なら `ORDER_ITEM`）。左辺に書いた列挙型の定数だけを受けます |
+| 語の区切り | `{KeyCamel}` / `{keyCamel}` は `_`・`-`・`.`・空白で語に分けます。区切りの無いキー（`userDao`）は 1 語として扱うので（`Userdao` になる）、その形には `{Key}` を使います |
+| キーを明示した行との関係 | `#get("USER")` のようにキーを書いた行があれば、**そちらが先に当たります**（書いた順に関わらず）。規則どおりでないキーだけを個別に書けます |
+| 多引数のファクトリ | 実引数を先頭から見て、**組み立てた型が解析対象にある最初のキー**を使います |
+| 組み立てた型が無いとき | 解析対象に無い・その呼び出しの本体を持たない型になったキーは、候補を落として CHA に戻します（呼び出しは漏れません）。どのキーが外れたかは実行ログに「キー => 組み立てた型」で挙がります |
+| 型名にならないとき | キーに記号が入っていて型名の形にならないもの（`"a/b"`）は候補にしません |
+| 印を書けるのは算出の行だけ | キーを明示した行や `宣言型 => 具象型` の行に `{...}` を書くと、読めない行として警告に出ます。知らない印も同じです |
+| `"*"` というキーそのもの | 書けません（`#get("*")` は算出の行として読みます） |
+| 右辺の型名 | 単純名でも書けます（`{KeyCamel}Impl`）。組み立てた名前が解析対象で 1 件に定まるときだけ使います |
+| 印の無い右辺 | `#get("*") => jp.co.app.OnlyImpl` は「このファクトリはキーに関わらずこの型」になります |
+
+ファクトリごとに規則が違うなら、ファクトリごとに行を書きます。別の表を引いて決まる・キーによって規則が変わる、
+といった形は書けないので、その分はキーを明示した行を並べます。
 
 ## 自前のフレームワーク分を足す
 
@@ -219,12 +263,12 @@ jp.co.xxx.dao.UserDao => jp.co.xxx.dao.UserDaoImpl
 
 - パスは設定ファイルのフォルダからの相対。複数ならカンマ区切り
 - 読み込んだ行数は実行ログに出ます。形が違う行は警告に出して読み飛ばします
-- `call.rules.builtin=false` にすると同梱の表を使わず、自前の表と拡張だけになります
+- `call.rules.builtin=false` にすると同梱の表を使わず、自前の表だけになります
 
-表では書けない条件（設定ファイルから機械的に作る、型の一覧を見て決める等）を Java で返す自前の拡張
-（`jche.extension.RuleProvider` を `plugin.folders` に置く）は、**読み込めなくなりました**。思ってもみないコードが
-解析を動かす環境で動かないようにするためです（[plugin-folders-removal-qa.md](plugin-folders-removal-qa.md)）。
-行をツールの外で生成して `call.rules.files` のファイルに置いてください。
+規則の行を Java で返す自前の拡張（`call.rules.providers` に書く `jche.extension.RuleProvider`）は**廃止しました**。
+思ってもみないコードが解析を動かす環境で動かないようにするためです。設定ファイルに値のある `call.rules.providers` が
+残っていると警告が出ます。設定ファイルなどから機械的に作る行は、ツールの外で生成して `call.rules.files` のファイルに
+置いてください。
 
 `test/regression/whole/call-rules.txt` に、`test/demo` の自前フレームワーク分（`Dispatcher#submit` と
 `@Endpoint`）を足した例があります。
@@ -321,9 +365,11 @@ void helper(String k) { Factory.get(k).find(); }     // ← run から辿った�
 | `※ 呼び出し先には一致したが…繋げなかった行` | 呼び出し先は見つかったが、**渡した値の具象型が決まらなかった**（種類 A） | 表は合っています。[追える条件](#追える条件)のどれにも当てはまらない渡し方をしている箇所です |
 | `※ 左辺の型には一致したが…採用できなかった行` | 左辺は見つかったが、**右辺の型にその呼び出しの本体が無かった**（種類 C） | 右辺の FQN の綴りと、その型（か親）がそのメソッドを持つか |
 
-- 出すのは**自前の表（`call.rules.files` と `call.rules.providers`）の行だけ**です。同梱の表は
+- 出すのは**自前の表（`call.rules.files`）の行だけ**です。同梱の表は
   「そのプロジェクトで使っていない機能の行」が当たらないのが普通なので、効いた行数だけを数えます
   （同梱の表の検査は `bash test/rules/run.sh`）
+- 算出の行は、行そのものとは別に、**組み立てた型を採用できなかったキー**を「キー => 組み立てた型」で挙げます
+  （行は他のキーで効いていることがあるため。1 行につき 20 件まで）
 - 自前の表を 1 行も書いていなければ、この知らせは出ません
 - 解析サーバー（`--server`）では出しません。グラフ全体を辿らないので「一度も当たらなかった」と
   言い切れないためです
