@@ -28,7 +28,7 @@ public final class FileAnalysis {
      * エラーは依存 jar の不足で、AST は最後まで組み上がっていて<b>呼び出しは全部拾えている</b>。
      * 一方、構文エラーが出たファイルは<b>本体を読めていない</b>ので、そこに書かれた呼び出しは
      * まるごと出力に出ない。後者だけは利用者に伝えないと、影響調査の結果が静かに欠ける
-     * （docs/syntax-error-report-qa.md）。
+     * （経緯は docs/syntax-error-report-qa.md）。
      */
     public int syntaxErrors;
     /**
@@ -68,7 +68,7 @@ public final class FileAnalysis {
      * {@code jche.analysis.TypeContextTracker#recordDeclarations} が決める）。行にはせず、
      * 書き手が {@link #constants} の指紋と合わせて 1 つの指紋（自分の宣言の指紋。I 行の最後の列）にする。
      * 差分更新は、中身の変わっていないファイルを解析し直したとき、この指紋が前回と違えば宣言する型を
-     * 「変わった型」にする（docs/cache-unification-qa.md の Q83）
+     * 「変わった型」にする（経緯は docs/cache-unification-qa.md の Q83）
      */
     public final List<String> declarationKeys = new ArrayList<>();
     /**

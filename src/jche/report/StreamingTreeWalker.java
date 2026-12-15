@@ -35,6 +35,9 @@ import jche.util.Warnings;
 /**
  * フェーズ3: 呼び出し階層を深さ優先で辿りながら、CSVを1行ずつ書き出す。
  *
+ * <p>出力の列と語彙の正本は README の「出力のリファレンス」と docs/glossary.md
+ * （ここのコメントの「経緯は docs/…-qa.md」は、なぜその出し方にしたかの記録）。
+ *
  * ヒープに載るのは「現在の経路（深さぶんの {@link PathFrame}）」だけ。
  * ツリー全体をオブジェクトで組み立てないため、探索が広くても
  * メモリ使用量は深さに比例した一定量にとどまる。
@@ -47,7 +50,7 @@ import jche.util.Warnings;
  *       同じ上限を掛ける（{@code silentRun}）。そうしないと、行を出さない部分木（フィールド初期化子の
  *       {@code new} だけでつながるコンストラクタの連鎖など）が経路の数だけ辿られ、行数の上限に当たらないまま
  *       終わらなくなる。行を書くたびに数え直すので、行を書き進めている探索は行数の上限までしか止まらない
- *       （docs/output-walk-limit-qa.md）</li>
+ *       （経緯は docs/output-walk-limit-qa.md）</li>
  *   <li>expand.max.candidates … 候補が複数のままの呼び出しを、候補ごとに先へ降りる件数の上限。
  *       超えた呼び出しは候補を行に並べるだけで降りず、探索の後に warnings.txt へ載せる</li>
  *   <li>循環検出 … 「現在の経路（rootからそのノードまでの祖先）」に同じメソッドが
@@ -77,7 +80,7 @@ public final class StreamingTreeWalker {
      * 注記のタグ。
      *
      * 注記は英語の説明文で、先頭に大文字のタグを置いて grep で拾えるようにしている。
-     * <b>CSV の中身は表示言語に関わらず英語で固定</b>である（{@code docs/nls-qa.md} の Q6）。
+     * <b>CSV の中身は表示言語に関わらず英語で固定</b>である（経緯は {@code docs/nls-qa.md} の Q6）。
      * 期待値との比較・Excel のフィルタ・他のツールへの受け渡しに使われるもので、
      * 読み手の言語で変わってはいけない。
      * {@code [UNEXPANDED:*]} は「ここから先へ降りなかった」ことを表し、
@@ -517,7 +520,7 @@ public final class StreamingTreeWalker {
                         // 引数で渡した先（runIt(Runnable r) の r.run()）のように別のメソッドの段から
                         // 降りるときは渡さない。捕捉した値はラムダを作った時点で決まる
                         // （JLS 15.27.4）ので、実行した側の引数を当てると別の値を指してしまう
-                        // （docs/lambda-expansion-qa.md の Q10）
+                        // （経緯は docs/lambda-expansion-qa.md の Q10）
                         capturedTypesFor(depth, target));
                 path[depth + 1].mainSeen = path[depth].mainSeen || scope.isMain(target);
 
@@ -538,7 +541,7 @@ public final class StreamingTreeWalker {
             }
 
             // 呼び出し先が jar の中でも、規則で「渡した値を呼び戻す」と分かるものは
-            // その先へ繋ぐ（Thread#start → Runnable#run 等。docs/library-call-rules-qa.md）。
+            // その先へ繋ぐ（Thread#start → Runnable#run 等。経緯は docs/library-call-rules-qa.md）。
             // 呼び出し先自身の行はそのまま残し、その次に呼び戻される側を並べる
             if (unreachable == null) {
                 descendCallbacks(depth, e, declaredCallee, collapsed);
@@ -817,7 +820,7 @@ public final class StreamingTreeWalker {
      *   <li>それ以外で引数の数が違う（可変長引数が絡むなど）… -1</li>
      * </ul>
      * 参照先の最後の引数が配列なら、可変長引数にまとめられているかもしれず、数からは揃え方を決められない
-     * ので -1 にする（docs/value-safety-qa.md の Q21）
+     * ので -1 にする（経緯は docs/value-safety-qa.md の Q21）
      */
     private int argumentShift(int declaredCallee, int target, Resolution res) {
         if (target == declaredCallee || declaredCallee < 0) {
@@ -863,7 +866,7 @@ public final class StreamingTreeWalker {
             // レシーバの値が無いのは、this への呼び出し（m() / this.m()）だけではない。拡張 for の変数・
             // パターンの変数・配列の要素・条件式など、値を追えなかったレシーバも無しになる。
             // それを this とみなすと、別のインスタンスに今のオブジェクトのコンストラクタ実引数を当てて、
-            // 誤った具象型に確定する（docs/value-safety-qa.md の Q19）。レシーバが this と分かる呼び出しで、
+            // 誤った具象型に確定する（経緯は docs/value-safety-qa.md の Q19）。レシーバが this と分かる呼び出しで、
             // 同じ型のメソッドを呼んでいる間だけ引き継ぐ
             return (graph.recvKindOf(edgeIndex) == RecvKind.THIS && targetType.equals(path[depth].ctorOwner))
                     ? path[depth].ctorArgs : null;
@@ -951,7 +954,7 @@ public final class StreamingTreeWalker {
      * 固定列なので、Excel のフィルタで確度・手法ごとに行を選べる。
      *
      * 判定は {@link #noteFor} と同じ {@link Outcome} から出す（別々に判定していたころは、片方だけを直すと
-     * 同じ行の列と注記が食い違った。docs/call-hierarchy-columns-qa.md の Q3）。
+     * 同じ行の列と注記が食い違った。経緯は docs/call-hierarchy-columns-qa.md の Q3）。
      */
     private String resolvedBy(int declaredCallee, Resolution res) {
         return switch (outcomeOf(declaredCallee, res)) {

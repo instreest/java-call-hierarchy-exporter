@@ -29,7 +29,7 @@ import jche.config.ProjectLayout;
  * （{@link CacheUpdater#reanalyzeDependents}）。新しい型による名前の隠蔽（JLS 6.4.1）は、その型ができたパッケージ
  * （自分のパッケージ・オンデマンド import のパッケージ）で当てる（{@link StaleRule#NEW_TYPE_HIDES_NAMES}）。名前を切って照合する規則は、
  * 何を区切りにするか・何を拾うかの入れ忘れがそのまま静かな取りこぼしになったので、やめた
- * （docs/cache-unification-qa.md の Q131）。
+ * （経緯は docs/cache-unification-qa.md の Q131）。
  *
  * <p>{@link CacheUpdater} がパス1〜4 で順に育てる（{@link #register}・{@link #endOfOldCache}・{@link #endOfSources}）。
  * 判定の結果は、当たった規則（{@link StaleRule}。規則・理由・確かめている検査の表）で返す。集計の内訳
@@ -84,7 +84,7 @@ final class StaleTypes {
      * パッケージとその頭の部分（{@link Changes#libraryPrefixes}）も、できた・無くなったかもしれないものとして扱う。
      * パッケージがあるかどうかで、JDT が解決できなかった名前（{@code org.missing.pkg.Type}）をどこまでパッケージ
      * として読むか（エラーと、回復した型の名前 {@code org.missing}・{@code org.missing.pkg}）が変わる
-     * （docs/cache-unification-qa.md の Q80）
+     * （経緯は docs/cache-unification-qa.md の Q80）
      */
         final Set<String> packagesBefore = new HashSet<>();
         final Set<String> packagesNow = new HashSet<>();
@@ -278,7 +278,7 @@ final class StaleTypes {
     /**
      * 名前の頭の部分（{@code a.b.C} の {@code a}・{@code a.b}。名前そのものは除く）のどれかが変わった型か。
      * パッケージ {@code a.b} と同じ名前の型 {@code a.b}（パッケージ {@code a} のクラス {@code b}）を足す・消すと、
-     * {@code a.b.C} と書いたファイルの解決が変わる（JLS 6.5.2・7.1。docs/cache-unification-qa.md の Q87）。
+     * {@code a.b.C} と書いたファイルの解決が変わる（JLS 6.5.2・7.1。経緯は docs/cache-unification-qa.md の Q87）。
      * 入れ子の型（{@code p.Outer.Inner} と変わった {@code p.Outer}）も当たる。入れ子の型はたいてい外側の型と
      * 一緒に変わった型になっている（同じファイル）ので、これで増えるのは外側の型だけが部分型の索引で変わった型に
      * なったときだけである（多すぎても解析し直すファイルが増えるだけ）。
@@ -315,7 +315,7 @@ final class StaleTypes {
      *       載るので、名前そのものではなく頭の部分で当てる）</li>
      *   <li>自分のパッケージがそこにある（同じパッケージを jar とソースに分けて置く・無名パッケージ。自分のパッケージが
      *       分からなければあるとみなす）。I 行に何かあれば当たる。そのパッケージの型が同じパッケージの型として、
-     *       オンデマンド import・{@code java.lang} の型（JLS 6.4.1。docs/cache-unification-qa.md の Q54）だけでなく、
+     *       オンデマンド import・{@code java.lang} の型（JLS 6.4.1。経緯は docs/cache-unification-qa.md の Q54）だけでなく、
      *       完全修飾名の頭の区切り（{@code a.b.C} の {@code a}。JLS 6.5.2 で型が先に選ばれる）も隠しうる</li>
      * </ul>
      *
@@ -492,7 +492,7 @@ final class StaleTypes {
      * パッケージ（とその頭の部分）があるか。パッケージ {@code a} のトップレベルの型 {@code b} は、パッケージ
      * {@code a.b} と衝突する（JLS 7.1。JDT は型のファイルに「collides with a package」のエラーを出す）。JDT がパッケージが
      * あるかをソースフォルダのフォルダと jar から決めるので、このエラーは型のファイルをどのバッチで解析しても同じで、
-     * 型のファイルを解析し直せば全件解析と同じになる（docs/cache-unification-qa.md の Q87 の逆向き）。
+     * 型のファイルを解析し直せば全件解析と同じになる（経緯は docs/cache-unification-qa.md の Q87 の逆向き）。
      * どの型が衝突するかは見ず、親のパッケージのファイルをすべて解析し直す（多すぎても解析し直すファイルが増えるだけ）。
      * 無名パッケージ（{@code ownPackage} が空文字）は見ない。JDT は無名パッケージの型とトップレベルのパッケージの衝突を
      * 報告しない
@@ -520,7 +520,7 @@ final class StaleTypes {
      *
      * <p>自分のパッケージに変わった jar の型があれば（同じパッケージを jar とソースに分けて置く）、jar の型も
      * 同じパッケージの型として、オンデマンド import と {@code java.lang} の型を隠しうる（JLS 6.4.1）。jar のどの
-     * 型が増えたかは分からないので、I 行に何かあれば触れているとみなす（docs/cache-unification-qa.md の Q54）
+     * 型が増えたかは分からないので、I 行に何かあれば触れているとみなす（経緯は docs/cache-unification-qa.md の Q54）
      *
      * <p>I 行の型の名前の頭の部分が変わった型なら（パッケージ {@code a.b} と同じ名前の型 {@code a.b} を足した）、
      * {@code a.b.C} の解決が変わるので触れているとみなす（{@link StaleRule#UNDER_CHANGED_TYPE}）

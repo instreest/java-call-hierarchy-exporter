@@ -68,6 +68,8 @@ import jche.cache.ValueNode;
 /**
  * ASTを走査して、キャッシュに書く事実（型階層・宣言・呼び出し・フィールド・return・
  * ラムダ・証拠）を {@link FileAnalysis} に集める。
+ * 行の形の正本は {@link jche.cache.CacheFormat}、何を JDT に任せ何を事実として残すかは
+ * docs/resolution-selection-design.md の 3 節（ここのコメントの「経緯は docs/…-qa.md」は、なぜそうしたかの記録）。
  *
  * <h2>呼び出し元の追跡</h2>
  * 「現在囲まれているメソッド」はスタックで保持する。
@@ -79,7 +81,7 @@ import jche.cache.ValueNode;
  *
  * ラムダ式は MethodDeclaration ではないが、本体を持つ合成メソッド
  * （{@code lambda$囲みメソッド名$通し番号}）を作ってスタックに積むので、
- * その中の呼び出しはその合成メソッドへ帰属する（docs/lambda-expansion-qa.md）。
+ * その中の呼び出しはその合成メソッドへ帰属する（経緯は docs/lambda-expansion-qa.md）。
  *
  * <h2>役割分担</h2>
  * <ul>
@@ -563,7 +565,7 @@ final class FactVisitor extends ASTVisitor {
      * 上書きの関係に無い2つの親から同じメソッドを継承した形
      * （{@code interface C extends A, B {}} で A・B とも {@code void go()}。JLS 9.8）も、
      * ラムダは両方を実装するので含める。判定は {@link OverrideFacts#functionalKeysOf} に任せる
-     * （docs/lambda-expansion-qa.md の Q11・Q15）。
+     * （経緯は docs/lambda-expansion-qa.md の Q11・Q15）。
      */
     private void recordFunctionalImpl(ITypeBinding fnType, ASTNode node, String kind) {
         if (fnType == null) {
@@ -574,7 +576,7 @@ final class FactVisitor extends ASTVisitor {
             return;
         }
         // 目標の型は式の型として I 行に載る（preVisit2）。その親が変わったときは、差分更新が部分型の側で拾う
-        // （docs/cache-unification-qa.md の Q45・Q77）
+        // （経緯は docs/cache-unification-qa.md の Q45・Q77）
         List<String> keys = overrideFacts.functionalKeysOf(fnType, sam);
         if (keys.isEmpty()) {
             return;
@@ -805,7 +807,7 @@ final class FactVisitor extends ASTVisitor {
     // 呼び出し先は ImplicitCalls が JLS の変換どおりの静的な型から引く。見つからないとき
     // （型の解決に失敗した等）は何も記録しない。ソースに対応する式が無い呼び出しを
     // 「未解決」と報告しても利用者が調べようがないため（暗黙の super() と同じ。
-    // docs/jls-conformance-qa.md の Q11）
+    // 経緯は docs/jls-conformance-qa.md の Q11）
     // ================================================================
 
     /**
@@ -1067,7 +1069,7 @@ final class FactVisitor extends ASTVisitor {
      * （{@code a.getB().x()} の B、{@code for (x : a.getRepo())} の Repo、{@code throw d.make()} の型、switch の
      * セレクタの列挙型）のメンバーと親にも依存する。以前は場面ごと（呼び出しの受け手と実引数・修飾された名前の左側・
      * 拡張 for 文・switch・throw・アノテーション・型の名前の節）に拾っていたが、拾い漏らしが見つかるたびに場面を
-     * 足すことになったので、「すべての式と型の節」の 1 つの決まりにした（docs/cache-unification-qa.md の Q78）。
+     * 足すことになったので、「すべての式と型の節」の 1 つの決まりにした（経緯は docs/cache-unification-qa.md の Q78）。
      * 親型の変化は、型を数えておけば差分更新が部分型の側で拾う（{@link CacheUpdater} の「親型の連鎖」）。
      * 呼び出しの節では、選ばれなかった候補のシグネチャ（引数・戻り値・throws）の型も数える（{@link #noteCandidates(ASTNode)}）。
      * 型を数えると、その型引数（内部クラスは囲む型の型引数も）と、名前にした型の頭（親型の型引数・型引数の上限・

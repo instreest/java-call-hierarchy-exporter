@@ -15,7 +15,7 @@ package jche.cache;
  * @param kind      そのノードの種別（{@link Origin} の種別の文字）。追跡できなければ {@link Origin#UNKNOWN}。
  *                  node の N 行と同じ値を、値を読まない指定（N 行を読まない）の読み手のためにこの行にも持つ。
  *                  値を読まない指定でも「引数（{@link Origin#PARAM}）を入れる書き込みか」だけは要るため
- *                  （DI の注入点の判定。jche.graph.FieldFacts の ownValued、docs/spring-di-qa.md の Q15）
+ *                  （DI の注入点の判定。jche.graph.FieldFacts の ownValued、経緯は docs/spring-di-qa.md の Q15）
  */
 public record FieldAssignFact(String typeFqn, String fieldName, String site, int node, char kind) {
 

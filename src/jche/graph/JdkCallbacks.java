@@ -13,7 +13,7 @@ import java.util.List;
  * 永久に当たらない。宣言元は test/rules/run.sh が実行中の JDK と照合する。
  *
  * 全部を網羅するのではなく、「呼び戻される」と言い切れて、実務で経路が切れて困るものに絞る。
- * 足りなければ行を足す（docs/library-call-rules-qa.md）。
+ * 足りなければ行を足す（経緯は docs/library-call-rules-qa.md）。
  */
 final class JdkCallbacks {
 

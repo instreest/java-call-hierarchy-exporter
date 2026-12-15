@@ -21,7 +21,7 @@ package jche.report;
  *
  * <p>注記（call-hierarchy 列の最後の要素）とは同じ判定から作るので、両者が食い違うことはない。
  * 列と完全に重複する裸の {@code [RESOLVED:*]} は注記に出さない
- * （{@code docs/call-hierarchy-columns-qa.md}）。
+ * （経緯は {@code docs/call-hierarchy-columns-qa.md}）。
  */
 final class ResolvedBy {
 

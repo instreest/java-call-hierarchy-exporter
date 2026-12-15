@@ -19,7 +19,7 @@ import jche.server.FieldAccesses.Access;
  *   深さ 2〜 そのメソッドの呼び出し元          （メソッドの木 {@link CallTree} と同じ行）
  * </pre>
  * 「このフィールドを変えたら、どこまで影響するか」を、メソッドの呼び出し元と同じ見た目で辿るためのもの
- * （{@code docs/field-callers-qa.md}）。
+ * （経緯は {@code docs/field-callers-qa.md}）。
  *
  * <h2>深さ 1 の行のまとめ方</h2>
  * 同じメソッドの中の参照は 1 行にまとめ、行番号は最初の参照、理由の列は読み書きの別を合わせたものにする

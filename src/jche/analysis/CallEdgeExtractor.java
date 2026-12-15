@@ -47,6 +47,10 @@ import jche.util.Messages;
 /**
  * ソースをASTパースし、宣言・呼び出し・フィールド・出所などの事実を抽出する。
  *
+ * <p>JDT に一緒に渡すファイルの組み方（バッチ）の規則の正本は docs/cache-design.md の
+ * 「JDT に一緒に渡すファイル（バッチ）」、何を JDT に任せ何を事実として残すかは docs/resolution-selection-design.md の 3 節
+ * （ここのコメントの「経緯は docs/…-qa.md」は、なぜそうしたかの記録）。
+ *
  * ワークスペースを使わない「スタンドアロンモード」で動かすため、
  * ASTParser.setEnvironment() にソースパスとクラスパスを明示的に渡す。
  *
@@ -106,7 +110,7 @@ public final class CallEdgeExtractor {
      * 添えると JDT が止まるので、この実行の残りでは添えないファイル（JDT に渡す絶対パス。{@link Batch#dropBrokenContext}）。
      * 型の宣言を数千段つないだファイル（生成コード）のように、JDT が最初のファイルを返す前の型の束縛で溢れるものは、
      * 添えるだけでバッチの全ファイルを失敗させる。添えるのをやめれば、そのファイル自身が 1 つだけの解析で失敗するだけで済む
-     * （docs/cache-unification-qa.md の Q141）
+     * （経緯は docs/cache-unification-qa.md の Q141）
      */
     private final Set<String> brokenContext = new HashSet<>();
 
@@ -281,7 +285,7 @@ public final class CallEdgeExtractor {
      * いない後ろのファイル</b>の型にも及び、JDT はそれを、どのファイルのコンパイルの中でもない状態で先に解決する。
      * 後ろのファイルのメソッドの引数に jar の型が参照している無いクラスが現れると、JDT は解決を打ち切ってそのメソッドを
      * 引数の無いまま残し、そのファイルの番で JDT の中の例外になった。注釈の型のメンバーの既定値を先に解決すると、その
-     * ファイルの番でもう一度解決され、同じエラーが 2 回数えられた（docs/cache-unification-qa.md の「後ろのファイルの型を
+     * ファイルの番でもう一度解決され、同じエラーが 2 回数えられた（経緯は docs/cache-unification-qa.md の「後ろのファイルの型を
      * 先に解決させない」）。そこで {@code acceptAST} では AST を預かるだけにし、解析するファイルの最後を受け取ったとき
      * （JDT が解析するファイルをすべて解決し終えたとき）に、預かった分の事実をまとめて集める（{@link Batch#parse}）。
      * 預かっても、JDT は同じバッチのバインディングの表から前のファイルの AST を最後まで辿れる形で持ち続けているので、
@@ -304,7 +308,7 @@ public final class CallEdgeExtractor {
      * ファイルも、同じ {@code createASTs} で読む。
      *
      * <p>スタックの溢れ（{@link StackOverflowError}。メソッド呼び出しを数千段つないだ式のように、JDT の再帰が
-     * 深くなりすぎるファイル）も、そのファイルの失敗として扱う（{@code docs/cache-unification-qa.md} の Q62）。
+     * 深くなりすぎるファイル）も、そのファイルの失敗として扱う（経緯は {@code docs/cache-unification-qa.md} の Q62）。
      * 溢れたスタックは例外が外へ抜けるあいだに戻るので、捕まえたあとは続けられる。JDT が明示的に投げる
      * {@link AssertionError}（レコードパターンのコード生成の {@code Unexpected operand at stack top} など。{@code -ea} に
      * 依らない）も同じくそのファイルの失敗にする（Q139）。捕まえるのは {@code RuntimeException}・{@code StackOverflowError}・
@@ -681,7 +685,7 @@ public final class CallEdgeExtractor {
          * ファイル（{@code reached}）の外にあれば、そこから届く名前の違うファイルで宣言した型のファイルのうち、今回
          * JDT に渡していないもの。名前でたどれない経路（jar のクラスのシグネチャがソースの型を指す）で JDT がソースの
          * 型を読んだとき、その型のパッケージの名前の違うファイルの型を見落とさないよう、添えて解析し直す
-         * （{@link #memberTypeFilesOf} と同じ扱い。docs/cache-unification-qa.md の Q142）
+         * （{@link #memberTypeFilesOf} と同じ扱い。経緯は docs/cache-unification-qa.md の Q142）
          */
         private List<SourceFile> contextMissing(FileAnalysis facts, Set<String> present, BitSet reached) {
             if (!withContext || project.context.isEmpty()) {
@@ -770,7 +774,7 @@ public final class CallEdgeExtractor {
                 // 受け手の失敗（書き手の誤りなど）もこのファイルの失敗として数える。
                 // ここで逃がすと一括パースごと止まり、pending から外したこのファイルは
                 // 解析し直しにも回らず、失敗とも数えられずに黙って消える。受け手の中で溢れた場合も同じ
-                // （docs/cache-unification-qa.md の Q69）。parse の catch に AssertionError を足した今、ここで
+                // （経緯は docs/cache-unification-qa.md の Q69）。parse の catch に AssertionError を足した今、ここで
                 // 捕まえないと、pending から外したファイルがそこに呑まれて黙って消える
                 sink.failed(file, explained(e));
             }
@@ -896,7 +900,7 @@ public final class CallEdgeExtractor {
      * フォルダでもないもの。JDT は {@code \} もパスの区切りとして読むので、Linux で名前に {@code \} を含むフォルダは
      * 見つからない）があると、どのファイルも解析せずに例外を投げる。ファイルに依らない失敗なので、空のファイルの一覧で
      * 確かめられる。差分更新はこれを見て、受け付けられなければ旧キャッシュを使わない
-     * （{@code CacheUpdater}。docs/cache-unification-qa.md の Q73）
+     * （{@code CacheUpdater}。経緯は docs/cache-unification-qa.md の Q73）
      */
     public String environmentProblem() {
         try {
@@ -974,14 +978,14 @@ public final class CallEdgeExtractor {
      * （{@code The type Dup is already defined}）などは、引数にソースファイルのパスを入れる。パスの中の名前は
      * フォルダとファイルの名前で、型の名前は同じエラーの別の引数に入る。型の名前・パッケージの名前の引数は点で
      * 区切るのでパスの区切りを含まない。演算子の引数（{@code /}）は識別子を含まないので、落としても何も失わない
-     * （docs/cache-unification-qa.md の Q64。I 行に書いていたときはチェックアウトの場所のフォルダ名がキャッシュに入る問題だった）
+     * （経緯は docs/cache-unification-qa.md の Q64。I 行に書いていたときはチェックアウトの場所のフォルダ名がキャッシュに入る問題だった）
      *
      * <p>拾った名前が、エラーの位置に書かれた名前（{@code written}）の頭の部分なら、書かれた名前全体に置き換える。
      * 依存 jar が無いとき、式の中の {@code org.missing.pkg.Type.run()} のエラーは、同じバッチで先に別のファイルが
      * 同じ名前を型の文脈で解決しようとしたかどうかで、{@code org.missing cannot be resolved} にも
      * {@code org.missing.pkg.Type cannot be resolved to a type} にもなる（JDT は回復のために作った型をバッチの中で
      * 使い回す）。どちらも書かれた名前 {@code org.missing.pkg.Type} にそろえ、キャッシュの事実がバッチの組み方に
-     * 依らないようにする（docs/cache-unification-qa.md の Q79）
+     * 依らないようにする（経緯は docs/cache-unification-qa.md の Q79）
      *
      * @param written エラーの位置に書かれた名前（{@link #writtenNameAt}）。無ければ null
      */
@@ -1049,11 +1053,11 @@ public final class CallEdgeExtractor {
      * 構文エラーに数えると「このファイルの呼び出しは出力に出ない」と事実と違う警告になるので外す
      * （エラーとしては {@link FileAnalysis#errors} に数えたまま）。
      * Java 10 より前のコードで {@code var} を型名に使っているときに、source.level を指定しないと出る
-     * （{@code docs/syntax-error-report-qa.md} の Q7）。
+     * （経緯は {@code docs/syntax-error-report-qa.md} の Q7）。
      *
      * <p>switch 式の検査（網羅していない・default が無い・switch 式の外への break / continue / return）も同じで、
      * {@link IProblem#Syntax} の印が付くが、構文を読み終えたあとのフロー解析で出るもので、本体は AST に残っている
-     * （{@code docs/cache-unification-qa.md} の Q63）。網羅していないパターンの switch は、sealed の許可リストに
+     * （経緯は {@code docs/cache-unification-qa.md} の Q63）。網羅していないパターンの switch は、sealed の許可リストに
      * 型を足したのに switch を直していないときによく出る。
      * 外す印は、本体が AST に残ることを確かめたものだけにする。確かめていないものは構文エラーに数えたままにする
      * （数えすぎても警告が余計に出るだけだが、数え落とすと本体を読めていないファイルを黙って通してしまう）

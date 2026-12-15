@@ -14,7 +14,7 @@ import jche.cache.Origin;
  * {@code new Thread(task).start()} の {@code start} は jar の中なので辿れないが、
  * 「{@code Thread#start()} はコンストラクタに渡した {@code Runnable} の {@code run()} を呼ぶ」
  * という規則は文章で書ける。ライブラリ呼び出し規則を持てば、jar の中を読まずに辺を張れる
- * （Issue #136。docs/library-call-rules-qa.md）。
+ * （Issue #136。経緯は docs/library-call-rules-qa.md）。
  *
  * <h2>規則の1行</h2>
  * <pre>
@@ -243,7 +243,7 @@ public final class CallbackRules {
      * 束縛したレシーバの具象型か上書き候補から引く（候補が複数なら全部返す。ただし参照先の
      * 宣言が jar の中なら、その全実装になるので返さない）。
      * 参照先の宣言をそのまま返すと、上書きした実装や、抽象メソッドの先の実装が落ちる
-     * （docs/lambda-expansion-qa.md の Q16）。型が決まる値ならその型の実装
+     * （経緯は docs/lambda-expansion-qa.md の Q16）。型が決まる値ならその型の実装
      */
     private int[] callbackTargetsOf(int ref, String callbackSig, DataflowContext ctx,
                                     FunctionalLookup functional) {

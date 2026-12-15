@@ -20,7 +20,7 @@ import com.sun.management.GarbageCollectionNotificationInfo;
  * <h2>なぜ「占有量」だけでは分からないのか</h2>
  * {@link Log#heap} が出す占有量（{@code totalMemory() - freeMemory()}）は、まだ回収されていない
  * ものを含む「今ヒープに載っている量」で、上限を上げるほど大きく出る。足りているかどうかの
- * 判断には使えない（{@code docs/ast-analysis-performance-qa.md} の Q8）。
+ * 判断には使えない（経緯は {@code docs/ast-analysis-performance-qa.md} の Q8）。
  * 見るべきは次の3つで、どれも JVM が元々数えている値を読むだけなので、<b>測るための負荷は無い</b>。
  *
  * <pre>
@@ -57,7 +57,7 @@ import com.sun.management.GarbageCollectionNotificationInfo;
  * <p>{@code System.gc()} は呼ばない。生存量を正確に出せる代わりに、フェーズごとにフル GC を
  * 挟むことになり、<b>測るために遅くする</b>ことになる（実測で 1 回あたり数十 ms〜、
  * 生存量が大きいほど伸びる）。正確な値が要るときは JFR で測る
- * （{@code docs/ast-analysis-performance-qa.md} の「計測のしかた」）。
+ * （経緯は {@code docs/ast-analysis-performance-qa.md} の「計測のしかた」）。
  */
 public final class HeapWatch implements AutoCloseable {
 

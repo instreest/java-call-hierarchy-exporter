@@ -36,7 +36,7 @@ public record UnresolvedCallFact(int line, MethodRef caller, String expression, 
      * 呼び出し元（囲むメソッド・コンストラクタ・型）のバインディングを解決できず、呼び出し元を特定できない。
      * フィールドの初期化子や初期化ブロックの呼び出しは &lt;init&gt; / &lt;clinit&gt; を呼び出し元にするので
      * （JLS 12.4.2・12.5）、ここには来ない。以前の名前は OUTSIDE_METHOD で、「メソッドの外」と読めて
-     * 実態と合わなかった（docs/resolved-by-naming-qa.md の Q1）
+     * 実態と合わなかった（経緯は docs/resolved-by-naming-qa.md の Q1）
      */
     public static final String CALLER_UNRESOLVED = "CALLER_UNRESOLVED";
 

@@ -22,7 +22,7 @@ import jche.config.ProjectLayout;
  * JDT は、同じ名前の型を宣言するファイルを<b>同じバッチで</b>渡されると、後のほうに「型が重複している」という
  * コンパイルエラーを出してその型を捨てる。別々のバッチなら、どちらもエラーなしで解析する。どちらになるかが
  * バッチの組み方で決まると、差分更新（変わったファイルだけを解析する）と全件解析とで、同じソースから違う事実が
- * できる（片方の型の呼び出しが出たり消えたりする。{@code docs/cache-unification-qa.md} の Q61）。
+ * できる（片方の型の呼び出しが出たり消えたりする。経緯は {@code docs/cache-unification-qa.md} の Q61）。
  * そこで、組のファイルは
  * <ul>
  *   <li>必ず同じバッチに、ソースフォルダの並びの順で並べる（{@link #batches}。全件解析でも差分更新でも）</li>
@@ -37,7 +37,7 @@ import jche.config.ProjectLayout;
  * <p>{@code package-info.java}・{@code module-info.java} も組にする。メインとテストのソースフォルダに同じ名前で
  * よく置かれるが、JDT はアノテーションの付いたパッケージ宣言に {@code package-info} という型を作るので、同じバッチの
  * 2 つ目は「型が重複している」エラーになり、別々のバッチならエラーにならない。組にしないと、片方だけを書き換えた差分更新と
- * 全件解析とで warnings.txt（コンパイルエラーのファイルの一覧）が食い違った（{@code docs/cache-unification-qa.md} の Q66）。
+ * 全件解析とで warnings.txt（コンパイルエラーのファイルの一覧）が食い違った（経緯は {@code docs/cache-unification-qa.md} の Q66）。
  * なお {@code module-info.java} は、解析するときにほかのファイルと同じ JDT の呼び出しに入れない
  * （{@link CallEdgeExtractor#analyzeBatch}。組は module-info.java どうしで保つ）。
  *
@@ -46,7 +46,7 @@ import jche.config.ProjectLayout;
  *
  * <p>組の片方を消した（ソースフォルダから外した場合も同じ）ときは、残ったほうを解析し直す（{@link #pairedWithDeleted}）。
  * 組が同じバッチにいたあいだ、後ろのほうには「型が重複している」エラーが付いていたので、再利用するとそのエラー
- * （と読まなかった型）が残る。全件解析では 1 つだけになったので付かない（{@code docs/cache-unification-qa.md} の Q71）。
+ * （と読まなかった型）が残る。全件解析では 1 つだけになったので付かない（経緯は {@code docs/cache-unification-qa.md} の Q71）。
  *
  * <p>ヒープに残るのは組になったファイルのぶんだけ（ふつうは空）。
  */

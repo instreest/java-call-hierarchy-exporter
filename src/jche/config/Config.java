@@ -65,7 +65,7 @@ public final class Config {
     /**
      * 以前の形式（キャッシュが 2 ファイルだった版）が値の事実を置いていたファイルの名前。
      * 今は読みも書きもしない。残っていれば {@code jche.analysis.CacheUpdater} が一時ファイルごと消す
-     * （{@code docs/cache-unification-qa.md}）
+     * （経緯は {@code docs/cache-unification-qa.md}）
      */
     public static final String LEGACY_DATAFLOW_CACHE_FILE_NAME = "dataflow-cache.tsv";
     /** cache.folder が空欄のときの置き場所（このツールのプロジェクトフォルダからの相対） */
@@ -158,7 +158,7 @@ public final class Config {
      *
      * <p>ここに置く拡張はグラフを組むときにだけ動き、キャッシュには何も書かない。
      * そのため<b>拡張を足しても外してもキャッシュは捨てられない</b>
-     * （ライブラリ呼び出し規則と同じ性質。docs/instance-analysis-plugin-qa.md の Q28）
+     * （ライブラリ呼び出し規則と同じ性質。経緯は docs/instance-analysis-plugin-qa.md の Q28）
      */
     public final List<Path> pluginFolders;
 
@@ -237,7 +237,7 @@ public final class Config {
      *
      * <p>実際に何語で出るかは {@link Messages#language()} が持つ。環境変数 {@code JCHE_LANG} と
      * システムプロパティ {@code jche.lang} のほうが強いので、この値がそのまま使われるとは限らない
-     * （{@code docs/nls-qa.md}）。CSV の中身は言語によらず英語で固定なので、ここは影響しない
+     * （経緯は {@code docs/nls-qa.md}）。CSV の中身は言語によらず英語で固定なので、ここは影響しない
      */
     public final String messageLanguage;
 

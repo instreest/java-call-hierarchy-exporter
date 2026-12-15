@@ -29,7 +29,7 @@ import jche.util.Warnings;
  *
  * 集めた一覧（パス・座標・要求元）は実行ログ（run.log）に書く（何がどこから来たかを後から確認できる）。
  * 以前は出力フォルダの resolved-classpath.txt に別に書いていたが、出力ファイルを減らすためログにまとめた
- * （{@code docs/output-files-simplify-qa.md}）。
+ * （経緯は {@code docs/output-files-simplify-qa.md}）。
  */
 public final class BuildFileClasspath {
 

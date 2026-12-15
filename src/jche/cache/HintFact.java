@@ -7,7 +7,7 @@ package jche.cache;
  * 種別は {@link #KIND_NEW}（同一メソッド内で new された型）だけ。
  * ファクトリに渡されたキーのような証拠は、ここではなくデータフローの値グラフから読む
  * （{@code jche.graph.FactoryCalls}）。呼び出し箇所を走査して任意の証拠を残せる
- * 外部拡張は廃止した（docs/instance-analysis-plugin-qa.md の Q28）。
+ * 外部拡張は廃止した（経緯は docs/instance-analysis-plugin-qa.md の Q28）。
  *
  * <p>以前はキャッシュの X 行として書き、読み手がキャッシュ全体から「呼び出し元＋変数のキー」で集めて
  * 呼び出し箇所（C 行・U 行の recvKey）に結びつけていた。結びつけは同じファイルの中で閉じる

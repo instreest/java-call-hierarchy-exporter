@@ -26,7 +26,7 @@ import jche.cache.SymbolTable;
  * 解析（CLI と、メソッドしか見ない画面）にまでヒープを払わせることになる。そこで、フィールドを
  * 指定されたときにだけキャッシュを先頭から読み、そのフィールドの行だけを拾う。読むのは行の文字列だけで、
  * 1 回の走査はキャッシュの大きさに比例する（グラフは組まない）。何も持ち続けない
- * （{@code docs/field-callers-qa.md} の Q2）。
+ * （経緯は {@code docs/field-callers-qa.md} の Q2）。
  *
  * <h2>キャッシュがグラフと同じ時点のものか</h2>
  * 拾った呼び出し元は、メモリにあるグラフ（{@link jche.AnalysisSnapshot}）のメソッドで引き直す。
@@ -36,7 +36,7 @@ import jche.cache.SymbolTable;
  *
  * <h2>錠の内側で読む</h2>
  * キャッシュを読む処理はどれも、同じキャッシュのフォルダを使うほかの実行と重ならないよう、フォルダの錠
- * （{@link CacheLock}）の内側に置く（外で読むと書きかけのキャッシュを読みうる。{@code docs/cache-unification-qa.md}
+ * （{@link CacheLock}）の内側に置く（外で読むと書きかけのキャッシュを読みうる。経緯は {@code docs/cache-unification-qa.md}
  * の Q56）。ここもそれに従い、錠を取ってから印を突き合わせ、放すまでに読み終える。錠を持っている間は誰も
  * キャッシュを書き換えないので、印の突き合わせは 1 回で足りる。
  */
@@ -115,7 +115,7 @@ final class FieldAccesses {
 
     /**
      * カーソルの位置にあるフィールドの候補を、そのファイルのブロックから拾う（{@code FIELDAT}。VSCode プラグインが
-     * 使う。あちらには JDT が無く、フィールドをキーにできないため。{@code docs/field-callers-qa.md} の Q13）。
+     * 使う。あちらには JDT が無く、フィールドをキーにできないため。経緯は {@code docs/field-callers-qa.md} の Q13）。
      * 錠と印の扱いは {@link #scan} と同じ。
      *
      * @param file 相対パス（F 行と同じ綴り）

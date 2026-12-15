@@ -14,6 +14,7 @@
 #     書いた内訳が印の数と同じ
 #   - docs/ のすべての文書が索引にあり、GitHub がライセンスファイルとみなす名前が無い
 #   - 解析し直す規則（StaleRule）がすべて docs/cache-design.md の規則の一覧にある
+#   - ソースのコメントが指す docs/ の文書と正本の見出しがあり、Q&A は「経緯は docs/…-qa.md」の形で指している
 # ファイルの中身を読むだけなので、JDK もネットワークも要らない。
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -175,6 +176,31 @@ design = open('docs/cache-design.md', encoding='utf-8').read()
 absent = [r for r in rules if f"`{r}`" not in design]
 if not rules or absent: ng(f"docs/cache-design.md の規則の一覧に無い StaleRule: {absent or '（列挙子を読めない）'}")
 else: ok(f"StaleRule の規則 {len(rules)} 個がすべて docs/cache-design.md の規則の一覧にある")
+
+# 8. ソースのコメントから docs/ への参照（今の規則は正本を指し、Q&A は経緯として指す）
+bad_form, missing, bad_heading, nrefs = [], [], [], 0
+for f in sorted(glob.glob('src/**/*.java', recursive=True)):
+    src = open(f, encoding='utf-8').read()
+    flat = re.sub(r'\n\s*(?:\*|//)\s?', ' ', src)   # コメントの行の折り返しをつなぐ
+    for m in re.finditer(r'docs/([\w.-]+\.md)', flat):
+        name = m.group(1)
+        if not os.path.exists('docs/' + name): missing.append(f"{f}: docs/{name}")
+        if name.endswith('-qa.md'):
+            nrefs += 1
+            if not re.search(r'経緯は (?:\{@code )?$', flat[max(0, m.start() - 16):m.start()]):
+                bad_form.append(f"{f}: docs/{name}")
+        else:
+            h = re.match(r'\}? の\s?「([^」]+)」', flat[m.end():m.end() + 80])
+            if h and os.path.exists('docs/' + name):
+                heads = re.findall(r'^#+ (.*)$', open('docs/' + name, encoding='utf-8').read(), re.M)
+                want = h.group(1).replace('`', '')
+                if not any(want in x.replace('`', '') for x in heads): bad_heading.append(f"{f}: docs/{name} の「{h.group(1)}」")
+if missing: ng(f"ソースのコメントが指す文書が無い: {missing}")
+else: ok("ソースのコメントが指す docs/ の文書がすべてある")
+if bad_form: ng(f"ソースのコメントが Q&A を「経緯は docs/…-qa.md」の形で指していない（今の規則は正本を指す）: {bad_form}")
+else: ok(f"ソースのコメントの Q&A への参照 {nrefs} 件がすべて「経緯は …」の形")
+if bad_heading: ng(f"ソースのコメントが指す見出しが文書に無い: {bad_heading}")
+else: ok("ソースのコメントが指す正本の見出しがすべてある")
 
 print("FAIL" if fails else "PASS")
 sys.exit(1 if fails else 0)

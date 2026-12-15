@@ -327,7 +327,7 @@ public final class CallResolver {
         }
         // DI の段 5 で唯一の Bean に絞った呼び出しも、経路で実際に渡った値の具象型が分かればそちらを採る。
         // Bean のコンストラクタや @Autowired のメソッドも、利用者のコードが直接呼んで Bean でない実装を渡せる。
-        // 値を追った結果はコンテナの構成からの推定より根拠が強い（docs/spring-di-qa.md の Q4・Q6）
+        // 値を追った結果はコンテナの構成からの推定より根拠が強い（経緯は docs/spring-di-qa.md の Q4・Q6）
         if ((res.isMultiple() || isSpringDi(res)) && dataflow.enabled()) {
             int recv = graph.recvNode(edgeIndex);
             int viaPath = dataflow.targetOf(recv, calleeId, ctx);
@@ -379,7 +379,7 @@ public final class CallResolver {
      *       候補を全部出す。本体を持つ候補が無ければ宣言のまま</li>
      * </ol>
      * 参照先を宣言のまま「確定」と書くと、本体の無い抽象メソッドが葉になり、その先の
-     * 実装の階層が出ない（docs/lambda-expansion-qa.md の Q12）。
+     * 実装の階層が出ない（経緯は docs/lambda-expansion-qa.md の Q12）。
      *
      * @param ref 渡された値（値の表の参照。{@link CallGraph#recvNode} など）。無ければ {@link ValueStore#NONE}
      */
@@ -454,7 +454,7 @@ public final class CallResolver {
      * ただし修飾する型がソースの型のときに限る。ソースに宣言の無い型（jar の型）が修飾する型なら、受け手は
      * その jar の型そのものでもあり、その実装（jar の宣言）は修飾する型から {@code implementationOf} で引いても
      * 見つからない。宣言した型から引けば宣言そのものが候補に入る（多すぎる側に倒す。jar の型を経由した部分型は
-     * H 行の 9 列目から数えられるので、数え漏らしが理由ではない。docs/jls-conformance-qa.md の Q38）。
+     * H 行の 9 列目から数えられるので、数え漏らしが理由ではない。経緯は docs/jls-conformance-qa.md の Q38）。
      * 型階層の上で宣言した型の部分型になっていないときも同じ。
      */
     private String usableQualifier(int edgeIndex, int calleeId) {
@@ -622,7 +622,7 @@ public final class CallResolver {
      * </ul>
      * 以前はレシーバがフィールドか引数なら何でも絞っていた。Bean でないクラスの static メソッドの引数や、
      * 利用者が {@code new} して渡したフィールドまで唯一の Bean に確定し、実際に渡した実装への呼び出しを
-     * 落としていた（docs/spring-di-qa.md の Q5・Q6）
+     * 落としていた（経緯は docs/spring-di-qa.md の Q5・Q6）
      */
     private boolean isInjectionPoint(int edgeIndex, int calleeId, SpringBeans beans) {
         char recvKind = graph.recvKindOf(edgeIndex);
@@ -641,7 +641,7 @@ public final class CallResolver {
             // 値を読まない指定。レシーバがどのフィールド・引数かは値の表にしか無いので、呼び出しを書いた
             // メソッドから判定する（フィールドは、そのメソッドの型か親に注入点のフィールドがあり、読みうるフィールドに
             // ソースが引数でない値を入れるもの（型の当たるもの）が無いとき。引数は、そのメソッドの引数が注入点のとき）。
-            // 値を読むときより粗い（docs/spring-di-qa.md の Q5・Q16）
+            // 値を読むときより粗い（経緯は docs/spring-di-qa.md の Q5・Q16）
             if (recvKind != RecvKind.FIELD) {
                 return injectedParams;
             }
@@ -656,7 +656,7 @@ public final class CallResolver {
         if (recvKind == RecvKind.FIELD) {
             // ソースが引数でない値を入れるフィールド（初期化子・new の代入など）には、コンテナが入れた値だけが
             // 来るとは言えない（@Autowired(required = false) の既定・コンテナの外で new したインスタンス・
-            // 後からの差し替え。docs/spring-di-qa.md の Q15）
+            // 後からの差し替え。経緯は docs/spring-di-qa.md の Q15）
             return values.kind(recv) == Origin.FIELD && !graph.isOwnValued(values.value(recv))
                     && beans.isInjectedField(values.value(recv), graph.hierarchy);
         }
@@ -683,7 +683,7 @@ public final class CallResolver {
      * リフレクションで集めた候補は、利用者が与えた条件や別の材料で決めたものなので、経路の宣言の型で覆さない
      * （{@link #resolveOnPath} のライブラリ呼び出し規則の扱いと同じ）。段 5 の結論が上限の部分型なら（矛盾しない）そのまま残し、
      * 部分型でなければ（コンテナの Bean でない実装をその経路で渡している）経路の事実を採って上限の候補に置き換える
-     * （docs/spring-di-qa.md の Q5）。候補が複数残れば、上限の型を起点に段 5 をもう一度引く（修飾する型と同じ扱い）。
+     * （経緯は docs/spring-di-qa.md の Q5）。候補が複数残れば、上限の型を起点に段 5 をもう一度引く（修飾する型と同じ扱い）。
      *
      * <p>上限がソース上に無い型（jar の型）なら部分型を漏れなく数えられないので絞らない（{@link #usableQualifier} と
      * 同じ理由）。上限の部分型に本体を持つ実装が 1 つも無いとき（{@code NO_IMPL}）や、交わりが空になるとき
@@ -977,7 +977,7 @@ public final class CallResolver {
      *
      * <p>解析サーバーの 2 つが規則で呼び戻される側を辿らないのは、今の作りがそうだというだけで、望んでそうしている
      * わけではない（CSV には出る行が IDE の木に出ない）。そろえると木の行が増えて test/server の期待が変わるので、
-     * 別の変更として扱う（docs/resolution-kind-qa.md の Q6）。
+     * 別の変更として扱う（経緯は docs/resolution-kind-qa.md の Q6）。
      */
     public enum EdgeTargets {
         /** 解決した呼び出し先だけ */

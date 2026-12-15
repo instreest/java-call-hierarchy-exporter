@@ -50,6 +50,8 @@ import jche.util.Warnings;
 
 /**
  * キャッシュファイルをスキャンして {@link CallGraph} を構築する。
+ * 選択（どの本体が動くか）の規則の正本は docs/resolution-selection-design.md の 4 節、行の形は {@link jche.cache.CacheFormat}
+ * （ここのコメントの「経緯は docs/…-qa.md」は、なぜそうしたかの記録）。
  * <pre>
  *   スキャン（1 回）… メソッドを ID 化し、呼び出し元ごとの本数を数える。型階層・フィールド注入の判定・
  *                    戻り値もこの回で済ませる。エッジ 1 本ごとに、ID と呼び出し箇所の値
@@ -93,7 +95,7 @@ import jche.util.Warnings;
  * 値を値の表（{@link ValueStore}）と条件の表（{@link GuardTable}）に取り込む（{@link ValueStoreBuilder} /
  * {@link GuardTableBuilder}）。取り込むのは戻り値・代入・条件・呼び出し箇所から辿れるノードだけ。
  * 表は文字列の文法を通さないので、値が {@code | ; { }} を含んでも読み違えない
- * （以前は出所の文字列 {@link Origin} に組み直して渡していた。{@code docs/cache-unification-qa.md} の「読み手が値の表を読む」）。
+ * （以前は出所の文字列 {@link Origin} に組み直して渡していた。経緯は {@code docs/cache-unification-qa.md} の「読み手が値の表を読む」）。
  *
  * <p>値を読まない指定（{@code dataflow.enabled=false}）のときは、N・G・R 行と J 行の値（node の列）と
  * 呼び出し箇所の値の列を読まない。値が無いものとして組むので、具象クラスの解決は CHA まで、
@@ -102,7 +104,7 @@ import jche.util.Warnings;
  *
  * <p>読み終えたら、フェーズ1 が最後まで書き終えたキャッシュか（ヘッダの形式の版・最終行の Z 行とブロック数）を
  * 確かめ、違えば組まずに例外にする。書きかけのキャッシュ（同じキャッシュのフォルダを使う別の実行と重なった、など）
- * から組むと、呼び出しの欠けたグラフで CSV を「成功」として書いてしまうため（{@code docs/cache-unification-qa.md} の Q56）。
+ * から組むと、呼び出しの欠けたグラフで CSV を「成功」として書いてしまうため（経緯は {@code docs/cache-unification-qa.md} の Q56）。
  *
  * 読み手の判断として、U行（型解決失敗）に import からの推定候補があれば、
  * それをエッジにする（クラスパス不足で階層から消えるより、未検証と分かる形で残す方針）。
@@ -422,7 +424,7 @@ public final class CallGraphBuilder {
      * H 行の型を、宣言したファイル（ブロック）とともに覚える。同じ型を別のファイルの H 行が宣言していれば、重なりとして
      * 警告する（{@link #warnDuplicateTypes}）。2 つの宣言に同じメソッドが無い（{@code Hid(int)} と {@code a()}、
      * 暗黙の {@code Hid()} と {@code b()}）と、{@link #takesDeclaration} では重なりに気づけなかった
-     * （docs/cache-unification-qa.md の Q72）
+     * （経緯は docs/cache-unification-qa.md の Q72）
      */
     private void noteTypeDeclaration(String typeFqn, String file) {
         if (file == null) {
@@ -450,7 +452,7 @@ public final class CallGraphBuilder {
      * 同じバッチなら後ろの方を「型が重複している」エラーにしてその型を読まず、別々のバッチなら両方を読む
      * （ここに来るのは両方を読んだとき。両方の H 行があり、同じメソッドの宣言は 1 つにまとまり、呼び出しは両方のものが出る）。
      * どちらになるかは一緒に解析したファイルの組み合わせで決まり、差分更新と全件解析とで変わりうる。文言は
-     * それをそのまま伝える（「片方の呼び出しは出ない」とは言い切らない。{@code docs/cache-unification-qa.md} の
+     * それをそのまま伝える（「片方の呼び出しは出ない」とは言い切らない。経緯は {@code docs/cache-unification-qa.md} の
      * Q61・Q68）。直し方は、2 つのファイルが同じフォルダにあっても違うフォルダにあっても通じるように書く（Q72）
      */
     private void warnDuplicateTypes() {
@@ -536,7 +538,7 @@ public final class CallGraphBuilder {
      * 不定」の判定に効く。ブロックの外は 1 度だけ警告する）。並びはファイル上の順で、同じ参照はスキャンの後で
      * 1 つにまとめる（{@link #freezeValues}）。メソッドの鍵で集めるだけなので、どのブロックで出会っても同じ結果になる。
      * 値を切り詰めないので、戻り値の文字列リテラルが {@code | ;} を含んでもそのまま使える
-     * （以前は、そういう文字列を読み違えないよう U として渡していた。docs/cache-unification-qa.md の Q9）
+     * （以前は、そういう文字列を読み違えないよう U として渡していた。経緯は docs/cache-unification-qa.md の Q9）
      */
     private void readReturn(ReturnFact r, BlockNodes nodes) {
         if (r == null) {

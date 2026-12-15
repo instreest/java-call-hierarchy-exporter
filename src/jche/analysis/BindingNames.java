@@ -28,6 +28,8 @@ import jche.cache.MethodRef;
  *
  * 名前を求めた型は「このファイルの解決結果が依存する型」として {@link FileAnalysis#referencedTypes}
  * に記録する（I行の元）。差分更新で、依存先のファイルが変わったときに再解析するため。
+ * I 行に何を載せるかの正本は {@link jche.cache.CacheFormat} の I 行の説明と、docs/cache-design.md の
+ * 「I 行に載せるものと、載らない変化の拾い方」（ここのコメントの「経緯は docs/…-qa.md」は、なぜ載せることにしたかの記録）。
  *
  * <h2>同じ型を何度も名前にしない</h2>
  * {@link #typeNameOf} は AST の走査中に極めて多く呼ばれる（フィールド参照1つ、実引数1つごとに
@@ -84,7 +86,7 @@ final class BindingNames {
      * {@code getQualifiedName} は、同じソースでも同じバッチに先に何が並んだかで {@code app.other.Template} にも
      * {@code app.web.Template} にもなり、メソッドの鍵（{@code B.go(app.other.Template)}）がバッチの組み方で変わっていた。
      * 鍵は {@code LTemplate;} のまま変わらないので宣言の指紋（{@link TypeContextTracker}）も変わらず、呼び出す側のキャッシュが
-     * 古い鍵のまま残って呼び出しが切れた（docs/cache-unification-qa.md の「単純名から作られた無い型の名前」）。名前を鍵から
+     * 古い鍵のまま残って呼び出しが切れた（経緯は docs/cache-unification-qa.md の「単純名から作られた無い型の名前」）。名前を鍵から
      * 作れば、名前はバッチに依らず、鍵の変化と一緒にしか変わらない。
      *
      * <p>頭を付けずに単純名 {@code Template} にすると、無名パッケージにある本物の型 {@code Template} と同じ名前になる。
@@ -94,7 +96,7 @@ final class BindingNames {
      * {@code B.run()} から先の呼び出しが出力から消えた。
      *
      * <p>鍵がパッケージを持つ無い型（{@code import org.missing.Lib;} の {@code Lib}。鍵は {@code Lorg/missing/Lib;}）は
-     * そのまま完全修飾名にする（依存 jar が後から来たときに解析し直すための I 行の名前。docs/cache-unification-qa.md の Q79）
+     * そのまま完全修飾名にする（依存 jar が後から来たときに解析し直すための I 行の名前。経緯は docs/cache-unification-qa.md の Q79）
      */
     static String qualifiedNameOf(ITypeBinding t) {
         if (t.isArray()) {
@@ -114,7 +116,7 @@ final class BindingNames {
      * サロゲートの半分で弾かれる）。{@code $} も識別子の文字なので弾かない。JDT は無い入れ子の型を {@code LOuter/Inner;} と
      * 鍵にする（2 進の名前の {@code $} ではない）ので、パッケージの無い回復した鍵の {@code $} は単純名から来たものに限られる。
      * 弾いた型は {@code getQualifiedName()} に戻り、バッチで最初に解決に失敗したファイルのパッケージが付く
-     * （docs/cache-unification-qa.md の Q107 の名前がバッチで変わる形に戻る）
+     * （経緯は docs/cache-unification-qa.md の Q107 の名前がバッチで変わる形に戻る）
      */
     private static String missingSimpleNameOf(ITypeBinding t) {
         if (t == null || !t.isRecovered() || t.isArray()) {
@@ -242,7 +244,7 @@ final class BindingNames {
      * {@code getAllMemberValuePairs} でまとめて読むと、既定値の式が jar の型の参照している無いクラスに当たったとき
      * （{@code String k() default q.Api.probs();} で q.Api の親や引数の型のクラスが無い）JDT の打ち切り
      * （{@code AbortCompilation}）がそのまま抜け、このファイルの解析ごと失敗していた。ほかのメンバーの読める既定値まで
-     * 失わないよう、1 つずつ読む（docs/cache-unification-qa.md の「後ろのファイルの型を先に解決させない」）。
+     * 失わないよう、1 つずつ読む（経緯は docs/cache-unification-qa.md の「後ろのファイルの型を先に解決させない」）。
      * メンバーは名前の順に見る（JDT が注釈の型のメソッドを並べる順と同じ）
      */
     private static String stringMemberOf(IAnnotationBinding a) {
@@ -331,7 +333,7 @@ final class BindingNames {
      * 戻り値の型の親に依る。どれもこの型を使うファイルのソースには名前が無い。この型の宣言のファイルは頭に名前を書いているが、
      * その型の親が変わっても自分の宣言の指紋（型の鍵 {@code Ljava/util/ArrayList<Lg/Key;>;}）は変わらないので、宣言の側から
      * 連鎖しない。jar の型の親（別の jar の型）は部分型の索引（H 行）に無いので、jar の型では親型そのものも要る
-     * （docs/cache-unification-qa.md の Q86）。
+     * （経緯は docs/cache-unification-qa.md の Q86）。
      * 名前にした型は {@link #typeNames} に先に入れてあり、辿った型は {@link #reachedAll} などに覚えるので、同じ型を 2 度見ない
      */
     private void noteHeaderTypes(ITypeBinding t) {
@@ -349,7 +351,7 @@ final class BindingNames {
      * メソッドのシグネチャ（引数・戻り値・throws・型変数）の型を数える（{@link #noteReachedType(ITypeBinding, boolean)}）。
      * 型変数は、引数・戻り値・throws に現れなくても数える（{@code <T extends Comparable<? super Foo>> void m()} を
      * {@code x.<Bar>m()} と呼ぶと、上限が合うかは Foo の親に依る。型の宣言の {@link #noteHeaderTypes} と同じ。
-     * ジェネリックなコンストラクタ {@code new <Bar>Box()} も同じ。docs/cache-unification-qa.md の Q138）
+     * ジェネリックなコンストラクタ {@code new <Bar>Box()} も同じ。経緯は docs/cache-unification-qa.md の Q138）
      */
     private void noteSignatureTypes(IMethodBinding m, boolean jdkToo) {
         if (m == null) {
@@ -420,7 +422,7 @@ final class BindingNames {
      * 捕捉された型変数（{@code Box<?>} の {@code b.get()} の型）・ワイルドカード・交差型は飛ばさず、上限の消去で
      * 数える（上限が複数なら全部）。その型の名前はソースに無いことがあり（{@code a.getB().x()} の B、
      * {@code D extends E<Foo>} の {@code d.get()} の Foo）、数えないと、その型にメンバーを足す・親を変えても差分更新が
-     * このファイルを解析し直さない（docs/cache-unification-qa.md の Q50）。型引数も数える（{@code List<Foo>} の Foo。Q85。
+     * このファイルを解析し直さない（経緯は docs/cache-unification-qa.md の Q50）。型引数も数える（{@code List<Foo>} の Foo。Q85。
      * 非 static の入れ子の型は、囲む型の型引数も。{@code Outer<Foo>.Inner}）。名前にした型の頭（親型の型引数・型引数の上限・
      * 関数型）も数える（{@link #noteHeaderTypes}）。
      */
@@ -433,7 +435,7 @@ final class BindingNames {
      *
      * <p>その例外が検査例外かどうか（JLS 11.1.1。親を {@code RuntimeException} から {@code Exception} に変えた）で、
      * 呼び出し側が「例外を処理していない」エラーになるかが変わる（11.2.3）。throws の型は呼び出し側のソースに
-     * 書かれていないことが多く、ほかの経路では I 行に載らない（docs/cache-unification-qa.md の Q52）。
+     * 書かれていないことが多く、ほかの経路では I 行に載らない（経緯は docs/cache-unification-qa.md の Q52）。
      * {@code java.*} の例外（{@code IOException} など）は数えない（JDK の版はキャッシュの鍵に入っていて、変われば
      * 全件解析になる）
      */
@@ -458,13 +460,13 @@ final class BindingNames {
      * だけ。{@link #noteThrownTypes} と同じ）。探す型は型引数を付けたまま辿り（{@code Box<Foo>} の
      * {@code put(T)} は {@code put(Foo)}）、{@code java.*} の型が宣言するものは、型引数を置き換えた型のうち
      * {@code java.*} でない型だけを数える（{@code S extends ArrayList<Foo>} の {@code s.add(0, null)} の
-     * {@code add(int, Foo)}。JDK の版は鍵に入っているので、JDK の型そのものは数えない。docs/cache-unification-qa.md の Q85）。
+     * {@code add(int, Foo)}。JDK の版は鍵に入っているので、JDK の型そのものは数えない。経緯は docs/cache-unification-qa.md の Q85）。
      *
      * <p>どのオーバーロードが選ばれるか（選べないか）は、選ばれなかった候補の引数の型にも依る。{@code x.n(null)} は
      * {@code n(Y)} と {@code n(Z)} で曖昧だが、Z を消すと {@code n(Y)} に決まる。ラムダを渡す {@code x.k(() -> {})} は、
      * 候補の関数型インターフェース（{@code k(Fn)} の Fn）の形が変わると選ばれる候補が変わる。選ばれた候補の引数の型は
      * 呼び出し先の鍵として数える（{@link #toRef}）が、選ばれなかった候補の型はこのファイルのどこにも現れない
-     * （docs/cache-unification-qa.md の Q78）。throws も同じで、複数のインターフェースから継承した抽象メソッド
+     * （経緯は docs/cache-unification-qa.md の Q78）。throws も同じで、複数のインターフェースから継承した抽象メソッド
      * （{@code interface R extends I1, I2} の {@code close()}）を呼ぶと、投げうる例外は全候補の throws の共通部分になる
      * （JLS 15.12.2.5）。JDT の選んだバインディングの throws（{@link #noteThrownTypes}）はその共通部分で、E1・E2 そのものは
      * 載らない（共通部分が空なら何も載らない）。E2 の親を E1 にすると共通部分が変わり、例外を処理していないエラーになる。
@@ -514,7 +516,7 @@ final class BindingNames {
      * 収まるか）を確かめ、合わなければこのファイルのエラーにする。比べる型（Bar・Foo）は親型のメンバーの宣言にしか
      * 現れず、このファイルのどこにも書かれていない。部分型の決まり（親が変われば部分型も変わった型）は親型の側からしか
      * 届かないので、Bar の親を変えても、ここで数えておかなければ差分更新はこのファイルを解析し直さない
-     * （docs/cache-unification-qa.md の「継承したメソッドどうしの突き合わせ」）。どのメソッドどうしが比べられるかを JLS から選ばず、全部数える
+     * （経緯は docs/cache-unification-qa.md の「継承したメソッドどうしの突き合わせ」）。どのメソッドどうしが比べられるかを JLS から選ばず、全部数える
      */
     void noteInheritedSignatures(ITypeBinding type) {
         if (type == null) {

@@ -106,7 +106,7 @@ public final class Exporter {
         UnresolvedCalls unresolved = collectUnresolved ? new UnresolvedCalls(config.cacheFile) : null;
         try {
             // キャッシュを読み書きするあいだ（フェーズ1 とフェーズ2 のグラフの構築）は、同じキャッシュのフォルダを使う
-            // ほかの実行を待たせる（jche.cache.CacheLock。docs/cache-unification-qa.md の Q56（同じフォルダの錠））。
+            // ほかの実行を待たせる（jche.cache.CacheLock。経緯は docs/cache-unification-qa.md の Q56（同じフォルダの錠））。
             // 相手のキャッシュも同じく錠を持って読み書きする。錠はパスの順に取る（2 つの実行が互いを相手に指しても、
             // 同じ順で取れば行き違いにならない）
             int syntaxErrorFiles = 0;
@@ -171,7 +171,7 @@ public final class Exporter {
     /**
      * キャッシュファイルの印（サイズと更新時刻）。読めなければ空文字。
      *
-     * <p>ソースの同一性には更新時刻を使わない（{@code docs/cache-identity-qa.md}）が、これはソースではなく
+     * <p>ソースの同一性には更新時刻を使わない（経緯は {@code docs/cache-identity-qa.md}）が、これはソースではなく
      * <b>このツール自身が書いたファイル</b>が、あるときから書き換えられていないかを見るためのもの。
      * キャッシュは一時ファイルに書いてから差し替えるので、書き換えれば更新時刻もサイズも変わる
      * （{@link AnalysisSnapshot#cacheStamp}）
@@ -278,7 +278,7 @@ public final class Exporter {
      * <p><b>これを黙っていてはいけない。</b>型が見つからない類のエラー（jar 不足）とは違い、
      * 構文エラーが出たファイルは本体そのものを読めていないので、そこに書かれた呼び出しは
      * まるごと出力に出ない。影響調査の結果が静かに欠けるということで、
-     * このツールがいちばんしてはいけないことである（docs/syntax-error-report-qa.md）。
+     * このツールがいちばんしてはいけないことである（経緯は docs/syntax-error-report-qa.md）。
      *
      * <p>よくある原因は2つ。どちらも「JDT とソースの版が合っていない」という同じ形をしている。
      * <ul>
@@ -311,7 +311,7 @@ public final class Exporter {
      * <p>このツールは「ビルドが通る」ことを正常な状態としている。エラーの多くは依存 jar の不足・
      * Java の版の食い違い・ビルド時に生成されるソースの欠け（Lombok、アノテーション処理）で、
      * どれもその箇所の呼び出しが型解決に失敗して階層から抜ける。解析は続けるが、黙ってはいけない
-     * （warnings.txt の「ソースにコンパイルエラーがある」の項目になる。{@code docs/output-files-simplify-qa.md} の Q6）。
+     * （warnings.txt の「ソースにコンパイルエラーがある」の項目になる。経緯は {@code docs/output-files-simplify-qa.md} の Q6）。
      * 構文エラーはこの一部で、影響がより重いので {@link #reportSyntaxErrors} で別に言う。
      */
     private static void reportCompileErrors(CachePhaseResult result, String pathPrefix) {

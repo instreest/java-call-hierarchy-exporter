@@ -48,7 +48,7 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
      * 解析したファイルの型階層（H 行の型の集合・親型・親クラスの連鎖・継承した実装）が旧キャッシュと違った、最初の
      * ファイル。null なら違っていない。型階層が変われば、選択（jche.graph.MethodSelection）の材料が変わり、
      * どのファイルの事実が影響を受けるかを I 行と部分型の索引から漏れなく決められる保証が無いので、
-     * 差分更新をやめて残りのファイルをすべて解析し直す（docs/cache-unification-qa.md の Q131）
+     * 差分更新をやめて残りのファイルをすべて解析し直す（経緯は docs/cache-unification-qa.md の Q131）
      */
     private String hierarchyChanged;
     /** 解析のあいだに中身が変わったファイル（{@link CacheUpdater#changedDuringRun}）を積む先 */
@@ -217,7 +217,7 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     }
 
     /**
-     * 解析に失敗したファイル（JDT のスタックが溢れた・受け手の失敗。docs/cache-unification-qa.md の Q62・Q69）。
+     * 解析に失敗したファイル（JDT のスタックが溢れた・受け手の失敗。経緯は docs/cache-unification-qa.md の Q62・Q69）。
      *
      * <p>事実は書けないが、そのファイルの型は JDT がソースパスから読むので、ほかのファイルの解決には効いている。
      * 以前は何も残さなかったので、そのファイルを書き換えても・消しても、その型を使うファイルを解析し直さなかった。

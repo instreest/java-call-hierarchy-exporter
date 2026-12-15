@@ -48,12 +48,12 @@ package jche.cache;
  * この文字列を作るのは書き手（{@code jche.analysis.OriginTracker}）だけで、形には上限がある
  * （実引数は1段、レシーバは {@link #MAX_RECEIVER_DEPTH} 段。{@code {}} で囲んで入れ子にする）。
  * キャッシュの値（呼び出し箇所・{@code R} 行・{@code J} 行・条件）はもうこの形では書かず、値グラフのノードを指す
- * （{@code docs/cache-split-qa.md} の Q22、{@link CacheFormat} の「値はノードで持つ」）。
+ * （経緯は {@code docs/cache-split-qa.md} の Q22、{@link CacheFormat} の「値はノードで持つ」）。
  * 書き手に残っているのは、ローカル変数の表で代入の食い違いを見る判定と、値グラフの葉の判定のため。
  *
  * <p>読み手はこの文字列を読まない。キャッシュの値グラフを値の表（{@code jche.graph.ValueStore}）に取り込み、
  * 種別・値・実引数・レシーバを列で引く。だから値が文法の区切り（{@code | ; { }}）を含んでも読み違えない
- * （以前は読み手も出所の文字列を組み直して解析していた。{@code docs/cache-unification-qa.md} の「読み手が値の表を読む」）。
+ * （以前は読み手も出所の文字列を組み直して解析していた。経緯は {@code docs/cache-unification-qa.md} の「読み手が値の表を読む」）。
  * このクラスに残るのは、種別の文字（読み手もノードの種別として使う）と、書き手が文字列を作り・頭を取るための
  * 道具だけ。人が読むための出力（{@link CacheDump}）も同じ文法で書く。
  */
@@ -74,7 +74,7 @@ public final class Origin {
      * <p>{@link #FIELD} は今のオブジェクトのフィールドで、読み手は経路で分かっている今のオブジェクトの
      * コンストラクタ実引数を当てる。こちらはどのインスタンスか分からないので、コンストラクタ実引数は当てず、
      * どのインスタンスでも同じになる値（初期化子やコンストラクタで入れる {@code new}・捕捉した引数を使わないラムダ）だけを使う
-     * （jche.graph.DataflowResolver。docs/value-safety-qa.md の Q19・Q25）
+     * （jche.graph.DataflowResolver。経緯は docs/value-safety-qa.md の Q19・Q25）
      */
     public static final char OTHER_FIELD = 'O';
     /** 文字列リテラル（またはコンパイル時定数）。値はその文字列 */

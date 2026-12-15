@@ -133,7 +133,7 @@ final class ClassFileRefs {
                 && refA[thisClassIdx] < count)
                 ? internalToFqn(utf8[refA[thisClassIdx]]) : null;
         if (thisName == null) {
-            // CSV のセルは表示言語に関わらず英語（docs/nls-qa.md の Q6）
+            // CSV のセルは表示言語に関わらず英語（経緯は docs/nls-qa.md の Q6）
             thisName = "(unknown)";
         }
 

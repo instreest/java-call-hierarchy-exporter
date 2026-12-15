@@ -48,6 +48,8 @@ import jche.cache.ValueNode;
 /**
  * 1つの型について、フィールドの宣言（V行）・そのフィールドへの代入（J行）・
  * コンパイル時定数の値（K行）を拾う。
+ * 行の形の正本は {@link jche.cache.CacheFormat}、事実と判断の分け方は docs/resolution-selection-design.md の 3 節
+ * （ここのコメントの「経緯は docs/…-qa.md」は、なぜそうしたかの記録）。
  *
  * ここでは事実だけを拾う。「このフィールドには必ずコンストラクタの何番目の
  * 引数が入る」と言い切れるかどうか（private/final か、全コンストラクタで
@@ -66,7 +68,7 @@ import jche.cache.ValueNode;
  *       並ぶ。private でないフィールドには別のファイルからも書ける（{@code svc.dao = …}・子クラスのコンストラクタの
  *       {@code this.dao = …}・{@code Outer.this.dao = …}・{@code super.dao = …}）ので、J 行は<b>書いた側のファイルの
  *       ブロック</b>に載る。読み手はブロックをまたいで集める（jche.graph.FieldFacts の「よその書き込み」。
- *       docs/spring-di-qa.md の Q15）。private でない final なフィールドには、宣言した型の初期化の中でしか
+ *       経緯は docs/spring-di-qa.md の Q15）。private でない final なフィールドには、宣言した型の初期化の中でしか
  *       書けない（JLS 8.3.1.2・16）</li>
  * </ul>
  * コンストラクタとインスタンス初期化ブロックの書き込みのうち、site に「そのコンストラクタ」「初期化子」として
@@ -74,7 +76,7 @@ import jche.cache.ValueNode;
  * ラムダ・入れ子の型の中の書き込み、{@code return} を含む文より後ろの書き込み、{@code this} 以外の
  * インスタンスへの書き込みは {@link FieldAssignFact#SITE_ELSEWHERE} にする。通らない経路では既定値
  * （{@code 0} / {@code false} / {@code null}）が残り、それも実在する値だからである
- * （docs/value-safety-qa.md の Q18）。
+ * （経緯は docs/value-safety-qa.md の Q18）。
  *
  * 代入された値は値グラフのノード（{@link OriginTracker#nodeOf}）で持つ。入れ子（実引数・レシーバ）も付いた
  * ノードを指し、読み手はノードの頭（種別と値）だけで比べる（以前の出所の文字列の頭と同じ）。
@@ -84,7 +86,7 @@ import jche.cache.ValueNode;
  * 「追跡できない」のまま）。本体の中で書き換えられる引数（{@code d = new LogDao(d); this.dao = d;}）を
  * 右辺が読むときも「追跡できない」にする。引数の表の {@code A:n} は呼ばれた時点の値で、書き換えた後の値ではない。
  * {@code Objects.requireNonNull(d)}（{@code java.util.Objects} のもの。{@code (d, "msg")}・{@code (d, supplier)} も）は
- * 第 1 引数をそのまま返すので、書き込みの値は第 1 引数として読む（{@link #storedValueOf}。docs/value-safety-qa.md の Q28）。
+ * 第 1 引数をそのまま返すので、書き込みの値は第 1 引数として読む（{@link #storedValueOf}。経緯は docs/value-safety-qa.md の Q28）。
  * J 行には値のノードの種別も書く（{@link FieldAssignFact#kind}。値を読まない指定の読み手が、N 行を読まずに
  * 「引数を入れる書き込みか」を見るため）。
  * 範囲を変えるときはキャッシュのバージョンを上げる。
@@ -309,7 +311,7 @@ final class FieldFactCollector {
      * </ul>
      * 値は書かない（「追跡できない」）。よその型の書き込みは、その型の生成や注入の形とは限らない（{@code static void
      * wire(Svc s, Dao d) { s.dao = d; }} の {@code d} はコンテナの値ではない）ので、引数を入れる書き込みでも
-     * コンテナが入れた値とは読まない（docs/spring-di-qa.md の Q15）
+     * コンテナが入れた値とは読まない（経緯は docs/spring-di-qa.md の Q15）
      */
     private void recordElsewhere(IVariableBinding vb) {
         int mods = vb.getModifiers();
@@ -336,7 +338,7 @@ final class FieldFactCollector {
      *
      * <p>読み替えないと、コンストラクタ注入の {@code this.dao = Objects.requireNonNull(d);} の値はメソッドの戻り値
      * （{@code M:}）になり、引数を入れる書き込みと読めない。DI の段 5 がそのフィールドを注入点から外し、経路で
-     * コンストラクタ実引数を当てることもできずに CHA に戻っていた（docs/value-safety-qa.md の Q28）
+     * コンストラクタ実引数を当てることもできずに CHA に戻っていた（経緯は docs/value-safety-qa.md の Q28）
      */
     static Expression storedValueOf(Expression value) {
         Expression e = value;
@@ -503,7 +505,7 @@ final class FieldFactCollector {
      * {@code super} で修飾したもの（{@code super.f}・{@code Outer.super.f}）の 4 つ（JLS 15.26 の左辺のうち、配列の要素を
      * 除いたもの。括弧は剥がす）。{@code super.f} を拾っていなかったので、入れ子の子クラスのコンストラクタから外側の
      * 親クラスの private なフィールドへの書き込み（{@code super.dao = new DaoB();}）が J 行に載らず、読み手は初期化子の
-     * 値だけが入ると判定していた（docs/value-safety-qa.md の Q26）。配列の要素（{@code f[0] = x}）はフィールドの
+     * 値だけが入ると判定していた（経緯は docs/value-safety-qa.md の Q26）。配列の要素（{@code f[0] = x}）はフィールドの
      * 書き込みではない（フィールドが指す配列は変わらない）
      */
     private static IVariableBinding assignedFieldOf(Expression lhs) {

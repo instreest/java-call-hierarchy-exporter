@@ -56,7 +56,7 @@ final class OverrideFacts {
      * 型引数を具体化した実装（{@code class UserRepo implements Repo<User>} の
      * {@code save(User)}）は親（{@code Repo#save(java.lang.Object)}）とキーが一致しない。
      * 一致しないまま候補を引くと「実装が無い」や「別の実装1件に確定」になる
-     * （{@code docs/jls-conformance-qa.md} の Q1。ジェネリックなメソッドの上書き、Issue #154）。
+     * （経緯は {@code docs/jls-conformance-qa.md} の Q1。ジェネリックなメソッドの上書き、Issue #154）。
      *
      * <h4>判定は JDT に任せる</h4>
      * {@code IMethodBinding.overrides} は JLS 8.4.8.1 の実装なので、アクセス修飾子・
@@ -255,17 +255,17 @@ final class OverrideFacts {
      *   // StrFoo#accept(java.lang.String) と Foo#accept(java.lang.Object) の両方
      * </pre>
      * 読み手（M 行）は鍵の完全一致で引くので、親の宣言の鍵が無いと、親の型で受けた変数への
-     * 呼び出しでラムダが見えず、別の実装1件に誤って確定する（docs/lambda-expansion-qa.md の Q11・Q15）。
+     * 呼び出しでラムダが見えず、別の実装1件に誤って確定する（経緯は docs/lambda-expansion-qa.md の Q11・Q15）。
      * 親の宣言は抽象メソッドとは限らない。SAM が親の default を抽象として宣言し直した形
      * （{@code interface Task { default void exec() {} }  interface Job extends Task { void exec(); }}）
      * では、{@code Task} の型で受けた呼び出しの先は default の鍵で、そこで動くのはラムダなので、
-     * その default の鍵でも書く（static・private は継承されないので除く。docs/lambda-expansion-qa.md の Q19）。
+     * その default の鍵でも書く（static・private は継承されないので除く。経緯は docs/lambda-expansion-qa.md の Q19）。
      * 親型は型引数を具体化したまま辿り、上書き同等かの判定は
      * {@code IMethodBinding.isSubsignature}（JLS 8.4.2）に任せる。
      *
      * <p>目標の型は、ラムダ・メソッド参照の式の型として I 行に載る（{@link FactVisitor#preVisit2}）。その親
      * （{@code interface Door extends Opener} の Opener）を変えると返す鍵が変わるが、それは差分更新が部分型の側で
-     * 拾う（Door は Opener の部分型なので、Opener が変われば Door も変わった型になる。docs/cache-unification-qa.md の Q77）。
+     * 拾う（Door は Opener の部分型なので、Opener が変われば Door も変わった型になる。経緯は docs/cache-unification-qa.md の Q77）。
      *
      * @return 先頭は SAM 自身の鍵。SAM の鍵を作れなければ空
      */

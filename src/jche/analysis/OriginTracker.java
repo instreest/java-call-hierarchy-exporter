@@ -51,6 +51,8 @@ import jche.cache.ValueNode;
 
 /**
  * 式の「出所」（{@link Origin}）を求める。データフロー解析で具象クラスを特定するための材料集め。
+ * 出所の文法の正本は {@link Origin} と {@link jche.cache.CacheFormat}、値から言えること・言えないことは
+ * docs/static-analysis-limits.md（ここのコメントの「経緯は docs/…-qa.md」は、なぜそうしたかの記録）。
  *
  * <h2>変数の出所の表</h2>
  * メソッドに入る直前に、そのメソッド本体を先読みして
@@ -505,7 +507,7 @@ final class OriginTracker {
      * {@code addAll}・{@code Collections.addAll(list, …)}、別のメソッドへ渡して詰めてもらう形、別名
      * （{@code alias = list; alias.add(b)}）、再代入、{@code list.listIterator().add(b)}、{@code list::add} を
      * 渡す形、{@code replaceAll}。1 つでも見落とすと、見えた {@code add} の値だけに絞って、実際に回る要素への
-     * 呼び出しを落とす（docs/value-safety-qa.md の Q20）。そこで、次を全部満たすときだけ要素の出所を使う。
+     * 呼び出しを落とす（経緯は docs/value-safety-qa.md の Q20）。そこで、次を全部満たすときだけ要素の出所を使う。
      * <ul>
      *   <li>この本体の中で、引数の無い {@code new}（匿名クラスの本体なし）で初期化したローカル変数。
      *       作る型は {@code java.util} のコレクション（利用者の型は、コンストラクタや反復子が何を返すか分からない）</li>
@@ -746,7 +748,7 @@ final class OriginTracker {
      * {@code r=} に付ける（{@code Z:fx.Dao#describe()|r=F:fx.App#dao}）。参照先が仮想メソッドなら
      * 実際に動くのはレシーバの実行時クラスの実装（JLS 15.13.3）で、読み手はこの出所から
      * その実装を引く。レシーバは参照を作った時点で評価されるので、出所は参照を書いた
-     * メソッドから見たもの（docs/lambda-expansion-qa.md の Q12）。
+     * メソッドから見たもの（経緯は docs/lambda-expansion-qa.md の Q12）。
      */
     String functionalOriginOf(Expression ex) {
         Expression e = unwrapValue(ex);
@@ -829,7 +831,7 @@ final class OriginTracker {
         if (e instanceof CharacterLiteral c) {
             // 値は JDT が評価したものを使う（数値と同じ）。{@code CharacterLiteral.charValue()} は表記を自分で読み直し、
             // Java 15 のエスケープ {@code '\s'}（空白。JLS 3.10.7）を知らずに例外を投げる。以前はそれがファイルの解析ごと
-            // 失敗させていた（ローカル変数の初期化子・比較・case に書いたときだけ。docs/cache-unification-qa.md の
+            // 失敗させていた（ローカル変数の初期化子・比較・case に書いたときだけ。経緯は docs/cache-unification-qa.md の
             // 「'\s' の文字リテラル」）。評価できなければ値は分からないとする
             return constantValueText(c.resolveConstantExpressionValue());
         }
@@ -969,7 +971,7 @@ final class OriginTracker {
      * （かもしれないもの）を修飾したインスタンスフィールドをこの出所にすると、{@code other} の値のはずが
      * {@code this} のコンストラクタ実引数に見えて、誤った具象型に確定し、条件を誤って偽と判定する。
      * そこで修飾した読み取りは {@code F:} にしない（コンパイル時定数なら値だけは使う。{@link #constantOf}）。
-     * 修飾の無い名前と {@code this.f} だけを {@code F:} にする（docs/value-safety-qa.md の Q19）。修飾した読み取りは
+     * 修飾の無い名前と {@code this.f} だけを {@code F:} にする（経緯は docs/value-safety-qa.md の Q19）。修飾した読み取りは
      * 別の種別 {@code O:} にする（{@link #otherFieldOriginOf}。Q25）
      */
     private static boolean isInstanceField(IVariableBinding vb) {
@@ -984,7 +986,7 @@ final class OriginTracker {
      * <p>{@code F:} にすると、読み手は今のオブジェクトのコンストラクタ実引数を当ててしまう（上の {@link #isInstanceField}）。
      * かといって出所にしないと、どのインスタンスでも同じ値（初期化子の {@code new DaoA()}・コンストラクタで入れる
      * ラムダ）で絞れていた呼び出しまで CHA に戻る。種別を分け、読み手はコンストラクタ実引数を当てずに、どの
-     * インスタンスでも同じ値だけを使う（docs/value-safety-qa.md の Q25）
+     * インスタンスでも同じ値だけを使う（経緯は docs/value-safety-qa.md の Q25）
      */
     private String otherFieldOriginOf(IVariableBinding vb) {
         if (vb.getConstantValue() != null) {
