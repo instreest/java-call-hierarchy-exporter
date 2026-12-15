@@ -14,8 +14,8 @@ package jche.analysis;
  * （利用者に見せる文言ではないので、文字列の値にはしない）。
  *
  * <p>ここに無い規則（I 行と照らさないもの）は {@link CacheUpdater} が決める: 型解決に失敗していたブロックは、
- * 何かが変わった実行で必ず解析し直す（{@code CacheUpdater#reanalyzeDependents}）。型階層の指紋が変わったら残りを
- * すべて解析し直す（{@code CacheUpdater#analyzeAllIfHierarchyChanged}）。解析し直したファイルの宣言する型を
+ * 何かが変わった実行で必ず解析し直す（{@code CacheUpdater#reanalyzeDependents}。失敗がどれも足りない型の名前で
+ * 説明できたブロックだけは、I 行のその名前にこの表の規則で当てる）。解析し直したファイルの宣言する型を
  * 変わった型にするか（連鎖）は {@link ReanalysisCascade}。
  */
 enum StaleRule {
@@ -130,6 +130,16 @@ enum StaleRule {
      * <p><b>確かめている検査</b>: 節 8「static オンデマンド import した jar の型に…」「…唯一の下のパッケージを持つ jar を消す」
      */
     LIBRARY_ON_DEMAND(ReanalysisReason.BY_LIBRARY),
+
+    /**
+     * I 行の型（かその頭の部分）が、中身の変わった jar の型。jar をクラスごとに比べられたときだけ当たる。
+     *
+     * <p><b>理由</b>: クラスの名前の増減が無い jar の変化（メソッドを足す・親を変える）は、その型（と入れ子の型・その型を親に持つ jar の型。
+     * jar の親型は I 行に推移的に載る）を使うファイルの事実だけを変えうる。名前が増えた・減ったパッケージは上の 3 つの規則で当たる。
+     *
+     * <p><b>確かめている検査</b>: 節「依存 jar のクラスごとの差」「依存 jar の ABI の差」
+     */
+    LIBRARY_CHANGED_TYPE(ReanalysisReason.BY_LIBRARY),
 
     // ---- 型とパッケージの衝突（I 行を見ない。自分のパッケージだけで決まる）----
 

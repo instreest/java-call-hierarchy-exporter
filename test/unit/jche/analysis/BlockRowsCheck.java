@@ -14,6 +14,7 @@ import jche.cache.CacheReader;
 import jche.cache.DependenciesRow;
 import jche.cache.FileAnalysis;
 import jche.cache.FileRow;
+import jche.cache.ResolutionFailure;
 import jche.cache.TypeFact;
 
 /**
@@ -65,11 +66,40 @@ public final class BlockRowsCheck {
         expect("I 行は読んで書き直しても同じ行", rows.get(1), i.toRow());
         expect("同じ解析結果からは同じ行", rows, BlockRows.of(fa));
 
+        // ---- 解決状態（F 行）と失敗した箇所（X 行。I 行の次）。書いた状態を読み手が同じに読む ----
+        expect("エラーのあるファイルは FAILED", CacheFormat.RESOLUTION_FAILED, f.resolution());
+        expect("FAILED: resolutionFailed", true, f.resolutionFailed());
+        expect("FAILED: resolutionNamed", false, f.resolutionNamed());
+        FileRow clean = FileRow.fromRow(CacheFormat.columnsOf(BlockRows.of(new FileAnalysis("src/p/C.java", 1)).get(0)));
+        expect("失敗の無いファイルは OK", CacheFormat.RESOLUTION_OK, clean.resolution());
+        expect("OK: resolutionFailed", false, clean.resolutionFailed());
+        FileAnalysis named = new FileAnalysis("src/p/N.java", 7);
+        named.errors = 1;
+        named.noteFailure(ResolutionFailure.IMPORT, "gone.lib.Lib", 2, true);
+        named.failuresExplained = true;
+        List<String> namedRows = BlockRows.of(named);
+        FileRow n = FileRow.fromRow(CacheFormat.columnsOf(namedRows.get(0)));
+        expect("どの失敗も名前で説明できたファイルは NAMED", CacheFormat.RESOLUTION_NAMED, n.resolution());
+        expect("NAMED: resolutionFailed（失敗ではある）", true, n.resolutionFailed());
+        expect("NAMED: resolutionNamed", true, n.resolutionNamed());
+        expect("NAMED: F 行は読んで書き直しても同じ行", namedRows.get(0), n.toRow());
+        expect("X 行は I 行の次", CacheFormat.ROW_RESOLUTION_FAILURE, CacheFormat.rowTypeOf(namedRows.get(2)));
+        expect("NAMED: 検査値が合う", n.crc(),
+                n.withCrc("").sealedWith(namedRows.subList(1, namedRows.size())).crc());
+        named.noteFailure(ResolutionFailure.CALL, "run", 3, false);
+        expect("説明できない失敗が 1 つでもあれば FAILED", CacheFormat.RESOLUTION_FAILED,
+                FileRow.fromRow(CacheFormat.columnsOf(BlockRows.of(named).get(0))).resolution());
+        FileAnalysis notWhole = new FileAnalysis("src/p/M.java", 7);
+        notWhole.noteFailure(ResolutionFailure.IMPORT, "gone.lib.Lib", 2, true);
+        expect("ファイル全体の決まりを満たさなければ FAILED", CacheFormat.RESOLUTION_FAILED,
+                FileRow.fromRow(CacheFormat.columnsOf(BlockRows.of(notWhole).get(0))).resolution());
+
         // ---- 解析できなかったファイルの印: F 行と I 行だけ。内容ハッシュは空（次回かならず解析し直す） ----
         List<String> marker = BlockRows.failedMarker("src/p/Broken.java", 9);
         FileRow failed = FileRow.fromRow(CacheFormat.columnsOf(marker.get(0)));
         expect("印: path", "src/p/Broken.java", failed.path());
         expect("印: hash は空", "", failed.hash());
+        expect("印: 解決状態は FAILED", CacheFormat.RESOLUTION_FAILED, failed.resolution());
         expect("印: 検査値が合う", failed.crc(),
                 failed.withCrc("").sealedWith(marker.subList(1, marker.size())).crc());
 
@@ -78,6 +108,13 @@ public final class BlockRowsCheck {
         expect("列の無い F 行: path は null", null, bare.path());
         expect("列の無い F 行: size", FileRow.NO_SIZE, bare.size());
         expect("列の無い F 行: crc は空", "", bare.crc());
+        expect("列の無い F 行: 解決状態は失敗とみなす", true, bare.resolutionFailed());
+        expect("列の無い F 行: 名前で特定できた失敗ではない", false, bare.resolutionNamed());
+        expect("読めない解決状態は失敗とみなし、名前で特定できた失敗にはしない", List.of(true, false),
+                List.of(FileRow.fromRow(new String[] {"F", "x.java", "1", "0", "h", "0", "0", "named", "c"})
+                                .resolutionFailed(),
+                        FileRow.fromRow(new String[] {"F", "x.java", "1", "0", "h", "0", "0", "named", "c"})
+                                .resolutionNamed()));
         FileRow junk = FileRow.fromRow(new String[] {"F", "x.java", "12x", "?", "h"});
         expect("数でない size", FileRow.NO_SIZE, junk.size());
         expect("数でない errors は 0", 0, junk.errors());

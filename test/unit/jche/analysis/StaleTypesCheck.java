@@ -145,6 +145,31 @@ public final class StaleTypesCheck {
         expect("jar の側だけを見る touchesLibrary", true, both.touchesLibrary("org.lib.K,p.A", "z"));
         expect("jar に触れない I 行の touchesLibrary", false, both.touchesLibrary("p.A", "z"));
 
+        // ---- 中身の変わった jar の型（クラスごとに比べられたとき）: その型と入れ子の型にだけ当てる ----
+        StaleTypes libraryTypes = new StaleTypes(Set.of(), Set.of("org.lib.K"));
+        expect("jar の型だけの変化: isEmpty", false, libraryTypes.isEmpty());
+        expect("jar の型だけの変化: hasSourceChanges", false, libraryTypes.hasSourceChanges());
+        rule("中身の変わった jar の型", libraryTypes, "org.lib.K", "z", StaleRule.LIBRARY_CHANGED_TYPE);
+        rule("中身の変わった jar の型の入れ子の型", libraryTypes, "org.lib.K.Inner", "z", StaleRule.LIBRARY_CHANGED_TYPE);
+        rule("クラスファイルの名前のまま残った入れ子の型（$）", libraryTypes, "org.lib.K$Inner", "z",
+                StaleRule.LIBRARY_CHANGED_TYPE);
+        rule("中身の変わった jar の型のメンバーを持ち込む import", libraryTypes, "org.lib.K.*", "z",
+                StaleRule.LIBRARY_CHANGED_TYPE);
+        rule("同じパッケージの変わっていない jar の型", libraryTypes, "org.lib.Other", "z", null);
+        rule("そのパッケージのオンデマンド import（名前の増減は無い）", libraryTypes, "org.lib.*", "z", null);
+        rule("自分のパッケージが同じでも当てない", libraryTypes, "java.util.List", "org.lib", null);
+        rule("名前の頭が同じだけの別の型（org.lib.Kx）", libraryTypes, "org.lib.Kx", "z", null);
+        expect("jar の型だけの変化は衝突を見ない", ReanalysisReason.UNTOUCHED,
+                libraryTypes.collidesWithChangedPackage("org"));
+        expect("変わった jar の型を継承する型", true,
+                libraryTypes.inheritsChangedLibrary(type("p.Sub", "org.lib.K")));
+        expect("変わっていない jar の型を継承する型", false,
+                libraryTypes.inheritsChangedLibrary(type("p.Sub", "org.lib.Other")));
+        expect("変わった jar のパッケージの型を継承する型", true,
+                library.inheritsChangedLibrary(type("p.Sub", "org.lib.Any")));
+        expect("自分のパッケージが jar にあるだけの型は継承していない", false,
+                library.inheritsChangedLibrary(type("org.Sub", "java.lang.Object")));
+
         // ---- 中身の分からないパッケージ（解析に失敗したファイルのパッケージ）: jar と同じ決まりで、理由はソース ----
         StaleTypes opaque = new StaleTypes(Set.of());
         opaque.addOpaque("p");

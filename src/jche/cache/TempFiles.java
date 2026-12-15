@@ -23,6 +23,8 @@ import jche.util.Messages;
  *   analysis-cache.tsv.edges-*.tmp         グラフの構築。エッジの記録（{@code jche.graph.CallGraphBuilder}）
  *   analysis-cache.tsv.unresolved-*.tmp    型解決に失敗した呼び出しの一覧に出す行（{@code jche.graph.UnresolvedCalls}）
  *   analysis-cache.tsv.rewrite-*.tmp       解析のあいだにソースが書き換えられたときの、キャッシュの書き直し先
+ *   analysis-cache.tsv.libraries-*.tmp     今回の依存 jar の型索引（{@link LibraryIndex}）。キャッシュを書き終えたら
+ *                                          {@code library-index.tsv} と差し替える
  * </pre>
  * キャッシュ本体の一時ファイル（{@code analysis-cache.tsv.tmp}）は中断からの引き継ぎに使うので、ここには入れない
  * （{@code jche.analysis.CacheUpdater}）。強制終了のときにも消さない（次の実行が引き継ぐ）。
@@ -52,8 +54,14 @@ public final class TempFiles {
      */
     public static final String REWRITE = "rewrite";
 
+    /**
+     * 今回の依存 jar の型索引の書き先（{@link LibraryIndex}。{@code jche.analysis.CacheUpdater}）。キャッシュを書き終えた
+     * （か、そのまま残すと決めた）あとで、前回の索引と差し替える
+     */
+    public static final String LIBRARIES = "libraries";
+
     /** 一時ファイルの種類（{@link #create}。前の実行の残り物を探すときにも使う） */
-    private static final List<String> KINDS = List.of(DEPS, EDGES, UNRESOLVED, REWRITE);
+    private static final List<String> KINDS = List.of(DEPS, EDGES, UNRESOLVED, REWRITE, LIBRARIES);
     private static final String SUFFIX = ".tmp";
 
     /**

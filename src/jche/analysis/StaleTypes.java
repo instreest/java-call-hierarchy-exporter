@@ -26,7 +26,8 @@ import jche.config.ProjectLayout;
  *
  * <p>判定は<b>型かパッケージの単位</b>で、名前の一部（単純名・エラーの引数に現れた名前）は照合しない。
  * 型解決に失敗していたブロックは、名前を照合せず、何かが変わった実行では必ず解析し直す
- * （{@link CacheUpdater#reanalyzeDependents}）。新しい型による名前の隠蔽（JLS 6.4.1）は、その型ができたパッケージ
+ * （{@link CacheUpdater#reanalyzeDependents}）。失敗がどれも足りない型の名前で説明できたブロック（{@link FailureExplainer}）
+ * だけは、I 行に載ったその名前（型の単位）で当てる。新しい型による名前の隠蔽（JLS 6.4.1）は、その型ができたパッケージ
  * （自分のパッケージ・オンデマンド import のパッケージ）で当てる（{@link StaleRule#NEW_TYPE_HIDES_NAMES}）。名前を切って照合する規則は、
  * 何を区切りにするか・何を拾うかの入れ忘れがそのまま静かな取りこぼしになったので、やめた
  * （docs/cache-unification-qa.md の Q131）。
@@ -55,7 +56,15 @@ final class StaleTypes {
     private final Changes changes;
 
     StaleTypes(Set<String> libraryPackages) {
-        this.changes = new Changes(libraryPackages);
+        this(libraryPackages, Set.of());
+    }
+
+    /**
+     * @param libraryPackages 変わった jar のパッケージ（{@link LibraryDiff#changedPackages}）
+     * @param libraryTypes    中身の変わった jar の型（{@link LibraryDiff#changedTypes}）
+     */
+    StaleTypes(Set<String> libraryPackages, Set<String> libraryTypes) {
+        this.changes = new Changes(libraryPackages, libraryTypes);
     }
 
     // =====================================================================
@@ -146,6 +155,13 @@ final class StaleTypes {
         /** 追加・変更・削除された jar のパッケージと、その頭の部分 */
         final Set<String> libraryPackages;
         final Set<String> libraryPrefixes = new HashSet<>();
+        /**
+         * 中身の変わった jar の型（FQN。入れ子の型の区切りは {@code .}）。依存 jar をクラスごとに比べられたときだけ入る
+         * （{@link LibraryDiff#changedTypes}）。名前の増減は無い（あればパッケージが {@link #libraryPackages} に入る）ので、
+         * 名前の隠蔽・型とパッケージの衝突は見ず、その型（か入れ子の型）を I 行に持つブロックだけに当てる
+         * （{@link #touchesLibraryType}）
+         */
+        final Set<String> libraryTypes;
     /**
      * 中身（宣言する型）の分からないソースのパッケージ。解析に失敗したファイル（{@link BlockWriter#failed}）と、
      * 無効になった・消えたブロックのうち型を 1 つも宣言していなかったもの（解析に失敗したファイルの印のブロックを含む）の
@@ -167,8 +183,9 @@ final class StaleTypes {
         final Set<String> parentsOfChangedSource = new HashSet<>();
         final Set<String> parentsOfChangedLibrary = new HashSet<>();
 
-        Changes(Set<String> libraryPackages) {
+        Changes(Set<String> libraryPackages, Set<String> libraryTypes) {
             this.libraryPackages = new HashSet<>(libraryPackages);
+            this.libraryTypes = new HashSet<>(libraryTypes);
             for (String p : libraryPackages) {
                 addPrefixes(p, libraryPrefixes);
             }
@@ -176,7 +193,7 @@ final class StaleTypes {
         }
 
         boolean isEmpty() {
-            return types.isEmpty() && libraryPackages.isEmpty() && opaquePackages.isEmpty()
+            return types.isEmpty() && libraryPackages.isEmpty() && libraryTypes.isEmpty() && opaquePackages.isEmpty()
                     && changedSourcePackages.isEmpty();
         }
 
@@ -249,17 +266,58 @@ final class StaleTypes {
             return ownPackage == null || newTopLevelPackages.contains(ownPackage);
         }
 
-        /** I 行が変わった jar のパッケージに触れるか（{@link StaleTypes#packageMatch}）。当たらなければ null */
+        /**
+         * I 行が変わった jar のパッケージ（{@link StaleTypes#packageMatch}）か、中身の変わった jar の型
+         * （{@link #touchesLibraryType}）に触れるか。当たらなければ null
+         */
         StaleRule libraryRule(String depsCsv, String ownPackage) {
             PackageMatch m = packageMatch(depsCsv, ownPackage, libraryPackages, libraryPrefixes);
             if (m == null) {
-                return null;
+                return touchesLibraryType(depsCsv) ? StaleRule.LIBRARY_CHANGED_TYPE : null;
             }
             return switch (m) {
                 case OWN_PACKAGE -> StaleRule.LIBRARY_OWN_PACKAGE;
                 case TYPE -> StaleRule.LIBRARY_TYPE;
                 case ON_DEMAND -> StaleRule.LIBRARY_ON_DEMAND;
             };
+        }
+
+        /**
+         * I 行が、中身の変わった jar の型（{@link #libraryTypes}）に触れるか。I 行の名前（オンデマンド import
+         * {@code 名前.*} は {@code .*} を外した名前）が、その型そのものか、その型の入れ子の型（頭の部分がその型）なら触れている。
+         * <ul>
+         *   <li>jar の型の親型（{@code java.*} 以外）は、その型を名前にしたファイルの I 行に推移的に載っている
+         *       （{@link BindingNames} の「型の頭」）ので、親の中身が変わったときも、子を使うファイルに当たる</li>
+         *   <li>入れ子の型は外側の型のクラスファイルにも書かれる（InnerClasses 属性）が、外側の型の本体だけが変わったときは
+         *       入れ子の型のクラスファイルは変わらない。入れ子の型を名前にするファイルは、外側の型から継承の探索・可視性の
+         *       判定を受けるので、頭の部分でも当てる</li>
+         *   <li>I 行にクラスファイルの名前のまま（{@code a.Outer$Inner}）残った型（{@link #underChangedType}）にも当たるよう、
+         *       {@code $} は {@code .} と同じ区切りとして比べる</li>
+         * </ul>
+         * 名前の増減は無いので、自分のパッケージ・パッケージの頭の部分では当てない（{@link StaleTypes#packageMatch} との違い）
+         */
+        boolean touchesLibraryType(String depsCsv) {
+            if (depsCsv.isEmpty() || libraryTypes.isEmpty()) {
+                return false;
+            }
+            for (String d : depsCsv.split(",")) {
+                if (d.isEmpty()) {
+                    continue;
+                }
+                String name = d.endsWith(".*") ? d.substring(0, d.length() - 2) : d;
+                if (name.indexOf('$') >= 0) {
+                    name = name.replace('$', '.');
+                }
+                if (libraryTypes.contains(name)) {
+                    return true;
+                }
+                for (int i = name.indexOf('.'); i > 0; i = name.indexOf('.', i + 1)) {
+                    if (libraryTypes.contains(name.substring(0, i))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /** I 行が中身の分からないパッケージに触れるか（{@link StaleTypes#packageMatch}）。当たらなければ null */
@@ -548,11 +606,48 @@ final class StaleTypes {
 
     /**
      * I 行が変わった jar のパッケージに触れるか。{@link #touches} の jar の側で、ソースの変化に触れるかとは
-     * 別に見る（解析し直したときに連鎖させるか。{@link BlockWriter#jarDriven}）
+     * 別に見る（解析し直したときに連鎖させるかの判定に使う。{@link BlockWriter#libraryDriven}）
      */
     boolean touchesLibrary(String depsCsv, String ownPackage) {
         return changes.libraryRule(depsCsv, ownPackage) != null;
     }
+
+    /**
+     * 型が、変わった jar の型か、変わった jar のパッケージの型を<b>継承しているか</b>（H 行の親型・親クラスの連鎖・
+     * jar の型の推移的な親型のどれかが当たるか。{@link BlockWriter#libraryDriven}）。
+     *
+     * <p>jar の変化で解析し直したファイルの型を使う側（その型だけを I 行に持つファイル）の事実が変わるのは、
+     * その型の宣言が変わったとき（宣言の指紋。{@link ReanalysisCascade#WHEN_DECLARATIONS_CHANGED}）と、その型が jar の
+     * 親から継承するものが変わったときだけである（docs/cache-unification-qa.md の Q84 の {@code Sub extends l1.Mid}、
+     * {@code Mid extends l2.Top}）。継承するものが変わるなら、親を辿った先のどれかのクラスの形（親の一覧を含む）が
+     * 変わっているか、クラスの名前が増えた・減ったパッケージにあるので、H 行の名前と照らせば分かる。
+     * 本体の中でだけ jar の型を使っているファイルは当たらない。
+     *
+     * <p>自分のパッケージでは当てない（{@link #touchesLibrary} との違い）。同じパッケージに足された jar の型が宣言の
+     * 名前を隠したなら、宣言の指紋が変わる
+     */
+    boolean inheritsChangedLibrary(TypeFact t) {
+        if (changes.libraryPackages.isEmpty() && changes.libraryTypes.isEmpty()) {
+            return false;
+        }
+        StringBuilder names = new StringBuilder();
+        for (String s : t.superTypes()) {
+            names.append(s).append(',');
+        }
+        for (String s : t.superclasses()) {
+            names.append(s).append(',');
+        }
+        for (String pair : t.binarySupertypes()) {
+            // 「jar の型>親型」。どちらの側も、この型から親を辿って着く jar の型
+            names.append(pair.replace('>', ',')).append(',');
+        }
+        String csv = names.toString();
+        return packageMatch(csv, NO_PACKAGE, changes.libraryPackages, changes.libraryPrefixes) != null
+                || changes.touchesLibraryType(csv);
+    }
+
+    /** どのパッケージとも一致しない、自分のパッケージの代わり（{@link #inheritsChangedLibrary}） */
+    private static final String NO_PACKAGE = "\u0000";
 
     /**
      * I 行が中身の分からないパッケージ（{@link Changes#opaquePackages}）に触れるか。触れていたブロックは、変わった jar に

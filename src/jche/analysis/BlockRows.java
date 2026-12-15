@@ -28,6 +28,7 @@ import jche.cache.Guard;
 import jche.cache.HintFact;
 import jche.cache.MethodDeclFact;
 import jche.cache.OverrideFact;
+import jche.cache.ResolutionFailure;
 import jche.cache.ReturnFact;
 import jche.cache.SymbolTable;
 import jche.cache.TypeFact;
@@ -112,6 +113,10 @@ final class BlockRows {
         // I行はF行の直後に置く（差分更新で、ブロックを読み進める前に依存を判定するため）。
         // 依存・自分の宣言の指紋の 2 列
         body.add(new DependenciesRow(String.join(",", dependenciesOf(fa)), declarationsDigestOf(fa)).toRow());
+        // 型解決に失敗した箇所（X 行）は I 行の直後。記録のための行で、読み手は判定に使わない
+        for (ResolutionFailure x : fa.failures()) {
+            body.add(x.toRow());
+        }
         body.addAll(symbols.rows());
         // 値グラフ（N行）は番号順。参照する行（G・R・C/U・J 行）より前にあれば、読み手は 1 回で取り込める
         for (ValueNode n : fa.valueNodes) {
@@ -145,7 +150,7 @@ final class BlockRows {
 
         // 検査値は F 行（crc 列を空にした形）から始める。F 行の件数も守る（CacheFormat の「ブロックの検査値」）
         FileRow file = new FileRow(fa.relativePath, fa.size, fa.errors, fa.hash, fa.syntaxErrors,
-                fa.unresolvedCount(), "").sealedWith(body);
+                fa.unresolvedCount(), fa.resolutionState(), "").sealedWith(body);
         List<String> rows = new ArrayList<>(body.size() + 1);
         rows.add(file.toRow());
         rows.addAll(body);
@@ -158,7 +163,8 @@ final class BlockRows {
      */
     static List<String> failedMarker(String relativePath, long size) {
         List<String> body = List.of(DependenciesRow.EMPTY.toRow());
-        return List.of(new FileRow(relativePath, size, 0, "", 0, 0, "").sealedWith(body).toRow(), body.get(0));
+        return List.of(new FileRow(relativePath, size, 0, "", 0, 0, CacheFormat.RESOLUTION_FAILED, "")
+                .sealedWith(body).toRow(), body.get(0));
     }
 
     /**

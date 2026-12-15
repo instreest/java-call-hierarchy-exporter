@@ -92,7 +92,9 @@ for name in demo demojar incremental jls; do
             > out.log 2>&1; then
         echo "  NG   題材 $name の解析に失敗しました"; tail -5 out.log; echo "FAIL"; exit 1
     fi
-    caches=$(ls .cache/"$name"/*/*.tsv 2>/dev/null | LC_ALL=C sort)
+    # 事実を持つのはキャッシュ本体だけ。隣の依存 jar の型索引（library-index.tsv）は影響範囲を狭めるためだけの
+    # 情報で、キャッシュの版には入らない（jche.cache.LibraryIndex）ので、ここでは見ない
+    caches=$(ls .cache/"$name"/*/analysis-cache.tsv 2>/dev/null | LC_ALL=C sort)
     if [ -z "$caches" ]; then
         echo "  NG   題材 $name のキャッシュができていません"; echo "FAIL"; exit 1
     fi
