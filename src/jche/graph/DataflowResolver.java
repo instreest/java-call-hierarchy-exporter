@@ -117,20 +117,20 @@ public final class DataflowResolver {
     }
 
     /**
-     * どの材料で具象クラスを決めたかを表すラベル。
+     * どの材料で具象クラスを決めたか（解決の種類）。
      *
      * 何を根拠に絞ったかで、利用者が結果をどれだけ信用してよいかが変わるため、
      * 値の種別ごとに分ける（注記に「解決:ラベル」として出る）。
      *
      * @param recvKind レシーバの値の種別（{@link ValueStore#kind}。無ければ {@link Origin#UNKNOWN}）
      */
-    public static String labelFor(char recvKind) {
+    public static Resolution.Kind kindFor(char recvKind) {
         return switch (recvKind) {
-            case Origin.FIELD, Origin.OTHER_FIELD -> Resolution.DATAFLOW_FIELD;
-            case Origin.PARAM, Origin.CAPTURED -> Resolution.DATAFLOW_PARAM;
-            case Origin.NEW -> Resolution.DATAFLOW_NEW;
-            case Origin.FUNCTIONAL -> Resolution.DATAFLOW_LAMBDA;
-            default -> Resolution.DATAFLOW_FACTORY;
+            case Origin.FIELD, Origin.OTHER_FIELD -> Resolution.Kind.DATAFLOW_FIELD;
+            case Origin.PARAM, Origin.CAPTURED -> Resolution.Kind.DATAFLOW_PARAM;
+            case Origin.NEW -> Resolution.Kind.DATAFLOW_NEW;
+            case Origin.FUNCTIONAL -> Resolution.Kind.DATAFLOW_LAMBDA;
+            default -> Resolution.Kind.DATAFLOW_FACTORY;
         };
     }
 
@@ -622,18 +622,18 @@ public final class DataflowResolver {
         switch (reflectiveKindOf(calleeId)) {
             case REFLECT_INVOKE: {
                 int[] targets = invokeTargets(graph.recvNode(edgeIndex), graph.argsNode(edgeIndex), ctx);
-                return (targets == null) ? null : new Resolution(targets, Resolution.REFLECTION);
+                return (targets == null) ? null : new Resolution(targets, Resolution.Kind.REFLECTION);
             }
             case REFLECT_FOR_NAME: {
                 // Class.forName("a.B") はクラスを初期化する。static初期化子があればそこへ
                 int fqn = classNameOf(values.argAt(graph.argsNode(edgeIndex), 0), ctx);
                 int init = (fqn < 0) ? -1 : methods.idOf(strings.get(fqn) + "#<clinit>()");
-                return (init < 0) ? null : Resolution.single(init, Resolution.REFLECTION_INIT);
+                return (init < 0) ? null : Resolution.single(init, Resolution.Kind.REFLECTION_INIT);
             }
             case REFLECT_CLASS_NEW_INSTANCE: {
                 int fqn = classOf(graph.recvNode(edgeIndex), ctx, 0);
                 int ctor = (fqn < 0) ? -1 : methods.idOf(strings.get(fqn) + "#<init>()");
-                return (ctor < 0) ? null : Resolution.single(ctor, Resolution.REFLECTION);
+                return (ctor < 0) ? null : Resolution.single(ctor, Resolution.Kind.REFLECTION);
             }
             case REFLECT_CTOR_NEW_INSTANCE: {
                 int recv = graph.recvNode(edgeIndex);
@@ -650,7 +650,7 @@ public final class DataflowResolver {
                     return null;
                 }
                 int ctor = methods.idOf(strings.get(fqn) + "#<init>(" + params + ")");
-                return (ctor < 0) ? null : Resolution.single(ctor, Resolution.REFLECTION);
+                return (ctor < 0) ? null : Resolution.single(ctor, Resolution.Kind.REFLECTION);
             }
             default:
                 return null;

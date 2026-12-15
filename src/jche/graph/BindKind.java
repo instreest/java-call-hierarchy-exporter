@@ -59,22 +59,22 @@ public final class BindKind {
     }
 
     /**
-     * 段0 の解決ラベル。仕様の上で仮想呼び出しでないもの（JLS 15.12.3 の呼び出し方式 static / nonvirtual / super と
+     * 段0 の解決結果（候補は {@code target} の 1 件）。仕様の上で仮想呼び出しでないもの（JLS 15.12.3 の呼び出し方式 static / nonvirtual / super と
      * コンストラクタ。JVMS では invokestatic / invokespecial）は "STATIC_BOUND:理由"、
      * 仮想呼び出し（invokevirtual）だが上書きできないので選ばれる本体が 1 つに決まるもの（final メソッド・
      * final クラスのメソッド。JLS 8.4.3.3・8.1.1.2）は "NOT_OVERRIDABLE:理由" として出力に残す。
      * どちらも候補は呼び出し先の 1 件で扱いは同じで、名前だけを仕様に合わせて分ける
      * （docs/resolved-by-naming-qa.md の Q3）
      */
-    public static String label(char bindKind) {
+    public static Resolution resolutionOf(char bindKind, int target) {
         return switch (bindKind) {
-            case FINAL_METHOD -> Resolution.NOT_OVERRIDABLE_PREFIX + "FINAL_METHOD";
-            case FINAL_CLASS -> Resolution.NOT_OVERRIDABLE_PREFIX + "FINAL_CLASS";
-            case PRIVATE -> Resolution.STATIC_BOUND_PREFIX + "PRIVATE";
-            case STATIC -> Resolution.STATIC_BOUND_PREFIX + "STATIC";
-            case CONSTRUCTOR -> Resolution.STATIC_BOUND_PREFIX + "CTOR";
-            case SUPER -> Resolution.STATIC_BOUND_PREFIX + "SUPER";
-            default -> Resolution.STATIC_BOUND_PREFIX + "OTHER";
+            case FINAL_METHOD -> Resolution.single(target, Resolution.Kind.NOT_OVERRIDABLE, "FINAL_METHOD");
+            case FINAL_CLASS -> Resolution.single(target, Resolution.Kind.NOT_OVERRIDABLE, "FINAL_CLASS");
+            case PRIVATE -> Resolution.single(target, Resolution.Kind.STATIC_BOUND, "PRIVATE");
+            case STATIC -> Resolution.single(target, Resolution.Kind.STATIC_BOUND, "STATIC");
+            case CONSTRUCTOR -> Resolution.single(target, Resolution.Kind.STATIC_BOUND, "CTOR");
+            case SUPER -> Resolution.single(target, Resolution.Kind.STATIC_BOUND, "SUPER");
+            default -> Resolution.single(target, Resolution.Kind.STATIC_BOUND, "OTHER");
         };
     }
 }

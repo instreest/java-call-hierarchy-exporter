@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 import jche.cache.HintFact;
 import jche.cache.Origin;
@@ -50,8 +51,7 @@ public final class CallResolver {
     private final TypeRules typeRules;
 
     /** 段1の結果のメモ（メソッドIDごと。仮想呼び出しのみ対象） */
-    private int[][] resolvedTargets;
-    private String[] resolvedLabels;
+    private Resolution[] resolvedByDeclaration;
     /**
      * {@link #resolve} の結果のメモ（エッジごと）。
      *
@@ -60,16 +60,20 @@ public final class CallResolver {
      * 現れる。毎回ヒントの走査・拡張への問い合わせ・親を辿る BFS をやり直すと、
      * 大規模プロジェクトでは解決だけで時間の大半を使う。
      *
-     * メモリはエッジあたり参照 2 本。候補が 1 件の結果は {@link #singletonOf} で配列を
-     * メソッドごとに共有し、ラベルは定数か {@link #internLabel} で共有するので、
+     * メモリはエッジあたり参照 2 本と 1 バイト。候補が 1 件の結果は {@link #singletonOf} で配列を
+     * メソッドごとに共有し、種類は列挙の番号、添える語は定数か {@link #internDetail} で共有するので、
      * エッジ数ぶんの配列や文字列を新たに抱えることはない。
      */
     private int[][] edgeTargets;
-    private String[] edgeLabels;
+    /** 種類（{@link Resolution.Kind} の番号） */
+    private byte[] edgeKinds;
+    /** 種類に添える語（無ければ null） */
+    private String[] edgeDetails;
+    private static final Resolution.Kind[] KINDS = Resolution.Kind.values();
     /** 候補 1 件の int[] をメソッドIDごとに共有する（エッジごとに new int[1] しない） */
     private int[][] singletons;
-    /** 動的に組み立てるラベル（"STATIC_BOUND:理由" 等）の共有 */
-    private final HashMap<String, String> labelPool = new HashMap<>();
+    /** 種類に添える語（拡張のラベル・フレームワーク名）の共有 */
+    private final HashMap<String, String> detailPool = new HashMap<>();
     /** 既に警告した「使えない候補」（{@link #warnUnusableCandidate}）。同じものを繰り返さないため */
     private final HashSet<String> warnedCandidates = new HashSet<>();
     /** 解決後の入次数。宣言型ではなく解決先に対して数える */
@@ -138,7 +142,7 @@ public final class CallResolver {
      * その辺の呼び出し先（jar の中）が、規則で呼び戻すメソッド。無ければ空。
      *
      * 通常の解決（{@link #resolve}）とは別の候補として扱う。呼び出し先そのものの行は
-     * そのまま出し、その次に呼び戻される側を {@link Resolution#CALLBACK} で並べる。
+     * そのまま出し、その次に呼び戻される側を {@link Resolution.Kind#CALLBACK} で並べる。
      *
      * @param ctx 経路で分かっていること。null なら経路に依らず決まるもの（new した型・ラムダ）だけ
      */
@@ -158,11 +162,12 @@ public final class CallResolver {
     public Resolution resolve(int edgeIndex) {
         if (edgeTargets == null) {
             edgeTargets = new int[graph.edgeCount()][];
-            edgeLabels = new String[graph.edgeCount()];
+            edgeKinds = new byte[graph.edgeCount()];
+            edgeDetails = new String[graph.edgeCount()];
         }
         int[] memo = edgeTargets[edgeIndex];
         if (memo != null) {
-            return new Resolution(memo, edgeLabels[edgeIndex]);
+            return new Resolution(memo, KINDS[edgeKinds[edgeIndex]], edgeDetails[edgeIndex]);
         }
         Resolution res = resolveUncached(edgeIndex);
         int[] targets = res.targets();
@@ -170,8 +175,9 @@ public final class CallResolver {
             targets = singletonOf(targets[0]);
         }
         edgeTargets[edgeIndex] = targets;
-        edgeLabels[edgeIndex] = internLabel(res.label());
-        return new Resolution(targets, edgeLabels[edgeIndex]);
+        edgeKinds[edgeIndex] = (byte) res.kind().ordinal();
+        edgeDetails[edgeIndex] = internDetail(res.detail());
+        return new Resolution(targets, res.kind(), edgeDetails[edgeIndex]);
     }
 
     private int[] singletonOf(int methodId) {
@@ -186,9 +192,12 @@ public final class CallResolver {
         return a;
     }
 
-    private String internLabel(String label) {
-        String shared = labelPool.putIfAbsent(label, label);
-        return (shared == null) ? label : shared;
+    private String internDetail(String detail) {
+        if (detail == null) {
+            return null;
+        }
+        String shared = detailPool.putIfAbsent(detail, detail);
+        return (shared == null) ? detail : shared;
     }
 
     private Resolution resolveUncached(int edgeIndex) {
@@ -205,7 +214,7 @@ public final class CallResolver {
 
         // --- importからの推定（未検証の外部ライブラリ呼び出し） ---
         if (bindKind == BindKind.GUESSED) {
-            return Resolution.single(calleeId, Resolution.EXTERNAL_GUESS);
+            return Resolution.single(calleeId, Resolution.Kind.EXTERNAL_GUESS);
         }
 
         // --- 段0: 静的束縛・上書きできないメソッド ---
@@ -216,8 +225,8 @@ public final class CallResolver {
             if (custom != null) {
                 return custom;
             }
-            return Resolution.single(bindKind == BindKind.SUPER ? superTarget(edgeIndex, calleeId) : calleeId,
-                    BindKind.label(bindKind));
+            return BindKind.resolutionOf(bindKind,
+                    bindKind == BindKind.SUPER ? superTarget(edgeIndex, calleeId) : calleeId);
         }
 
         // --- ラムダ／メソッド参照が渡ってきた呼び出し（経路に依らず決まる分） ---
@@ -234,7 +243,7 @@ public final class CallResolver {
         // --- 段1: オーバーライド候補 ---
         String qualifier = usableQualifier(edgeIndex, calleeId);
         Resolution base = resolveVirtual(calleeId, qualifier);
-        if (!Resolution.CHA.equals(base.label())) {
+        if (base.kind() != Resolution.Kind.CHA) {
             return base;
         }
 
@@ -254,7 +263,7 @@ public final class CallResolver {
         }
         if (!fromNew.isEmpty()) {
             return new Resolution(fromNew.toArray(),
-                    fromNew.size() == 1 ? Resolution.LOCAL_NEW : Resolution.LOCAL_NEW_MULTI);
+                    fromNew.size() == 1 ? Resolution.Kind.LOCAL_NEW : Resolution.Kind.LOCAL_NEW_MULTI);
         }
 
         // --- 段3: ライブラリ呼び出し規則（種類 C）→ 拡張 ---
@@ -274,7 +283,7 @@ public final class CallResolver {
             int recv = graph.recvNode(edgeIndex);
             int resolved = dataflow.targetOf(recv, calleeId, null);
             if (resolved >= 0) {
-                return Resolution.single(resolved, DataflowResolver.labelFor(graph.values().kind(recv)));
+                return Resolution.single(resolved, DataflowResolver.kindFor(graph.values().kind(recv)));
             }
         }
 
@@ -319,7 +328,7 @@ public final class CallResolver {
                 && callsOnSameObject(edgeIndex)) {
             int impl = graph.selection().implementationOf(thisType, calleeId);
             if (impl >= 0) {
-                res = Resolution.single(impl, Resolution.DATAFLOW_THIS);
+                res = Resolution.single(impl, Resolution.Kind.DATAFLOW_THIS);
             }
         }
 
@@ -347,7 +356,7 @@ public final class CallResolver {
             int recv = graph.recvNode(edgeIndex);
             int viaPath = dataflow.targetOf(recv, calleeId, ctx);
             if (viaPath >= 0) {
-                res = Resolution.single(viaPath, DataflowResolver.labelFor(graph.values().kind(recv)));
+                res = Resolution.single(viaPath, DataflowResolver.kindFor(graph.values().kind(recv)));
             }
         }
         // 具象型までは決まらなくても、経路で渡ってきた値の宣言の型（実行時の型の上限）で候補を絞る
@@ -413,7 +422,7 @@ public final class CallResolver {
      * 呼び出し先の段の「this の実行時クラス」になる（{@link #resolveOnPath(int, DataflowContext, String)}）。
      *
      * <p>返すのは、型が「その型そのもの」と言えるものだけ: 同じメソッドの中の {@code new}
-     * （{@link Resolution#LOCAL_NEW} / {@code LOCAL_NEW_MULTI}。{@code target} を選ぶ型が 1 つのとき）と、
+     * （{@link Resolution.Kind#LOCAL_NEW} / {@code LOCAL_NEW_MULTI}。{@code target} を選ぶ型が 1 つのとき）と、
      * レシーバの値を追って {@code new} に届いたもの（その場の {@code new}・ファクトリの戻り値・引数・フィールド）。
      * 後者は実装をどの段で決めたかを問わない（上書きが無くて段 0 で決まった {@code new A().run()} も A）。
      * 型の上限（{@code DATAFLOW_DECLARED_TYPE}・{@code SINGLE_IMPL}）、DI の Bean 定義（プロキシや部分型が
@@ -422,9 +431,9 @@ public final class CallResolver {
      */
     public String exactReceiverTypeOf(int edgeIndex, DataflowContext ctx, Resolution res, int target) {
         int calleeId = graph.calleeOf(edgeIndex);
-        String label = res.label();
+        Resolution.Kind kind = res.kind();
         String type = null;
-        if (Resolution.LOCAL_NEW.equals(label) || Resolution.LOCAL_NEW_MULTI.equals(label)) {
+        if (kind == Resolution.Kind.LOCAL_NEW || kind == Resolution.Kind.LOCAL_NEW_MULTI) {
             for (Hint h : graph.hintsOf(edgeIndex)) {
                 if (!HintFact.KIND_NEW.equals(h.kind())
                         || graph.selection().implementationOf(h.value(), calleeId) != target) {
@@ -478,11 +487,11 @@ public final class CallResolver {
         }
         if (methods.isLambdaBody(target)
                 || BindKind.of(methods.methodName(target), methods.mods(target)) != BindKind.VIRTUAL) {
-            return Resolution.single(target, Resolution.DATAFLOW_LAMBDA);
+            return Resolution.single(target, Resolution.Kind.DATAFLOW_LAMBDA);
         }
         int viaReceiver = dataflow.functionalReceiverImpl(functional, target);
         if (viaReceiver >= 0) {
-            return Resolution.single(viaReceiver, Resolution.DATAFLOW_LAMBDA);
+            return Resolution.single(viaReceiver, Resolution.Kind.DATAFLOW_LAMBDA);
         }
         Resolution base = resolveVirtual(target);
         if (base.isMultiple()) {
@@ -490,7 +499,7 @@ public final class CallResolver {
         }
         // 1件（宣言のまま／唯一の実装）。本体を持つ候補が無い場合も宣言のままで確定と書く。
         // ここへ来た時点で「どのメソッド参照か」は決まっており、無いのはソース上の実装だけ
-        return Resolution.single(base.targets()[0], Resolution.DATAFLOW_LAMBDA);
+        return Resolution.single(base.targets()[0], Resolution.Kind.DATAFLOW_LAMBDA);
     }
 
     /**
@@ -584,12 +593,11 @@ public final class CallResolver {
     }
 
     private Resolution resolveVirtualByDeclaration(int calleeId) {
-        if (resolvedTargets == null) {
-            resolvedTargets = new int[methods.size()][];
-            resolvedLabels = new String[methods.size()];
+        if (resolvedByDeclaration == null) {
+            resolvedByDeclaration = new Resolution[methods.size()];
         }
-        if (resolvedTargets[calleeId] != null) {
-            return new Resolution(resolvedTargets[calleeId], resolvedLabels[calleeId]);
+        if (resolvedByDeclaration[calleeId] != null) {
+            return resolvedByDeclaration[calleeId];
         }
 
         String declType = methods.typeFqn(calleeId);
@@ -615,31 +623,25 @@ public final class CallResolver {
         }
 
         Resolution res = labelCandidates(calleeId, cands);
-        resolvedTargets[calleeId] = res.targets();
-        resolvedLabels[calleeId] = res.label();
+        resolvedByDeclaration[calleeId] = res;
         return res;
     }
 
     /** 段 1 の候補に名前を付ける（{@link #resolveVirtual(int)} の表） */
     private Resolution labelCandidates(int calleeId, IntArray cands) {
         String declType = methods.typeFqn(calleeId);
-        int[] targets;
-        String label;
         if (cands.isEmpty()) {
-            targets = new int[] {calleeId};
             // 実装がコンパイル時のアノテーション処理で生成される型（Doma の @Dao 等）は、
             // 生成物がソースに無いだけで「実装が無い」わけではない。両者を混ぜない
             GeneratedImpl generated = GeneratedImpl.of(graph.hierarchy.annotationsOf(declType));
-            label = (generated == null) ? Resolution.NO_IMPL
-                    : Resolution.GENERATED_IMPL_PREFIX + generated.label();
-        } else if (cands.size() == 1) {
-            targets = new int[] {cands.get(0)};
-            label = (cands.get(0) == calleeId) ? Resolution.NO_OVERRIDE : Resolution.SINGLE_IMPL;
-        } else {
-            targets = cands.toArray();
-            label = Resolution.CHA;
+            return (generated == null) ? Resolution.single(calleeId, Resolution.Kind.NO_IMPL)
+                    : Resolution.single(calleeId, Resolution.Kind.GENERATED_IMPL, generated.label());
         }
-        return new Resolution(targets, label);
+        if (cands.size() == 1) {
+            return Resolution.single(cands.get(0),
+                    (cands.get(0) == calleeId) ? Resolution.Kind.NO_OVERRIDE : Resolution.Kind.SINGLE_IMPL);
+        }
+        return new Resolution(cands.toArray(), Resolution.Kind.CHA);
     }
 
     /**
@@ -696,7 +698,7 @@ public final class CallResolver {
             return null;   // Beanが無い、または複数。絞れないことより誤って絞ることの方が害が大きい
         }
         return Resolution.single(hits.get(0),
-                (qualifier == null) ? Resolution.SPRING_DI : Resolution.SPRING_DI_QUALIFIER);
+                (qualifier == null) ? Resolution.Kind.SPRING_DI : Resolution.Kind.SPRING_DI_QUALIFIER);
     }
 
     /**
@@ -754,7 +756,7 @@ public final class CallResolver {
 
     /** 段 5（DI）で絞った結果か。経路で具象型が分かれば、そちらで置き換える（{@link #resolveOnPath}） */
     private static boolean isSpringDi(Resolution res) {
-        return res.label().startsWith(Resolution.SPRING_DI);
+        return res.kind().isSpringDi();
     }
 
     /**
@@ -765,7 +767,7 @@ public final class CallResolver {
      * 候補の起点にして（{@link #resolveVirtual(int, String)}）、段 1 の候補との交わりを採る。
      * Spring のコンストラクタ注入した具象型のフィールドを、インターフェース型の引数で別のメソッドへ渡す形
      * （Issue #192）がこれで経路ごとに 1 つに定まる。値を追った結果（{@code DATAFLOW_*}）より根拠は弱いので、
-     * ラベルは {@link Resolution#DATAFLOW_DECLARED_TYPE} で言い分ける。
+     * ラベルは {@link Resolution.Kind#DATAFLOW_DECLARED_TYPE} で言い分ける。
      *
      * <p>絞るのは段 1 の候補が複数のまま（{@code CHA}）か、段 5（DI）で絞ったものだけ。ライブラリ呼び出し規則・拡張・{@code new} した型・
      * リフレクションで集めた候補は、利用者が与えた条件や別の材料で決めたものなので、経路の宣言の型で覆さない
@@ -781,7 +783,7 @@ public final class CallResolver {
      */
     private Resolution narrowByBound(int edgeIndex, int calleeId, Resolution res, DataflowContext ctx) {
         boolean di = isSpringDi(res);
-        if (!di && !Resolution.CHA.equals(res.label())) {
+        if (!di && res.kind() != Resolution.Kind.CHA) {
             return null;
         }
         String bound = dataflow.boundTypeOf(graph.recvNode(edgeIndex), ctx);
@@ -793,7 +795,7 @@ public final class CallResolver {
             return null;   // 段 1 と同じ型から引くことになる。絞れない
         }
         Resolution viaBound = resolveVirtual(calleeId, bound);
-        if (Resolution.NO_IMPL.equals(viaBound.label()) || viaBound.isGeneratedImpl()) {
+        if (viaBound.kind() == Resolution.Kind.NO_IMPL || viaBound.isGeneratedImpl()) {
             return null;
         }
         // 段 1 の候補（修飾する型の部分型の実装）との交わり。実行時の型は修飾する型と上限の両方の部分型なので、
@@ -810,9 +812,9 @@ public final class CallResolver {
             return null;   // 上限で候補が減らない
         }
         if (kept.length == 1) {
-            return Resolution.single(kept[0], Resolution.DATAFLOW_DECLARED_TYPE);
+            return Resolution.single(kept[0], Resolution.Kind.DATAFLOW_DECLARED_TYPE);
         }
-        Resolution narrowed = new Resolution(kept, Resolution.CHA);
+        Resolution narrowed = new Resolution(kept, Resolution.Kind.CHA);
         Resolution viaDi = springResolution(edgeIndex, calleeId, narrowed, bound);
         return (viaDi != null) ? viaDi : narrowed;
     }
@@ -878,7 +880,7 @@ public final class CallResolver {
             return null;
         }
         typeRules.usage().markApplied(rule.row());
-        return new Resolution(ids.toArray(), Resolution.CALL_RULE);
+        return new Resolution(ids.toArray(), Resolution.Kind.CALL_RULE);
     }
 
     /**
@@ -923,7 +925,7 @@ public final class CallResolver {
                 }
             }
             if (!ids.isEmpty()) {
-                return new Resolution(ids.toArray(), provider.label());
+                return new Resolution(ids.toArray(), Resolution.Kind.PROVIDER, provider.label());
             }
         }
         return null;
@@ -1015,14 +1017,9 @@ public final class CallResolver {
         inDegree = new int[methods.size()];
         for (int caller = 0; caller < methods.size(); caller++) {
             for (int e = graph.edgeStart(caller); e < graph.edgeEnd(caller); e++) {
-                for (int t : resolve(e).targets()) {
-                    inDegree[t]++;
-                }
                 // 規則で呼び戻される側も「呼ばれている」。ここで数えないと
                 // Thread で起動する Runnable の run が ENTRY_CANDIDATE に混ざる
-                for (CallbackRules.Match m : callbackTargets(e, null)) {
-                    inDegree[m.target()]++;
-                }
+                forEachTarget(e, EdgeTargets.RESOLVED_AND_CALLBACKS, t -> inDegree[t]++);
             }
         }
         return inDegree;
@@ -1041,21 +1038,68 @@ public final class CallResolver {
         while (!queue.isEmpty()) {
             int cur = queue.poll();
             for (int e = graph.edgeStart(cur); e < graph.edgeEnd(cur); e++) {
-                for (int t : resolve(e).targets()) {
+                forEachTarget(e, EdgeTargets.RESOLVED_AND_CALLBACKS, t -> {
                     if (!seen[t]) {
                         seen[t] = true;
                         queue.add(t);
                     }
-                }
-                for (CallbackRules.Match m : callbackTargets(e, null)) {
-                    int t = m.target();
-                    if (!seen[t]) {
-                        seen[t] = true;
-                        queue.add(t);
-                    }
-                }
+                });
             }
         }
         return seen;
+    }
+
+    /**
+     * 「解決済みの辺」として辿る相手の集合。経路に依らない解決（{@link #resolve}）を辿る場所は、
+     * どの集合を辿るかをここから選ぶ（{@link #forEachTarget}）。
+     *
+     * <p>辿る場所と集合の対応（場所ごとに辿り方を書いていたころは、規則で呼び戻される側を数える場所と
+     * 数えない場所の違いが、読み比べないと分からなかった）:
+     * <pre>
+     *  入次数・到達の判定（{@link #inDegrees}・{@link #reachableFrom}） … RESOLVED_AND_CALLBACKS
+     *  ワークスペースの範囲（{@link WorkspaceScope#callers}）             … 転置索引（RESOLVED）に CALLBACKS を足して同じ集合にする
+     *  転置索引（{@link InboundIndex#build}。解析サーバーの呼び出し元の木）   … RESOLVED
+     *  解析サーバーの呼び出し先の木（jche.server.CallTree）                  … RESOLVED
+     * </pre>
+     * call-hierarchy.csv の行を作る側（jche.report.StreamingTreeWalker）は、経路の情報を使い（{@link #resolveOnPath}）、
+     * 行ごとに解決結果と規則そのものが要るので、{@link #resolveOnPath} と {@link #callbackTargets} を直接呼ぶ。
+     * 辿る相手は RESOLVED_AND_CALLBACKS と同じ考え方（経路で絞れたぶんだけ狭い）。
+     *
+     * <p>解析サーバーの 2 つが規則で呼び戻される側を辿らないのは、今の作りがそうだというだけで、望んでそうしている
+     * わけではない（CSV には出る行が IDE の木に出ない）。そろえると木の行が増えて test/server の期待が変わるので、
+     * 別の変更として扱う（docs/resolution-kind-qa.md の Q6）。
+     */
+    public enum EdgeTargets {
+        /** 解決した呼び出し先だけ */
+        RESOLVED(true, false),
+        /** 解決した呼び出し先と、ライブラリ呼び出し規則で呼び戻される側 */
+        RESOLVED_AND_CALLBACKS(true, true),
+        /** ライブラリ呼び出し規則で呼び戻される側だけ */
+        CALLBACKS(false, true);
+
+        private final boolean resolved;
+        private final boolean callbacks;
+
+        EdgeTargets(boolean resolved, boolean callbacks) {
+            this.resolved = resolved;
+            this.callbacks = callbacks;
+        }
+    }
+
+    /**
+     * その辺から辿る相手（経路に依らない解決）を、解決した呼び出し先 → 規則で呼び戻される側の順に渡す。
+     * 同じ相手が 2 度渡ることがある（呼び出し先でもあり、呼び戻される側でもある）
+     */
+    public void forEachTarget(int edgeIndex, EdgeTargets which, IntConsumer action) {
+        if (which.resolved) {
+            for (int t : resolve(edgeIndex).targets()) {
+                action.accept(t);
+            }
+        }
+        if (which.callbacks) {
+            for (CallbackRules.Match m : callbackTargets(edgeIndex, null)) {
+                action.accept(m.target());
+            }
+        }
     }
 }

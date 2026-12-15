@@ -11,6 +11,7 @@ import java.util.Set;
 import jche.AnalysisSnapshot;
 import jche.config.PackagePattern;
 import jche.graph.CallGraph;
+import jche.graph.CallResolver;
 import jche.graph.InboundIndex;
 import jche.graph.MethodTable;
 import jche.graph.Resolution;
@@ -207,9 +208,9 @@ public final class CallTree {
         } else {
             CallGraph g = graph();
             for (int e = g.edgeStart(methodId); e < g.edgeEnd(methodId); e++) {
-                for (int t : snapshot.resolver().resolve(e).targets()) {
-                    result.add(new int[] {t, e});
-                }
+                int edge = e;
+                snapshot.resolver().forEachTarget(e, CallResolver.EdgeTargets.RESOLVED,
+                        t -> result.add(new int[] {t, edge}));
             }
         }
         return result;
@@ -246,23 +247,21 @@ public final class CallTree {
 
     /** データフロー由来の解決か（「確実な呼び出しだけ見たい」ときに落とせるようにする） */
     public boolean isGuessed(int edgeIndex) {
-        String label = labelOf(edgeIndex);
-        return label != null && label.startsWith(Resolution.DATAFLOW_PREFIX);
+        Resolution res = resolutionOf(edgeIndex);
+        return res != null && res.isDataflow();
     }
 
     /** 解決の理由。ふつうの静的束縛には付けない（行が読みにくくなるだけなので） */
     public String reasonOf(int edgeIndex) {
-        String label = labelOf(edgeIndex);
-        if (label == null || label.isEmpty() || label.startsWith(Resolution.STATIC_BOUND_PREFIX)
-                || label.startsWith(Resolution.NOT_OVERRIDABLE_PREFIX)
-                || Resolution.NO_OVERRIDE.equals(label)) {
+        Resolution res = resolutionOf(edgeIndex);
+        if (res == null || res.kind().isFixedByDeclaration() || res.kind() == Resolution.Kind.NO_OVERRIDE) {
             return "";
         }
-        return label;
+        return res.label();
     }
 
-    private String labelOf(int edgeIndex) {
-        return (edgeIndex < 0) ? null : snapshot.resolver().resolve(edgeIndex).label();
+    private Resolution resolutionOf(int edgeIndex) {
+        return (edgeIndex < 0) ? null : snapshot.resolver().resolve(edgeIndex);
     }
 
     /**

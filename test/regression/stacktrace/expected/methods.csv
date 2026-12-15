@@ -16,7 +16,7 @@ Lambdas.nested(),st.Lambdas,C,src/st/Lambdas.java,26,1,0,2,ENTRY_CANDIDATE,1,0,,
 Lambdas.runHere(Runnable),st.Lambdas,C,src/st/Lambdas.java,36,1,1,1,NORMAL,1,1,[CANDIDATE:CHA] parameter (passed in from outside the method),1,
 Lambdas.viaSameFile(),st.Lambdas,C,src/st/Lambdas.java,40,1,0,2,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
 Lambdas.viaSupplier(),st.Lambdas,C,src/st/Lambdas.java,45,1,0,2,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
-Lambdas.useFields(),st.Lambdas,C,src/st/Lambdas.java,54,1,0,3,ENTRY_CANDIDATE,1,2,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference,0,[NOT_REACHED] no caller row was emitted
+Lambdas.useFields(),st.Lambdas,C,src/st/Lambdas.java,54,1,0,3,ENTRY_CANDIDATE,1,1,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference,0,[NOT_REACHED] no caller row was emitted
 Shapes.leaf(),st.Shapes,C,src/st/Shapes.java,7,1,5,0,LEAF,1,0,,1,
 Shapes.Nested.deep(),st.Shapes.Nested,C,src/st/Shapes.java,11,1,1,2,NORMAL,1,0,,1,
 Shapes.Nested.Deeper.x(),st.Shapes.Nested.Deeper,C,src/st/Shapes.java,16,1,1,1,NORMAL,1,0,,1,

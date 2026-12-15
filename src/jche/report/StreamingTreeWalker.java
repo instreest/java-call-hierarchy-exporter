@@ -109,6 +109,8 @@ public final class StreamingTreeWalker {
      * 候補の由来（{@code [UNEXPANDED:CHA] N candidates: } に続ける）
      */
     static final String CALLBACK_METHOD_REF = "method reference to an overridable method";
+    /** 規則で呼び戻される側の行の注記（この後ろに規則の本文が付く） */
+    private static final String CALLBACK_RESOLVED = "[RESOLVED:CALLBACK]";
 
     /**
      * 実装がコンパイル時のアノテーション処理で生成される型の注記。
@@ -174,7 +176,7 @@ public final class StreamingTreeWalker {
     private long reflectionHits;
     private long fieldHits;
     private long newHits;
-    /** 経路で渡ってきた値の宣言の型（実行時の型の上限）で 1 つに絞れた件数（{@link Resolution#DATAFLOW_DECLARED_TYPE}） */
+    /** 経路で渡ってきた値の宣言の型（実行時の型の上限）で 1 つに絞れた件数（{@link Resolution.Kind#DATAFLOW_DECLARED_TYPE}） */
     private long declaredTypeHits;
     /** this の実行時クラスを持ち回って実装を 1 件に決めた呼び出しの数（{@link PathFrame#thisType}） */
     private long thisHits;
@@ -460,7 +462,7 @@ public final class StreamingTreeWalker {
             // 絞れなかった呼び出しは、それを直すライブラリ呼び出し規則の行のひな形にしておく。
             // リフレクション（名前で照合）はライブラリ呼び出し規則では直せないので除く
             if (res.isMultiple() && unreachable == null
-                    && !Resolution.REFLECTION.equals(res.label())) {
+                    && res.kind() != Resolution.Kind.REFLECTION) {
                 suggestions.add(graph, dataflow, path[depth].context(), e, callerId,
                         declaredCallee, targets);
             }
@@ -592,16 +594,16 @@ public final class StreamingTreeWalker {
             if (match.isMultiple() && !within) {
                 recordUnexpanded(e, (declaredCallee >= 0) ? declaredCallee : target, match.candidates());
             }
-            Resolution res = Resolution.single(target, Resolution.CALLBACK);
+            Resolution res = Resolution.single(target, Resolution.Kind.CALLBACK);
             String note = noteFor(target, declaredCallee, res, depth, cycle, graph.recvKindOf(e), null);
             String resolvedBy = resolvedBy(declaredCallee, res);
             if (match.isMultiple()) {
                 // 渡した値が上書き可能なメソッドへのメソッド参照で、動く実装を1つに決められなかった。
                 // 候補を全部並べたことを、通常の CHA と同じ言い方で残す（確定に見せない）
-                note = note.replace("[RESOLVED:" + Resolution.CALLBACK + "]",
+                note = note.replace(CALLBACK_RESOLVED,
                         (within ? CANDIDATE : UNEXPANDED) + "CHA] " + match.candidates() + " candidates: "
                                 + CALLBACK_METHOD_REF);
-                resolvedBy = (within ? ResolvedBy.CANDIDATE : ResolvedBy.UNEXPANDED) + Resolution.CALLBACK;
+                resolvedBy = (within ? ResolvedBy.CANDIDATE : ResolvedBy.UNEXPANDED) + res.label();
             }
             path[depth + 1].set(target, graph.callLineOf(e),
                     note + " rule: " + match.rule(), resolvedBy,
@@ -770,12 +772,12 @@ public final class StreamingTreeWalker {
 
     private void countHits(Resolution res) {
         if (res.isDataflow()) {
-            switch (res.label()) {
-                case Resolution.DATAFLOW_FIELD -> fieldHits++;
-                case Resolution.DATAFLOW_PARAM -> paramHits++;
-                case Resolution.DATAFLOW_NEW -> newHits++;
-                case Resolution.DATAFLOW_DECLARED_TYPE -> declaredTypeHits++;
-                case Resolution.DATAFLOW_THIS -> thisHits++;
+            switch (res.kind()) {
+                case DATAFLOW_FIELD -> fieldHits++;
+                case DATAFLOW_PARAM -> paramHits++;
+                case DATAFLOW_NEW -> newHits++;
+                case DATAFLOW_DECLARED_TYPE -> declaredTypeHits++;
+                case DATAFLOW_THIS -> thisHits++;
                 default -> factoryHits++;
             }
         }
@@ -805,7 +807,7 @@ public final class StreamingTreeWalker {
             return lambdaThisType(depth, target);
         }
         if (ModifierTokens.has(methods.mods(target), "static")
-                || res.isReflection() || Resolution.DATAFLOW_LAMBDA.equals(res.label())) {
+                || res.isReflection() || res.kind() == Resolution.Kind.DATAFLOW_LAMBDA) {
             return null;
         }
         if (methods.isConstructor(target)) {
@@ -829,14 +831,14 @@ public final class StreamingTreeWalker {
 
     /** edge-kind 列（{@link EdgeKind}）。規則の呼び戻し（CALLBACK）は {@link #descendCallbacks} が入れる */
     private String edgeKindOf(int e, int target, Resolution res) {
-        if (Resolution.REFLECTION_INIT.equals(res.label())) {
+        if (res.kind() == Resolution.Kind.REFLECTION_INIT) {
             return EdgeKind.CLASS_INIT;
         }
         if (res.isReflection()) {
             return EdgeKind.REFLECTION;
         }
         if (graph.isLambdaCreation(e) || graph.isMethodRef(e)
-                || Resolution.DATAFLOW_LAMBDA.equals(res.label()) || methods.isLambdaBody(target)) {
+                || res.kind() == Resolution.Kind.DATAFLOW_LAMBDA || methods.isLambdaBody(target)) {
             return EdgeKind.LAMBDA;
         }
         return EdgeKind.DIRECT;
@@ -1028,31 +1030,28 @@ public final class StreamingTreeWalker {
      * 「接頭辞（確度） + 段のラベル（手法）」の形で、必ず値が入る。注記と違って
      * 固定列なので、Excel のフィルタで確度・手法ごとに行を選べる。
      *
-     * 判定の順序は {@link #noteFor} と同じにしてある。片方だけを直すと、
-     * 同じ行の列と注記が食い違う（docs/call-hierarchy-columns-qa.md の Q3）。
+     * 判定は {@link #noteFor} と同じ {@link Outcome} から出す（別々に判定していたころは、片方だけを直すと
+     * 同じ行の列と注記が食い違った。docs/call-hierarchy-columns-qa.md の Q3）。
      */
     private String resolvedBy(int declaredCallee, Resolution res) {
-        if (res.isMultiple()) {
+        return switch (outcomeOf(declaredCallee, res)) {
             // 1件に絞れなかった。ラベルは「候補をどう集めたか」を表す
             // （CHA / LOCAL_NEW_MULTI / CALL_RULE / REFLECTION / 拡張のラベル）。
             // 接頭辞は候補の数で決まる（上限以下なら候補ごとに降りる CANDIDATE、超えたら降りない UNEXPANDED）
-            return (withinExpandLimit(res.targets().length) ? ResolvedBy.CANDIDATE : ResolvedBy.UNEXPANDED)
-                    + res.label();
-        }
-        if (Resolution.DATAFLOW_LAMBDA.equals(res.label())) {
-            // どのラムダが渡ってきたかまで分かった。下の「未特定」とは逆の結論なので先に判定する
-            return ResolvedBy.RESOLVED + res.label();
-        }
-        if (graph.hasFunctionalImpl(declaredCallee)) {
+            case CANDIDATES -> ResolvedBy.CANDIDATE + res.label();
+            case UNEXPANDED_CANDIDATES -> ResolvedBy.UNEXPANDED + res.label();
             // ソース上の実装が1件でも、ラムダ／メソッド参照が同じインターフェースを
             // 実装している。ラベル（SINGLE_IMPL 等）をそのまま出すと確定に見えるため言い換える
-            return ResolvedBy.UNEXPANDED + ResolvedBy.LAMBDA;
-        }
-        if (res.isGeneratedImpl() || Resolution.NO_IMPL.equals(res.label())) {
+            case LAMBDA_UNDETERMINED -> ResolvedBy.UNEXPANDED + ResolvedBy.LAMBDA;
             // 呼び出し先は宣言のままで、その先へは降りられない
-            return ResolvedBy.UNEXPANDED + res.label();
-        }
-        return ResolvedBy.RESOLVED + res.label();
+            case GENERATED_IMPL, NO_IMPL -> ResolvedBy.UNEXPANDED + res.label();
+            case LAMBDA_RESOLVED, RESOLVED -> ResolvedBy.RESOLVED + res.label();
+        };
+    }
+
+    /** その行の結論（resolved-by 列と注記の両方がここから出る） */
+    private Outcome outcomeOf(int declaredCallee, Resolution res) {
+        return Outcome.of(res, graph.hasFunctionalImpl(declaredCallee), withinExpandLimit(res.targets().length));
     }
 
     /**
@@ -1075,7 +1074,7 @@ public final class StreamingTreeWalker {
         } else if (cycle) {
             // この経路上で既に呼んでいるメソッドへ戻る辺。ここから先へは降りない
             sb.append(CYCLE_MARK);
-        } else if (Resolution.EXTERNAL_GUESS.equals(res.label())) {
+        } else if (res.kind() == Resolution.Kind.EXTERNAL_GUESS) {
             // クラスパス不足でバインディング解決自体ができなかった呼び出し。
             // importの単一型インポートから型名を推定しただけで、JDTによる
             // 検証は経ていない（メンバの実在・オーバーロードは未確認）。
@@ -1088,13 +1087,27 @@ public final class StreamingTreeWalker {
             sb.append(UNEXPANDED).append("DEPTH] depth limit (").append(maxDepth).append(") reached");
         }
 
-        String detail;
-        if (res.isMultiple() && Resolution.REFLECTION.equals(res.label())) {
-            // getMethod の引数型（クラスリテラル）が揃わず、名前だけで照合した
-            detail = (withinExpandLimit(res.targets().length) ? CANDIDATE : UNEXPANDED)
-                    + "REFLECTION] " + res.targets().length
-                    + " candidates: matched by name because argument types are unknown";
-        } else if (res.isMultiple()) {
+        String detail = detailFor(outcomeOf(declaredCallee, res), declaredCallee, res, recvKind);
+        if (detail != null) {
+            if (sb.length() > 0) {
+                sb.append(" / ");
+            }
+            sb.append(detail);
+        }
+        return (sb.length() == 0) ? null : sb.toString();
+    }
+
+    /** 注記の後半（列に無い情報）。無ければ null */
+    private String detailFor(Outcome outcome, int declaredCallee, Resolution res, char recvKind) {
+        switch (outcome) {
+        case CANDIDATES:
+        case UNEXPANDED_CANDIDATES: {
+            String mark = (outcome == Outcome.CANDIDATES) ? CANDIDATE : UNEXPANDED;
+            if (res.kind() == Resolution.Kind.REFLECTION) {
+                // getMethod の引数型（クラスリテラル）が揃わず、名前だけで照合した
+                return mark + "REFLECTION] " + res.targets().length
+                        + " candidates: matched by name because argument types are unknown";
+            }
             // 「なぜ絞れないのか」まで出す。レシーバの由来で次に調べる場所が変わる。
             // 候補数が上限を超えたときは、行にならなかった候補があることも書く。
             // 黙って切ると、methods.csv の inDegree（全候補で数える）と行数が合わず、
@@ -1108,62 +1121,52 @@ public final class StreamingTreeWalker {
             int n = res.targets().length;
             int written = writtenCandidates(res.targets());
             int excluded = excludedAmongWritten(res.targets());
-            detail = (withinExpandLimit(n) ? CANDIDATE : UNEXPANDED)
-                    + "CHA] " + n + " candidates: " + RecvKind.describe(recvKind)
-                    + ((n > written)
-                            ? " (only the first " + written + " are written as rows)" : "")
-                    + ((excluded > 0)
-                            ? " (" + excluded + " excluded by exclude.packages and not written as rows)" : "");
             if (n > written && !candidateLimitWarned) {
                 candidateLimitWarned = true;
                 Log.warn(Messages.format("report.walker.chaCandidateLimit", Config.CHA_MAX_CANDIDATES,
                         methods.fullSignature(declaredCallee)));
             }
-        } else if (Resolution.DATAFLOW_LAMBDA.equals(res.label())) {
-            // どのラムダが渡ってきたかまで分かった呼び出し。下の「未特定」とは逆の結論なので、
-            // 先に判定する。解決方法は resolved-by 列に出るので注記は付けない
-            detail = null;
-        } else if (graph.hasFunctionalImpl(declaredCallee)) {
+            return mark + "CHA] " + n + " candidates: " + RecvKind.describe(recvKind)
+                    + ((n > written)
+                            ? " (only the first " + written + " are written as rows)" : "")
+                    + ((excluded > 0)
+                            ? " (" + excluded + " excluded by exclude.packages and not written as rows)" : "");
+        }
+        case LAMBDA_RESOLVED:
+            // どのラムダが渡ってきたかまで分かった呼び出し。解決方法は resolved-by 列に出るので注記は付けない
+            return null;
+        case LAMBDA_UNDETERMINED:
             // ソース上の実装が1件しか無くても、ラムダ／メソッド参照が
             // 同じインターフェースを実装している。それを数に入れずに
             // 「RESOLVED:SINGLE_IMPL」と書くと、実際とは違う1件に決め打ちしたまま
             // 確定したように見えてしまう。
             // ここに来るのは、ラムダを値として追えなかった呼び出し（jar の中から
             // 呼ばれる forEach 形式など）。追えた場合は上の DATAFLOW_LAMBDA で確定する
-            detail = CAUSE_LAMBDA + " (which one runs is undetermined)";
-        } else if (res.isGeneratedImpl()) {
+            return CAUSE_LAMBDA + " (which one runs is undetermined)";
+        case GENERATED_IMPL: {
             // 実装はコンパイル時のアノテーション処理で生成される（Doma の @Dao 等）。
             // 生成物はソースコードリポジトリに存在しないため、ここから先は辿れない。
             // 「実装なし（宣言のまま）」と同じ状態だが、原因が違うので言い分ける
-            String framework = res.label().substring(Resolution.GENERATED_IMPL_PREFIX.length());
             String declType = methods.typeFqn(declaredCallee);
             GeneratedImpl def = GeneratedImpl.of(graph.hierarchy().annotationsOf(declType));
-            detail = generatedCause(framework) + ": "
+            return generatedCause(res.detail()) + ": "
                     + ((def == null) ? declType : def.implFqnOf(declType))
                     + " is produced by annotation processing and has no source";
-        } else if (Resolution.NO_IMPL.equals(res.label())) {
+        }
+        case NO_IMPL:
             // 本体を持つ実装がソース上に1つも無い。ソースが読めないだけの
             // [EXTERNAL] とは違い、「読めた上で見つからない」状態で、
             // source.folders の設定漏れかデッドコードの疑いがある。
             // 調べる価値がある側なので、methods.csv の unresolvedCause だけでなく
             // 階層側にも出す
-            detail = CAUSE_NO_IMPL;
-        } else if (Resolution.CALLBACK.equals(res.label())) {
-            // 「どの規則で繋いだか」は列に無い情報なので注記に残す。
-            // 規則の本文は descendCallbacks がこの後ろに足す
-            detail = "[RESOLVED:" + Resolution.CALLBACK + "]";
-        } else {
-            // 1件に確定した呼び出しは resolved-by 列だけで足りる。
+            return CAUSE_NO_IMPL;
+        case RESOLVED:
+        default:
+            // 「どの規則で繋いだか」は列に無い情報なので注記に残す（規則の本文は descendCallbacks がこの後ろに足す）。
+            // ほかの 1件に確定した呼び出しは resolved-by 列だけで足りる。
             // 同じことを注記にも書くと、可変長の階層列が読みにくくなるだけ
-            detail = null;
+            return (res.kind() == Resolution.Kind.CALLBACK) ? CALLBACK_RESOLVED : null;
         }
-        if (detail != null) {
-            if (sb.length() > 0) {
-                sb.append(" / ");
-            }
-            sb.append(detail);
-        }
-        return (sb.length() == 0) ? null : sb.toString();
     }
 
     /**

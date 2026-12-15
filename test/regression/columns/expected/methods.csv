@@ -4,7 +4,7 @@ A.step(),col.A,C,src/main/java/col/A.java,10,1,5,0,LEAF,1,0,,1,
 B.step(),col.B,C,src/main/java/col/B.java,6,1,5,0,LEAF,1,0,,1,
 B.run(),col.B,C,src/main/java/col/B.java,10,1,3,1,NORMAL,1,0,,1,
 Base.init(),col.Base,A,src/main/java/col/Base.java,10,1,1,0,LEAF,1,0,,1,
-Base.run(),col.Base,A,src/main/java/col/Base.java,13,1,5,9,NORMAL,1,4,[CANDIDATE:CHA] own class (this);[UNEXPANDED:LAMBDA] implemented by a lambda/method reference;[CANDIDATE:CHA] return value (factory method etc.),1,
+Base.run(),col.Base,A,src/main/java/col/Base.java,13,1,5,9,NORMAL,1,3,[CANDIDATE:CHA] own class (this);[CANDIDATE:CHA] return value (factory method etc.),1,
 Base.step(),col.Base,A,src/main/java/col/Base.java,23,0,0,0,ISOLATED,0,0,,0,[NOT_REACHED] no caller row was emitted
 Base.other(),col.Base,A,src/main/java/col/Base.java,26,1,1,0,LEAF,1,0,,1,
 Base.log(),col.Base,A,src/main/java/col/Base.java,30,1,1,0,LEAF,1,0,,1,
@@ -22,7 +22,7 @@ Modes.twice(long),col.Modes,C,src/main/java/col/Modes.java,52,1,1,0,LEAF,1,0,,1,
 Modes.hidden(),col.Modes,C,src/main/java/col/Modes.java,56,1,1,0,LEAF,1,0,,1,
 Modes.Kit.util(),col.Modes.Kit,C,src/main/java/col/Modes.java,60,1,1,0,LEAF,1,0,,1,
 Modes.compareTo(Modes),col.Modes,C,src/main/java/col/Modes.java,68,1,4,0,LEAF,1,0,,1,
-"Modes.all(Shape,Square,List,Comparable)",col.Modes,C,src/main/java/col/Modes.java,72,1,0,26,ENTRY_CANDIDATE,1,4,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference;[CANDIDATE:CHA] parameter (passed in from outside the method),0,[NOT_REACHED] no caller row was emitted
+"Modes.all(Shape,Square,List,Comparable)",col.Modes,C,src/main/java/col/Modes.java,72,1,0,26,ENTRY_CANDIDATE,1,2,[UNEXPANDED:LAMBDA] implemented by a lambda/method reference;[CANDIDATE:CHA] parameter (passed in from outside the method),0,[NOT_REACHED] no caller row was emitted
 "Modes.arrays(int[],String[][])",col.Modes,C,src/main/java/col/Modes.java,101,1,0,3,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
 ThisType.direct(),col.ThisType,C,src/main/java/col/ThisType.java,7,1,0,2,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted
 ThisType.viaSuper(),col.ThisType,C,src/main/java/col/ThisType.java,12,1,0,2,ENTRY_CANDIDATE,1,0,,0,[NOT_REACHED] no caller row was emitted

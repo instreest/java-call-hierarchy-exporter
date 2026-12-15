@@ -14,6 +14,8 @@
 #   - 実行時のクラスの候補が expand.max.candidates を超えて展開しなかった呼び出しがあるときだけ作り、
 #     候補をすべて展開した実行では作らないこと
 #   - 表示言語を日本語にすると日本語で書かれること
+#   - 設定ファイルの、このツールが読まない項目名（書き間違い）を警告し、true / false の項目の誤記はエラーで止めること。
+#     既知の項目の一覧（Config.KNOWN_KEYS）が、読み取り・ひな形・同梱の拡張の項目と食い違っていないこと
 # を確かめる。
 #
 # ツール本体は javac でコンパイルし、jbang が用意した JDK 25 と JDT の jar で動かす
@@ -776,5 +778,65 @@ check_jdt_fail assertion src/p/Patterns.java "java.lang.AssertionError: Unexpect
 printf '\n// changed\n' >> work/assertion/src/p/A.java
 analyze assertion
 check_jdt_fail assertion src/p/Patterns.java "java.lang.AssertionError: Unexpected operand at stack top" 差分更新
+
+# 9. 設定ファイルの項目名の書き間違い（docs/config-file-format-qa.md の Q11・Q12）
+#    9-1. 既知の項目の一覧（Config.KNOWN_KEYS）が、Config の読み取り・ひな形・同梱の拡張の項目とそろっていること。
+#         一覧に無い項目は「読まない項目」として警告されるので、項目を足して一覧を直し忘れると、正しい設定で警告が出る
+CONFIG_JAVA="$ROOT/src/jche/config/Config.java"
+known=$(sed -n '/static final Set<String> KNOWN_KEYS/,/);/p' "$CONFIG_JAVA" | grep -o '"[a-z][a-zA-Z.]*"' | tr -d '"' | sort -u)
+read_keys=$(grep -v '^ *\*' "$CONFIG_JAVA" | sed '/static final Set<String> KNOWN_KEYS/,/);/d' \
+    | grep -oE '(getProperty|require|intOf|longOf|boolOf)\((p, *)?"[a-z][a-zA-Z.]*"' | grep -o '"[^"]*"' | tr -d '"' | sort -u)
+template_keys=$(grep -oE '^#? ?[a-z][a-zA-Z]*(\.[a-zA-Z]+)+ *=' "$ROOT/config/jche.properties" | tr -d '# =' | sort -u)
+builtin_keys=$(grep -oE 'String KEY_[A-Z_]+ = "[^"]+"' "$ROOT/src/jche/builtin/TypeMappingProvider.java" | grep -o '"[^"]*"' | tr -d '"' | sort -u)
+[ "$(echo "$known" | wc -l)" -ge 30 ] && [ "$(echo "$read_keys" | wc -l)" -ge 30 ] && [ -n "$builtin_keys" ] \
+    && ok "keys: 既知の項目・読み取り・同梱の拡張の項目を拾えている" \
+    || ng "keys: 項目の一覧を拾えていない（Config.java の形が変わった。この検査を直す）"
+for src in read_keys template_keys builtin_keys; do
+    missing=$(comm -23 <(echo "${!src}") <(echo "$known") | paste -sd' ')
+    [ -z "$missing" ] && ok "keys: $src の項目はすべて Config.KNOWN_KEYS にある" \
+        || ng "keys: Config.KNOWN_KEYS に無い項目がある（$src）: $missing"
+done
+stale=$(comm -13 <(printf '%s\n%s\n' "$read_keys" "$builtin_keys" | sort -u) <(echo "$known") | paste -sd' ')
+[ -z "$stale" ] && ok "keys: Config.KNOWN_KEYS に、どこも読まない項目が残っていない" \
+    || ng "keys: Config.KNOWN_KEYS にあるのに、どこも読まない項目: $stale"
+
+#    9-2. 読まない項目名は警告して続ける。似た既知の項目があれば候補を添える
+make_project unknownkey "exclude.package=sample.app.**
+my.own.setting=1"
+analyze unknownkey
+check_invariant unknownkey
+[ "$STATUS" -eq 0 ] && ok "unknownkey: 読まない項目名があっても解析は続ける" || ng "unknownkey: 終了コード $STATUS"
+expect_in_warnings unknownkey "Setting exclude.package in the config file is not an item this tool reads, so the line has no effect. Did you mean exclude.packages?"
+expect_in_warnings unknownkey "Setting my.own.setting in the config file is not an item this tool reads, so the line has no effect. Check the spelling"
+
+#    9-3. 拡張を指定した設定では、拡張が読む項目かもしれない名前（既知の項目に似ていないもの）は警告しない。
+#         似た名前は書き間違いとして警告する
+make_project extkeys "resolver.candidate.providers=jche.builtin.TypeMappingProvider
+plugin.mapping.files=mapping.properties
+my.own.setting=1
+max.dept=10"
+: > work/extkeys/mapping.properties
+analyze extkeys
+check_invariant extkeys
+expect_in_warnings extkeys "Setting max.dept in the config file is not an item this tool reads, so the line has no effect. Did you mean max.depth?"
+grep -q -F "my.own.setting" "$OUT/run.log" 2>/dev/null \
+    && ng "extkeys: 拡張を指定しているのに、拡張の項目かもしれない名前を警告した" \
+    || ok "extkeys: 拡張を指定した設定では、既知の項目に似ていない名前を警告しない"
+grep -q -F "plugin.mapping.files in the config" "$OUT/run.log" 2>/dev/null \
+    && ng "extkeys: 同梱の拡張の項目を警告した" || ok "extkeys: 同梱の拡張の項目は警告しない"
+
+#    9-4. true / false の項目の誤記は、黙って false にせずエラーで止める。大文字小文字は問わない
+make_project badbool "spring.di.enabled=ture"
+analyze badbool
+[ "$STATUS" -ne 0 ] && grep -q -F "The value of setting spring.di.enabled must be true or false: 'ture'" work/badbool.console.log \
+    && ok "badbool: true / false 以外はエラーで止まる" \
+    || ng "badbool: true / false 以外で止まらない（終了コード $STATUS。work/badbool.console.log）"
+make_project okbool "cache.enabled=TRUE
+dataflow.enabled=False
+branch.pruning.enabled="
+analyze okbool
+check_invariant okbool
+[ "$STATUS" -eq 0 ] && [ -n "$OUT" ] && [ ! -f "$OUT/warnings.txt" ] \
+    && ok "okbool: 大文字小文字の違いと空欄は受け付ける" || ng "okbool: 終了コード $STATUS か warnings.txt がある"
 
 if [ "$fail" -eq 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

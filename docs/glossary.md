@@ -17,7 +17,7 @@
 
 ## 2. 解決の段（`resolved-by` 列の語彙）
 
-`call-hierarchy.csv` の `resolved-by` 列は「接頭辞 + ラベル」で、ラベルは `jche.graph.Resolution` の定数。
+`call-hierarchy.csv` の `resolved-by` 列は「接頭辞 + ラベル」で、ラベルは `jche.graph.Resolution.Kind`（解決の種類）の綴り。
 候補が 1 件に定まれば `RESOLVED:`、候補のままなら `UNEXPANDED:`、型解決に失敗していれば `UNRESOLVED:`。
 
 | 用語 | コード上の名前 | 意味 |
@@ -27,7 +27,7 @@
 | 段 2 | `LOCAL_NEW` / `LOCAL_NEW_MULTI` | 同じメソッドの中で `new` された型 |
 | 段 3 | `CALL_RULE`、拡張のラベル | ライブラリ呼び出し規則（種類 C）・利用者の拡張が返した具象型 |
 | 段 4 | `DATAFLOW_NEW` / `DATAFLOW_FACTORY` | 値の追跡。`new` された型・ファクトリの戻り値 |
-| 経路ごと | `DATAFLOW_PARAM` / `DATAFLOW_FIELD` / `DATAFLOW_DECLARED_TYPE` / `DATAFLOW_LAMBDA` | 呼び出し元から渡された引数・コンストラクタ注入されたフィールド・宣言の型の上限・ラムダを経路上で追った結果。段の外（経路ごとに判定） |
+| 経路ごと | `DATAFLOW_PARAM` / `DATAFLOW_FIELD` / `DATAFLOW_DECLARED_TYPE` / `DATAFLOW_THIS` / `DATAFLOW_LAMBDA` | 呼び出し元から渡された引数・コンストラクタ注入されたフィールド・宣言の型の上限・this の実行時クラス・ラムダを経路上で追った結果。段の外（経路ごとに判定） |
 | 段 5 | `SPRING_DI` / `SPRING_DI_QUALIFIER` | DI コンテナ（Spring）の Bean 定義で 1 つに定まった |
 | 段 6 | `CHA` | Class Hierarchy Analysis。型階層上の部分型をすべて候補にする（最も広い。低確度） |
 | CHA の起点 | `CallResolver#usableQualifier`、C 行の qualifier | 候補を数え始める型。呼び出しを修飾する型（JLS 13.1）で、宣言した型ではない |

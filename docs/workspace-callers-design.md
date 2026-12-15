@@ -59,7 +59,7 @@
 | `.classpath` の `kind="src"` で `/` 始まり（他プロジェクトへの参照） | 読み飛ばす（`ProjectLayout#readDotClasspath`。`config.layout.skipOtherProject`） |
 | ビルドファイル（pom / gradle） | **ソースフォルダごと**に上位へ辿って読む（`BuildFileClasspath#candidateDirs`）。マルチモジュールはモジュールごとに読み、兄弟は `target/classes` とその pom で解決する（`MavenReactor`） |
 | キャッシュの置き場所 | `project.root` のフォルダ名と絶対パスのハッシュで 1 つ（`Config#cacheDirOf`） |
-| キャッシュ・出力の `file` 列 | `project.root` からの相対パス（`CacheFormat#fileRow`、`methods.csv` の `file`） |
+| キャッシュ・出力の `file` 列 | `project.root` からの相対パス（`FileRow#path`、`methods.csv` の `file`） |
 | 解析サーバー（`--server`） | `ANALYZE` 1 回 = 設定ファイル 1 つ |
 | Eclipse プラグイン | `IProject` ごとに `ProjectAnalysis` と子プロセスを 1 つ。依存プロジェクト（`CPE_PROJECT`）は**出力フォルダを `library.jars` に**入れる |
 

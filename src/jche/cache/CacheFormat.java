@@ -597,59 +597,6 @@ public final class CacheFormat {
     }
 
     /**
-     * F 行（{@code F パス サイズ エラー数 ハッシュ 構文エラー数 未解決数 crc}）を作る。
-     *
-     * @param unresolved 使える候補の無い U 行の数（{@link UnresolvedCallFact#hasUsableCandidate}）
-     * @param crc        ブロックの検査値（{@link BlockChecksum#hex}）
-     */
-    public static String fileRow(String relativePath, long size, int errors, String hash, int syntaxErrors,
-                                 int unresolved, String crc) {
-        return joinRow(String.valueOf(ROW_FILE), relativePath, String.valueOf(size), String.valueOf(errors),
-                hash, String.valueOf(syntaxErrors), String.valueOf(unresolved), crc);
-    }
-
-    /**
-     * F 行の構文エラー数。
-     *
-     * <p>列が無ければ 0 とみなす。{@link #VERSION} を上げてあるので古いキャッシュは
-     * そもそも読まないが、読み手を列の有無に依存させない
-     */
-    public static int syntaxErrorsOf(String[] fileRow) {
-        return intColumn(fileRow, 5);
-    }
-
-    /**
-     * F 行のエラー数（コンパイルエラーの総数。構文エラーを含む）。
-     * 0 でなければ、そのファイルは「ビルドが通らない」状態で解析されている（warnings.txt に載せる）
-     */
-    public static int errorsOf(String[] fileRow) {
-        return intColumn(fileRow, 3);
-    }
-
-    /**
-     * F 行の未解決数（使える候補の無い U 行の数）。ブロックを書き写すときに U 行を読まずに数えるため
-     */
-    public static int unresolvedOf(String[] fileRow) {
-        return intColumn(fileRow, 6);
-    }
-
-    /** F 行に書かれたブロックの検査値。無ければ空文字（どの計算結果とも一致しない） */
-    public static String crcOf(String[] fileRow) {
-        return columnAt(fileRow, 7);
-    }
-
-    private static int intColumn(String[] row, int index) {
-        if (row == null || row.length <= index) {
-            return 0;
-        }
-        try {
-            return Integer.parseInt(row[index].trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    /**
      * キャッシュの1行目。形式のバージョンに加えて、ソースレベル・ソースの文字コード・
      * 実行中の JDK も入れる。
      *

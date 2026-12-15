@@ -26,7 +26,7 @@ import jche.eclipse.Messages;
  * 「JDK の場所を指定する」へ誘導する。失敗そのものは異常ではない。
  *
  * <p>展開は、zip なら自前で、tar.gz なら {@code tar} コマンドに任せる
- * （Java 8 の標準ライブラリに tar は無い。Linux / macOS には必ずある）。
+ * （Java の標準ライブラリに tar は無い。Linux / macOS には必ずある）。
  */
 public final class JdkDownload {
 
@@ -187,7 +187,7 @@ public final class JdkDownload {
             unzip(archive, targetDir);
             return;
         }
-        // tar.gz は外部コマンドに任せる（Java 8 の標準ライブラリに tar は無い）
+        // tar.gz は外部コマンドに任せる（Java の標準ライブラリに tar は無い）
         Process process = new ProcessBuilder("tar", "-xzf", archive.getAbsolutePath(),
                 "-C", targetDir.getAbsolutePath()).redirectErrorStream(true).start();
         try {

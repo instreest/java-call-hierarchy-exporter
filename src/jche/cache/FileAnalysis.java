@@ -118,7 +118,7 @@ public final class FileAnalysis {
     /**
      * 型解決できなかった呼び出しの数。読み手がエッジにできる U 行（import から推定した候補があり、
      * 呼び出し元も分かるもの。{@link UnresolvedCallFact#hasUsableCandidate}）は除く。
-     * F 行の未解決数（{@link CacheFormat#unresolvedOf}）もこの数
+     * F 行の未解決数（{@link FileRow#unresolved}）もこの数
      */
     public int unresolvedCount() {
         int n = 0;
