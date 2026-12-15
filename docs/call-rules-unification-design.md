@@ -4,6 +4,10 @@
 > [instance-analysis-plugin.md](instance-analysis-plugin.md)（インスタンス解析条件の拡張）にある。
 > この文書は設計時の記録で、決めたことと決めきれていないことを残すためのもの。
 >
+> **その後の変更（2）**: ここで「残す」としている自前の拡張（`TypeCandidateProvider` / `RuleProvider` を
+> `plugin.folders` に置く）も、読み込む仕組みごと廃止した（[plugin-folders-removal-qa.md](plugin-folders-removal-qa.md)）。
+> 本文の「引き続き Java で書く」「拡張に書く」は当時の記述。
+>
 > **その後の変更**: ここで「残す」としていたフェーズAの拡張
 > （`CallSiteHintCollector` / `FactoryKeyCollector` / `resolver.hint.collectors` /
 > `plugin.factory.methods`）は廃止した。理由と移行先は

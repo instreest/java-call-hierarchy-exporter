@@ -143,7 +143,7 @@ at jp.co.example.service.OrderService.findOrder(OrderService.java:25),OrderDaoIm
 | 閉域ネットワークで使う（ネットワークから取得しない） | Pleiades / Eclipse（2021-12 以降）に入っている JDK と JDT の jar で動かす（[docs/cli.md](docs/cli.md#閉域ネットワークで動かすpleiadeseclipse-の-jar-を使う)） |
 | 自分のコードを呼んでいる、ほかのチームの jar を調べる | 設定の `external.library.folders`（[jar からの被参照メソッド](#jar-からの被参照メソッド)） |
 | ワークスペースの他のプロジェクト（自分を呼んでいる側・自分が依存している側）のソースまで呼び出し階層を伸ばす | 設定の `workspace.projects`。相手は相手自身の設定で解析され、そのキャッシュを名前で結合する。既定では自分のメソッドに届く経路だけを出す（[docs/workspace-callers-design.md](docs/workspace-callers-design.md)） |
-| 決めきれなかった実装を 1 つに絞る | ライブラリ呼び出し規則を書く（[docs/library-call-rules.md](docs/library-call-rules.md)）。条件が複雑なら拡張を書く（[docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md)） |
+| 決めきれなかった実装を 1 つに絞る | ライブラリ呼び出し規則を書く（[docs/library-call-rules.md](docs/library-call-rules.md)）。対応表でも書ける（[docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md)） |
 | 呼び出しに効いている `if` の条件も出す | 設定の `conditions.target`（[docs/call-conditions.md](docs/call-conditions.md)） |
 
 設定項目の全体は [config/jche.properties](config/jche.properties) のコメントにあります。
@@ -426,8 +426,8 @@ at teamb.NoDebugJob.run(Unknown Source),OrderService.findOrder,EXTERNAL_USAGE:EX
 
 `CHA` のまま絞れない呼び出しは、解決の条件を外から与えると 1 件に絞れます。
 出力フォルダの `call-rules-suggested.txt` に、そのまま貼れるライブラリ呼び出し規則のひな形が出ます
-（[docs/library-call-rules.md](docs/library-call-rules.md)。条件が複雑なら
-[docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md) の拡張）。
+（[docs/library-call-rules.md](docs/library-call-rules.md)。対応表で書く方法は
+[docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md)）。
 
 静的解析で絞れる条件・絞れない条件は [docs/static-analysis-limits.md](docs/static-analysis-limits.md) にまとめてあります。
 
@@ -633,7 +633,7 @@ The linked documents are in Japanese.
 | Use it on an isolated network (no downloads) | Run it with the JDK and JDT jars that come with Pleiades / Eclipse (2021-12 or later) ([docs/cli.md](docs/cli.md#閉域ネットワークで動かすpleiadeseclipse-の-jar-を使う)) |
 | Find the jars of other teams that call your code | `external.library.folders` in the config ([Methods referenced from external jars](#methods-referenced-from-external-jars)) |
 | Extend the call hierarchy into the sources of other workspace projects (the ones that call you, and the ones you depend on) | `workspace.projects` in the config. Each project is analyzed with its own config and its cache is joined by name. By default only the paths that reach your own methods are written ([docs/workspace-callers-design.md](docs/workspace-callers-design.md)) |
-| Narrow an implementation it could not decide down to one | Write library call rules ([docs/library-call-rules.md](docs/library-call-rules.md)), or an extension for complex conditions ([docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md)) |
+| Narrow an implementation it could not decide down to one | Write library call rules ([docs/library-call-rules.md](docs/library-call-rules.md)), or a mapping table ([docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md)) |
 | Also output the `if` conditions that guard each call | `conditions.target` in the config ([docs/call-conditions.md](docs/call-conditions.md)) |
 
 Every config item is described in the comments of [config/jche.properties](config/jche.properties).
@@ -931,7 +931,7 @@ pinned down to one; while candidates remain, `CANDIDATE:` if every candidate was
 
 Calls that stay at `CHA` can be narrowed to one by supplying the resolution conditions from outside.
 The output folder holds a `call-rules-suggested.txt` with a template of library call rules you can paste as is
-([docs/library-call-rules.md](docs/library-call-rules.md); for complex conditions, the extensions in
+([docs/library-call-rules.md](docs/library-call-rules.md); for the mapping table, see
 [docs/instance-analysis-plugin.md](docs/instance-analysis-plugin.md)).
 
 What static analysis can and cannot narrow down is written up in

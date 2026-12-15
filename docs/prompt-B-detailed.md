@@ -115,7 +115,6 @@ EclipseのGUIの「呼び出し階層」ビューは、コピーすると階層�
 
 旧項目 `output.csv` / `methods.csv` / `cache.folders` が残っていれば、新しい書き方を示す `IllegalArgumentException` で止める（黙って無視すると出力やキャッシュが別の場所にできて気づきにくい）。
 | `resolver.candidate.providers` | 空 | 拡張クラスのFQN（5.3参照） | — |
-| `plugin.folders` | 空 | 拡張クラスの置き場所（設定ファイルのフォルダ起点、カンマ区切り）。`.java` / `.class` / `.jar` | — |
 
 `entry.packages` / `exclude.packages` のパターン書式:
 
@@ -403,9 +402,9 @@ Bean に確定すると、実際に渡した実装への呼び出しを黙って
 拡張ポイントは `TypeCandidateProvider` **1 つだけ**（宣言型・シグネチャ・証拠から具象型FQNの配列と
 ラベルを返す。`appliesToStaticBound()` が true なら段0の呼び出しにも尋ねる）。設定ファイルの内容と
 置き場所を `init()` で渡す。読み込み失敗は警告して続行。
-実装クラスは `plugin.folders` に置く。`.java` があれば実行時にコンパイルし（`ToolProvider` の
-javac にツール自身のクラスパスを渡す）、`.class` / `.jar` と合わせて URLClassLoader（親は本体の
-クラスローダ）で読む。コンパイル失敗も警告して続行。
+実装クラスはツール自身のクラスパスからだけ読む（同梱の実装）。利用者のフォルダの `.java` / `.class` / `.jar` を
+読み込んで動かす仕組みは置かない（思ってもみないコードを解析の環境で動かさないため）。以前あった `plugin.folders` に
+値が書かれていたら、読まないことを警告する。
 対応表だけで済む用途のために `jche.builtin.TypeMappingProvider`（properties の対応表を引く。
 左辺は「宣言型」「宣言型#メソッド」「証拠の種別@値」の 3 通り。`:` は properties の区切り文字なので使わない）を同梱する。
 
