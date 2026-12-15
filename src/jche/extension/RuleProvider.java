@@ -17,7 +17,7 @@ import java.util.Properties;
  *   main                                                          … 起動の入口（JLS 12.1.4）
  * </pre>
  * 対応表を書けば済むなら、この拡張を書かずに {@code call.rules.files} にファイルを置けばよい。
- * 読み込み方は {@link TypeCandidateProvider} と同じ（{@code plugin.folders} に置き、
+ * 読み込み方は {@link TypeCandidateProvider} と同じ（このツール自身のクラスパスにある実装だけを読み、
  * {@code call.rules.providers} に FQN を書く）。
  */
 public interface RuleProvider {

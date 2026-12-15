@@ -48,7 +48,7 @@ bash test/regression/run.sh
 | ソースは `src/jche` 直下（`src/main/java` ではない） | JBang の `//SOURCES` がスクリプトのあるフォルダからの相対で、`jche.config.ToolRoot` もこの置き場所（`src/jche/CallHierarchyExporter.java`）を目印にしている（`docs/entrypoint-package-qa.md`） |
 | テストは JUnit ではなく bash の `run.sh` と自前の `*Check.java` | 主な検査が「題材プロジェクトを解析して、期待値の CSV や全件解析の結果と比べる」形で、JUnit にしても速くも読みやすくもならない。依存ゼロ・実行 JDK 固定（JDK 25。JDT が実行 JVM のブートクラスパスを解析に使うので、版が違うと結果が変わる）の利点も保てる。一覧は [test/README.md](test/README.md) |
 | 実行 JDK は 25 に固定、言語機能は Java 17（`--release 17`） | 上と同じ理由で実行 JDK を固定する。言語レベルは古い環境（Pleiades 同梱の JDK 17）でもコンパイルできる下限 |
-| `jche.config.Config` は 51 個の `public final` フィールドで getter が無い | 設定ファイルを読んだ結果を持つ読み取り専用の不変の値オブジェクトで、読む側が包み直す値は無いので getter を置いていない。項目の意味の正本は `config/jche.properties` のコメントで、`Config` には複製しない |
+| `jche.config.Config` は 50 個の `public final` フィールドで getter が無い | 設定ファイルを読んだ結果を持つ読み取り専用の不変の値オブジェクトで、読む側が包み直す値は無いので getter を置いていない。項目の意味の正本は `config/jche.properties` のコメントで、`Config` には複製しない |
 | コメント・文書は日本語、利用者に見せる文言は英語が既定 | 読む相手（このリポジトリを触る人）と、使う相手（画面・ログ・CSV を読む人）が違う。文言の置き場所は下の「コードの決まり」 |
 | `java-call-hierarchy-exporter.cmd` だけ MS932・CRLF | cmd が画面のコードページで読むため（`docs/cli-app-qa.md` の Q15）。編集するときも MS932 のまま保存する |
 | パッケージ名が `jche`（逆 DNS でない） | JBang の単体ツールとして短い名前を選んだ。利用者の拡張が import する `jche.extension` の互換のため変えない |
@@ -73,9 +73,9 @@ bash test/regression/run.sh
 | `docs/*-qa.md` | 機能ごとの「実装時に迷ったこと・困ったことと結論」を Q&A 形式で残した記録。**経緯の記録であって現状の仕様の正本ではない** |
 | `docs/prompt-*.md` / `docs/feature-difficulty.md` | このツールを別環境で再実装するための仕様プロンプトと難易度表 |
 
-「利用者拡張」と「IDE のプラグイン」は別物で、どちらも `plugin` の語が付いていることに注意する。
-設定の `plugin.folders`・`jche.config.Plugins`・`test/plugin-demo`・`test/regression/plugin` は利用者が Java で書く拡張
-（`jche.extension.TypeCandidateProvider`）のもの、`eclipse-plugin/`・`test/plugin`・`test/plugin-*` は Eclipse プラグインのもの。
+「拡張」と「IDE のプラグイン」は別物で、どちらも `plugin` の語が付いていることに注意する。
+設定の `plugin.mapping.*`・`jche.config.Plugins`・`test/plugin-demo`・`test/regression/plugin` は具象クラスの候補を返す拡張
+（`jche.extension.TypeCandidateProvider`。読み込むのは同梱の実装だけ）のもの、`eclipse-plugin/`・`test/plugin`・`test/plugin-*` は Eclipse プラグインのもの。
 
 ## 4. 変更の種類ごとのチェックリスト
 
@@ -87,7 +87,7 @@ bash test/regression/run.sh
 | 【題材次第: …】 | 検査はあるが、破った箇所を踏む題材があるときだけ落ちる。**決まりを足す・変えるときは題材も足す** |
 | 【検査なし】 | 落ちる検査が無い。レビューと記憶だけが頼りなので、変更のたびにここを読み直す |
 
-いまの内訳は 4・6・7 節の 50 項目のうち、検査あり 18・題材次第 16・検査なし 16（印の付け忘れと数の食い違いは
+いまの内訳は 4・6・7 節の 51 項目のうち、検査あり 19・題材次第 16・検査なし 16（印の付け忘れと数の食い違いは
 `test/readme` が見る）。検査なしを減らす・題材次第を検査ありに上げるのが、決まりを足すより先。
 
 | 触ったもの | 忘れずにすること | 忘れたら |
@@ -218,7 +218,12 @@ CI（`.github/workflows/smoke.yml`）と同じものを手元で実行できる�
 - 【検査なし】 キャッシュを読み直さないための索引や中間データは、ヒープではなくキャッシュのフォルダの一時ファイルに置き
   （利用者の優先順位はヒープが先）、`jche.cache.TempFiles` で作る（一意の名前・終了フック・次の実行の掃除。
   GitHub Actions はフォルダを丸ごと保存するので残さない。`docs/cache-unification-qa.md` の Q32・Q36）
-- 【検査なし】 **解析器が何を読み取るかは、外から差し替えさせない。** 利用者が Java を書ける差し込み口は
+- 【検査あり: test/warnings】 **利用者の環境にあるコードを読み込んで動かさない。** 拡張（`jche.extension.TypeCandidateProvider` /
+  `RuleProvider`）の実装は、このツール自身のクラスパスにある同梱のもの（`jche.builtin.*`）だけを読む。設定ファイルで
+  指定したフォルダの `.java` をコンパイルして動かす・`.class` や `.jar` を読み込む口（以前の `plugin.folders`）は置かない。
+  フォルダに紛れ込んだ思ってもみないコードが、解析を動かす環境（ビルド環境）で動いてしまうからである。
+  条件は設定ファイル（ライブラリ呼び出し規則・対応表）で書けるようにする（`docs/plugin-folders-removal-qa.md`）
+- 【検査なし】 **解析器が何を読み取るかは、外から差し替えさせない。** 拡張の差し込み口は
   `jche.extension.TypeCandidateProvider`（読み取った材料の解釈）だけで、AST 走査中に割り込む口は置かない
   （`docs/instance-analysis-plugin-qa.md` の Q28）。ファクトリの実引数の何をキーとして読むかを増やすときは
   `jche.graph.FactoryCalls#readsOf` に足し、対になる 3 か所（ライブラリ呼び出し規則の読み書き `TypeRules`、

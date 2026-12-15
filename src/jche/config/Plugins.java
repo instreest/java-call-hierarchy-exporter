@@ -9,7 +9,14 @@ import jche.extension.TypeCandidateProvider;
 import jche.util.Log;
 import jche.util.Messages;
 
-/** 設定に書かれたFQNから拡張クラスを読み込む */
+/**
+ * 設定に書かれたFQNから拡張クラスを読み込む。
+ *
+ * <p>探す場所はこのツール自身のクラスパスだけ（同梱の {@code jche.builtin.*}）。利用者のフォルダから
+ * {@code .java} をコンパイルして読む・{@code .class} や {@code .jar} を読む仕組み（{@code plugin.folders}）は
+ * 廃止した。フォルダに紛れ込んだ思ってもみないコードが、解析を動かす環境（ビルド環境）で動いてしまうからである。
+ * 具象クラスの決め方は設定ファイル（ライブラリ呼び出し規則・対応表）で書く（経緯は docs/plugin-folders-removal-qa.md）。
+ */
 public final class Plugins {
 
     private Plugins() {
@@ -18,12 +25,10 @@ public final class Plugins {
     /**
      * 設定に書かれた拡張を読み込んで {@code init} まで済ませる。
      *
-     * 探す場所は、このツール自身のクラスパス（{@code jche.builtin.*} の同梱拡張）と、
-     * {@code plugin.folders} に置かれた {@code .java} / {@code .class} / {@code .jar}
-     * （{@link PluginClassLoaders}）。
+     * 探す場所は、このツール自身のクラスパス（{@code jche.builtin.*} の同梱拡張）だけ。
      */
     public static <T> List<T> load(Config config, List<String> classNames, Class<T> type) {
-        ClassLoader loader = PluginClassLoaders.forConfig(config);
+        ClassLoader loader = Plugins.class.getClassLoader();
         List<T> out = new ArrayList<>();
         for (String className : classNames) {
             try {
