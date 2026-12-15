@@ -16,8 +16,10 @@ import java.util.Properties;
  *   これは同梱の {@link jche.builtin.TypeMappingProvider} がそのまま行うので、
  *   対応表を書けば済む場合は自分で実装しなくてよい。
  *
- * <p>読み込み方は {@code plugin.folders} に {@code .java} / {@code .class} / {@code .jar} を置き、
+ * <p>読み込むのはこのツール自身のクラスパスにある実装（同梱の {@code jche.builtin.*}）だけで、
  * {@code resolver.candidate.providers} に FQN を書く（docs/instance-analysis-plugin.md）。
+ * 利用者のフォルダの {@code .java} / {@code .class} / {@code .jar} は読まない
+ * （紛れ込んだコードを解析の環境で動かさないため。{@code plugin.folders} は廃止した）。
  */
 public interface TypeCandidateProvider {
 

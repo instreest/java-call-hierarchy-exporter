@@ -33,8 +33,8 @@ import jche.util.UserHome;
  *
  * 相対パスの起点は項目ごとに異なる。
  * <ul>
- *   <li>project.root / library.jars / library.repositories / output.folder / cache.folder / call.rules.files /
- *       plugin.folders … この設定ファイルが置かれているディレクトリ（下の 3 項目以外はすべてこちら）</li>
+ *   <li>project.root / library.jars / library.repositories / output.folder / cache.folder / call.rules.files
+ *       … この設定ファイルが置かれているディレクトリ（下の 3 項目以外はすべてこちら）</li>
  *   <li>source.folders / library.folders / external.library.folders … project.root</li>
  * </ul>
  * 設定ファイルと関連ファイルをひとまとめに配置でき、どこから実行しても同じ結果になる。
@@ -153,14 +153,6 @@ public final class Config {
     public final List<String> ruleProviderClasses;
     /** 同梱のライブラリ呼び出し規則を使うか（call.rules.builtin。既定 true） */
     public final boolean builtinRules;
-    /**
-     * 拡張クラスの置き場所（設定ファイルのフォルダからの相対）。.java / .class / .jar を置く。
-     *
-     * <p>ここに置く拡張はグラフを組むときにだけ動き、キャッシュには何も書かない。
-     * そのため<b>拡張を足しても外してもキャッシュは捨てられない</b>
-     * （ライブラリ呼び出し規則と同じ性質。docs/instance-analysis-plugin-qa.md の Q28）
-     */
-    public final List<Path> pluginFolders;
 
     public final boolean cacheEnabled;
     /** データフロー解析（ファクトリの戻り値・引数から具象クラスを特定）を使うか */
@@ -344,7 +336,6 @@ public final class Config {
 
         // 拡張は設定ファイルのひな形には載せていない。使う場合はこのキーを足せば読み込まれる
         this.candidateProviderClasses = splitList(p.getProperty("resolver.candidate.providers", ""));
-        this.pluginFolders = pluginFoldersOf(p);
         this.ruleFiles = ruleFilesOf(p);
         this.ruleProviderClasses = splitList(p.getProperty("call.rules.providers", ""));
         this.builtinRules = boolOf(p, "call.rules.builtin", true);
@@ -408,22 +399,13 @@ public final class Config {
         return out;
     }
 
-    /** ライブラリ呼び出し規則のファイル。設定ファイルのフォルダからの相対パス（plugin.folders と同じ起点） */
+    /** ライブラリ呼び出し規則のファイル。設定ファイルのフォルダからの相対パス */
     private List<Path> ruleFilesOf(Properties p) {
         List<Path> files = new ArrayList<>();
         for (String raw : splitList(p.getProperty("call.rules.files", ""))) {
             files.add(resolveUnderConfigDir("call.rules.files", raw));
         }
         return List.copyOf(files);
-    }
-
-    /** plugin.folders（設定ファイルのフォルダからの相対） */
-    private List<Path> pluginFoldersOf(Properties p) {
-        List<Path> folders = new ArrayList<>();
-        for (String raw : splitList(p.getProperty("plugin.folders", ""))) {
-            folders.add(resolveUnderConfigDir("plugin.folders", raw));
-        }
-        return List.copyOf(folders);
     }
 
     /**
@@ -505,7 +487,7 @@ public final class Config {
             "project.root", "source.folders", "library.folders", "library.jars", "library.build.tool",
             "library.repositories", "source.encoding", "source.level",
             "entry.packages", "exclude.packages", "max.depth", "max.rows", "expand.max.candidates",
-            "resolver.candidate.providers", "plugin.folders",
+            "resolver.candidate.providers",
             "call.rules.files", "call.rules.providers", "call.rules.builtin",
             "plugin.mapping.files", "plugin.mapping.label", "plugin.mapping.applies.to.static.bound",
             "cache.enabled", "cache.folder", "dataflow.enabled", "dataflow.max.depth",
@@ -514,9 +496,18 @@ public final class Config {
             "output.folder", "output.encoding", "message.language");
 
     /**
+     * 廃止した項目。利用者が書いた拡張（{@code .java} / {@code .class} / {@code .jar}）の置き場所だった。
+     * フォルダに紛れ込んだ思ってもみないコードが解析の環境で動かないように、読み込む仕組みごと止めた。
+     * 値のある行が残っていたら、拡張が効いていないことを専用の文言で知らせる（{@link #unknownKeyWarnings}。
+     * 黙って読み飛ばすと、拡張で絞っていた呼び出しが CHA の候補に戻ったことに気づけない）。
+     * 経緯は docs/plugin-folders-removal-qa.md
+     */
+    private static final String REMOVED_PLUGIN_FOLDERS = "plugin.folders";
+
+    /**
      * 設定ファイルにあるのに、このツールが読まない項目（{@link #KNOWN_KEYS} に無い名前）の警告の文言。
      * {@code exclude.package=} のような書き間違いは、黙って読み飛ばすと「除外したつもりで全件」のまま動き、
-     * 出力を見るまで気づけない。エラーにはしない（利用者の拡張が {@code init} で自前の項目を読めるため）。
+     * 出力を見るまで気づけない。エラーにはしない（拡張が {@code init} で自前の項目を読めるため）。
      *
      * <p>拡張（{@code resolver.candidate.providers} / {@code call.rules.providers}）を指定した設定では、
      * 知らない名前は拡張の項目かもしれないので、既知の項目に似ている名前（書き間違いの見込みが高い）だけを警告する。
@@ -528,6 +519,13 @@ public final class Config {
         List<String> out = new ArrayList<>();
         for (String key : new TreeSet<>(raw.stringPropertyNames())) {
             if (KNOWN_KEYS.contains(key)) {
+                continue;
+            }
+            if (REMOVED_PLUGIN_FOLDERS.equals(key)) {
+                // 値が空の行は以前のひな形の写しに残っているだけなので、何も言わない
+                if (!raw.getProperty(key, "").isBlank()) {
+                    out.add(Messages.get("config.pluginFolders.removed"));
+                }
                 continue;
             }
             String similar = similarKnownKey(key);

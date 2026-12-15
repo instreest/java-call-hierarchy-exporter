@@ -62,7 +62,7 @@
 | 2-7 | `DATAFLOW_FIELD`（コンストラクタ注入フィールドの4条件判定と、コンストラクタ実引数の持ち回り） | 高 | 880行 | `new Service(new X()).exec()` の中の `dao.m()` が CHA 候補のまま。条件を緩めると**別の生成経路を取りこぼす** | B 2.10 (f) |
 | 2-8 | 匿名クラス・ローカルクラスが捕捉した変数（外側スコープを辿る。フレーム独立の出所だけ持ち込む） | 中 | 2-4a に含む | 匿名クラスの中の呼び出しが `ローカル変数` 理由の候補のまま。持ち込む出所を誤ると**誤確定**する | B 2.10 (g) |
 | 2-9 | リフレクション解決（`Class.forName` / `X.class` / `getClass()` → `getMethod` → `invoke`、`newInstance`、`<clinit>`。出所の3段入れ子、`n=` / `r=`、値の持ち回り） | 高 | 2-4a に含む | `Method.invoke` の先が「ソースなし」で止まる。リフレクションを使わないプロジェクトなら**省いてよい** | B 5.3 リフレクション, B 2.10 (i) |
-| 2-10 | 拡張ポイント（`TypeCandidateProvider`、証拠の `Hint`、リフレクション読み込み。`plugin.folders` の `.java` をその場でコンパイルする読み込みと、同梱の対応表の拡張） | 低 | 690行 | プロジェクト固有のファクトリ・DI設定を外から与えられない。独自フレームワークが無ければ**省いてよい** | B 5.3 拡張ポイント |
+| 2-10 | 拡張ポイント（`TypeCandidateProvider`、証拠の `Hint`、リフレクション読み込み。読むのはツール自身のクラスパスにある同梱の対応表の拡張だけ） | 低 | 400行 | プロジェクト固有のファクトリ・DI設定を外から与えられない。独自フレームワークが無ければ**省いてよい** | B 5.3 拡張ポイント |
 | 2-11 | 除外パッケージの繋ぎ直し（除外ノードを飛ばして先を親に繋ぐ、環境の差し替え、除外内の相互再帰の保護） | 中 | 1-6 に含む | `java.**` を除外すると、その先の自分のコード（コールバック等）が出なくなる。再帰の保護を忘れると**スタックオーバーフロー** | B 5.4, 2.13a |
 | 2-12 | 段5 DI（Spring）の Bean 定義（H・V・D・R 行のアノテーションから注入点と Bean を求め、レシーバが注入点のときだけ候補を Bean に絞る。`@Qualifier` / `@Primary`、`@Bean` メソッドの戻り値。Bean でないクラスの引数とフィールド・利用者が渡した値・別の型が書くフィールドでは絞らない） | 高 | 570行 | Spring のインターフェース注入が CHA 候補のまま。絞る条件を緩めると**別の生成経路を取りこぼす**（Bean でない `new` の経路・テストや利用者が渡す値。参照実装で実際に起きた）。Spring を使わないなら**省いてよい** | B 5.3 段5、`docs/spring-di-qa.md` |
 | 2-13 | ライブラリ呼び出し規則（ソースの外の呼び出しを文字列の表で持つ。種類 A 呼び戻し（`Thread#start() -> c* : run()`）・種類 B フレームワークが起点として呼ぶ入口（`@Scheduled`・`HttpServlet#doGet`。`methods.csv` の role）・種類 C 具象型（宣言型・ファクトリのキー → 具象型）。同梱の表（JDK・javax / jakarta）と設定で足す表と拡張が返す表を 1 つにまとめ、当たらなかった行を知らせ、絞れなかった呼び出しからひな形を作る。アノテーション処理で生成される実装（Doma・MapStruct）の定義もここ） | 中 | 1,790行 | `new Thread(task).start()` の先の `run()`、`executor.submit(...)` の先、フレームワークが呼ぶ入口、独自ファクトリの戻り値が辿れない。表は文字列で、書き間違えても「当たらない」だけで何も言わないので、効いた件数を数えて知らせる仕組みまで一緒に要る | B 4.1 注記表、B 5.3 段3、`docs/library-call-rules.md` |
@@ -182,7 +182,7 @@
 | 2-5 | `dataflow/DataflowBuilder`(449)・`dataflow/DataflowFacts`(112)・`graph/FactoryCalls`(183)・`cache/ReturnFact`(33) | 777 |
 | 2-6 | `graph/DataflowContext`(31)・`graph/Slot`(90) | 121 |
 | 2-7 | `graph/FieldFacts`(257)・`analysis/FieldFactCollector`(537)・`cache/FieldAssignFact`(49)・`cache/FieldDeclFact`(33) | 876 |
-| 2-10 | `extension/Hint`(48)・`extension/TypeCandidateProvider`(54)・`extension/UsageReporter`(22)・`builtin/TypeMappingProvider`(204)・`config/PluginClassLoaders`(296)・`config/Plugins`(61) | 685 |
+| 2-10 | `extension/Hint`(48)・`extension/TypeCandidateProvider`(58)・`extension/UsageReporter`(22)・`builtin/TypeMappingProvider`(204)・`config/Plugins`(66) | 398 |
 | 2-12 | `graph/SpringBeans`(442)・`cache/AnnotationTokens`(130) | 572 |
 | 2-13 | `graph/TypeRules`(375)・`graph/CallbackRules`(276)・`graph/FrameworkEntries`(212)・`graph/LibraryCallRules`(122)・`graph/RuleUsage`(196)・`graph/JdkCallbacks`(99)・`graph/BundledFrameworkEntries`(96)・`graph/TypeNames`(100)・`report/RuleSuggestions`(212)・`extension/RuleProvider`(31)・`framework/GeneratedImpl`(68) | 1787 |
 | 3-1 | `report/InventoryReport`(218)・`graph/EntryPoints`(66) | 284 |

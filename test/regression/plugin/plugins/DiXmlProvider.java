@@ -15,12 +15,15 @@ import jche.extension.Hint;
 import jche.extension.TypeCandidateProvider;
 
 /**
- * 自前の拡張の例。DI 設定ファイル（このプロジェクト独自の形式）を読んで、
- * インターフェースの宣言型から注入される具象クラスを返す。
+ * <b>いまは読み込まれない。</b>以前は plugin.folders に置いた .java を実行時にコンパイルして動かしていたが、
+ * 思ってもみないコードが解析の環境で動かないように、その仕組みを廃止した（docs/plugin-folders-removal-qa.md）。
+ * このファイルは「plugin.folders に置いてあっても動かない」ことを回帰テスト（config-plugin-folders）で見るための題材で、
+ * 設定ファイルだけでは書けなかった形（独自形式の設定ファイルを読む）の記録でもある。
  *
+ * 以前の説明: 自前の拡張の例。DI 設定ファイル（このプロジェクト独自の形式）を読んで、
+ * インターフェースの宣言型から注入される具象クラスを返す。
  * 同梱の TypeMappingProvider は「宣言型 = 具象型」の対応表しか読まないので、
- * 設定ファイルの形式が独自のときはこのように自分で書く。plugin.folders に
- * この .java を置くだけでよく、ビルドは要らない。
+ * 設定ファイルの形式が独自のときはこのように自分で書いていた。
  */
 public class DiXmlProvider implements TypeCandidateProvider {
 

@@ -20,10 +20,9 @@
 #                          実行の形は通常ケースと同じ
 #   plugin               … 拡張（インスタンス解析条件のプラグイン）とライブラリ呼び出し規則（種類 C）。拡張なし
 #                          （config-before）→ 同梱の拡張（jche.properties。ファクトリのキーと対応表）→
-#                          自前の拡張（config-custom。plugins/*.java を実行時にコンパイル）→
+#                          廃止した plugin.folders（config-plugin-folders。置いた拡張は読まず、警告して CHA に戻る）→
 #                          種類 C のライブラリ呼び出し規則（config-call-rules。拡張を使わず表だけで絞る）→
 #                          ファクトリ＋キーのライブラリ呼び出し規則（config-call-rules-factory。拡張と同じ結果になる）→
-#                          算出規則の拡張（config-naming）→
 #                          右辺を採用できない規則（config-call-rules-miss）の順に実行し、
 #                          拡張・ライブラリ呼び出し規則ありでのみ具象クラスに絞れること、拡張もライブラリ呼び出し規則も
 #                          キャッシュを捨てさせないことを確認する
@@ -601,9 +600,13 @@ plugin_case() {
     expect_reused plugin 3 "3回目: 拡張が同じならキャッシュを再利用"
     compare plugin expected "3回目: 同じ拡張"
 
-    run plugin config-custom.properties 4 "4回目: 自前の拡張" || return
-    expect_log_contains plugin 4 "DiXmlProvider" "4回目: plugins/*.java をコンパイルして読み込んだ"
-    compare plugin expected-custom "4回目: 自前の拡張（DI 設定ファイルから絞れる）"
+    # 利用者が書いた拡張（plugin.folders）は読まない。黙って読み飛ばさず警告し、呼び出しは CHA の候補に戻す
+    run plugin config-plugin-folders.properties 4 "4回目: 廃止した plugin.folders" || return
+    expect_log_contains plugin 4 "plugin.folders in the config file is no longer read" \
+        "4回目: plugin.folders を読まないことを警告する"
+    expect_log_contains plugin 4 "Loading the extension failed: demo.DiXmlProvider" \
+        "4回目: フォルダの拡張は読み込まれない"
+    compare plugin expected-before "4回目: 拡張は効かず CHA に戻る（拡張なしと同じ出力）"
 
     # 種類 C のライブラリ呼び出し規則。拡張をいっさい使わず、ライブラリ呼び出し規則の行だけで同じように絞れる
     run plugin config-call-rules.properties 5 "5回目: 種類Cのライブラリ呼び出し規則" || return
@@ -643,18 +646,11 @@ plugin_case() {
         "6回目: Class リテラルのキーで絞れる"
     expect_same_as_mapping "6回目: 拡張と同じ結果（由来ラベルだけが違う）"
 
-    # 算出規則を書いた自前の拡張。採取の設定を書かなくても、ファクトリのキーが Hint として届く
-    run plugin config-naming.properties 7 "7回目: 算出規則の拡張" || return
-    expect_reused plugin 7 "7回目: 拡張を差し替えてもキャッシュを作り直さない"
-    expect_csv_contains plugin "App.factoryCall,UserDaoImpl.find" "7回目: 変数に受けた呼び出しを算出規則で絞る"
-    expect_csv_contains plugin "App.chainedCall,OrderDaoImpl.find" "7回目: 変数に受けない呼び出しも絞る"
-    expect_csv_contains plugin "RESOLVED:NAMING" "7回目: 拡張のラベルが出る"
-
     # 右辺を採用できない規則は、候補を落として CHA に戻す（呼び出しを落とさない）
-    run plugin config-call-rules-miss.properties 8 "8回目: 右辺を採用できない規則" || return
-    expect_log_contains plugin 8 "fxp.Dao#find => fxp.Service" \
-        "8回目: 当たったが採用できなかった規則を挙げる"
-    compare plugin expected-before "8回目: 採用できない規則は CHA に戻す（拡張なしと同じ出力）"
+    run plugin config-call-rules-miss.properties 7 "7回目: 右辺を採用できない規則" || return
+    expect_log_contains plugin 7 "fxp.Dao#find => fxp.Service" \
+        "7回目: 当たったが採用できなかった規則を挙げる"
+    compare plugin expected-before "7回目: 採用できない規則は CHA に戻す（拡張なしと同じ出力）"
 }
 
 # 集計行（ソース解析: 再利用=N …）がログに複数ある（相手のプロジェクトの分とこの実行自身の分）とき、どれも再利用が 0 でないこと
