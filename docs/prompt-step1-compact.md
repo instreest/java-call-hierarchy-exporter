@@ -11,7 +11,7 @@ Java 25; only dependency org.eclipse.jdt:org.eclipse.jdt.core:3.46.0. `src/jche/
 //JAVA 25
 //SOURCES *.java **/*.java
 ```
-Only package jche.analysis imports org.eclipse.jdt; it turns files into facts (records of String/int/enum). jche.graph and jche.report see facts only.
+Only package jche.analysis imports org.eclipse.jdt; it turns files into facts (records of String/int/enum).
 Exit 0 on success, WARNs included. Config/IO error, exception, arg count != 1 => `[ERROR] <msg>` on stderr, exit 1.
 
 # 2 NAMES
@@ -42,7 +42,6 @@ Files: per source folder in config order, every `*.java` below it, sorted by rel
 Map<String,String> o = JavaCore.getOptions();
 JavaCore.setComplianceOptions(JavaCore.latestSupportedJavaVersion(), o);
 ASTParser p = ASTParser.newParser(AST.getJLSLatest());
-p.setKind(ASTParser.K_COMPILATION_UNIT);
 p.setCompilerOptions(o);
 p.setResolveBindings(true);
 p.setBindingsRecovery(true);
@@ -59,11 +58,13 @@ p.createASTs(files, fileEncodings, new String[0], new FileASTRequestor() {
 ## 5.1 Type fact per type declaration
 kind `I` if isInterface(), else `A` if abstract, else `C`.
 ```
-walk(t, via, depth):       # walk(T, null, 0) fills T.supertypes, T.jarPairs; one seen-set per T
+walk(t, via, depth):  # walk(T, null, 0) fills T.supertypes, T.jarPairs; one seen-set per T
   for p in [t.superclass] + t.interfaces:
-    n = typeFqn(p); if n == null or n == "java.lang.Object": continue
+    n = typeFqn(p)
+    if n == null or n == "java.lang.Object": continue
     if via: jarPairs += via + ">" + n
-    if n in seen: continue; seen += n
+    if n in seen: continue
+    seen += n
     if !via or p.isFromSource(): supertypes += n
     if !p.isFromSource() and !p.isRecovered() and depth < 32: walk(p, n, depth+1)
 ```
@@ -85,11 +86,11 @@ superclassChain: superclass names upward; add a source type then stop; stop befo
 - ExpressionMethodReference, TypeMethodReference, SuperMethodReference, CreationReference => resolveMethodBinding(); start line; an ordinary edge from the current caller, plus 5.7. `Type::m` recv TYPE; `super::m` mods += `super`, recv THIS; `X[]::new` has no binding: record nothing.
 - LambdaExpression => 5.5. Implicit `super()` => below.
 Recorded at visit, parent first: `a.b().c()` gives c then b; `f(g())` f then g; `new T().m()` m then T's constructor. Never sort by line.
-Implicit `super()`: (1) constructor with a body and no explicit `this(...)`/`super(...)`: record on visiting it, line of its name; (2) implicit constructor: when declared, type line. Not if the superclass is null, java.lang.Object, Enum or Record. Callee: the no-arg constructor in superclass.getDeclaredMethods(); anonymous class: every superclass constructor with its own param count. recv TYPE; none => nothing.
+Implicit `super()`: (1) constructor with a body and no explicit `this(...)`/`super(...)`: record on visiting it, line of its name; (2) implicit constructor: when declared, type line. Not if the superclass is null, java.lang.Object, Enum or Record. Callee: the no-arg constructor in superclass.getDeclaredMethods(); anonymous class: each superclass constructor with as many params as the anonymous class's own constructor. recv TYPE; none => nothing.
 calleeMods = mods of callee.getMethodDeclaration() (+ `finalclass` if its declaring class is final) (+ `super`).
 qualType: `expr.m()`/`expr::m` erased static type of expr; `Type::m` Type; bare `m()` innermost enclosing type that is subtype of/equal to the callee's class; `super.m()` superclass of the innermost enclosing type. EMPTY if callee is constructor/static/private, or callee's class is java.lang.Object, or equals the callee's class.
 recv by the receiver's AST node kind (no receiver expression, e.g. `new`: TYPE) => note text:
-- none or `this` => THIS `own class (this)`
+- none or unqualified `this` => THIS `own class (this)`
 - MethodInvocation => RETURN `return value (factory method etc.)`
 - FieldAccess, or Name bound to a field => FIELD `field`
 - Name bound to a type => TYPE `type name (unbound method reference)`
@@ -101,7 +102,7 @@ recv by the receiver's AST node kind (no receiver expression, e.g. `new`: TYPE) 
 enclosing(lambda): st = false; for n in ancestors, nearest first:
   MethodDeclaration => return it
   Initializer => st = isStatic;  EnumConstantDeclaration => st = true;  FieldDeclaration => st = isStatic
-  type declaration (anonymous too) => return its <clinit> if st else its <init>      # stop at the first type
+  type declaration (anonymous too) => return its <clinit> if st else its <init>  # stop at the first type
 ```
 Declare a method: type = enclosing method's type; name `lambda$<n>` (n unique in the type); params of key(fm); line = lambda start; private; hasBody; isLambda. Record a creation edge caller -> node (lambda start line, mods private, recv TYPE). Body calls: caller = node. If not possible: no node, no edge, body calls go to the outer caller.
 ## 5.6 Override fact
@@ -116,8 +117,11 @@ Method table, unique by key, first wins, files in parse order: all declarations 
 Lists sorted ascending, no duplicates: subs[P] += T for P in T.supertypes, += child for each jarPair `child>parent`; supers[T] = T.supertypes; jarSupers[child] += parent. Source type = has a type fact.
 ```
 transitiveSubtypes(T): out=[]; seen={}; stack=[T]
-  while stack not empty: cur = stack.pop()          # LIFO
-    for s in subs[cur]: if s not in seen: seen += s; if s is a source type: out += s; stack.push(s)
+  while stack not empty:
+    cur = stack.pop()  # LIFO
+    for s in subs[cur] not yet in seen:
+      seen += s; stack.push(s)  # push jar types too
+      if s is a source type: out += s
 classChain(T): T + its superclassChain; if that ends in a source type, continue with its chain
 superinterfaces(T): BFS over supers[] only, from the classes of classChain(T), nearest first, minus classChain members
 isSubtypeOf(T,A): T == A or A reachable via supers/jarSupers
@@ -131,7 +135,7 @@ mostSpecific(L): L without types that have a proper subtype in L
 - final => NOT_OVERRIDABLE:FINAL_METHOD;  finalclass => NOT_OVERRIDABLE:FINAL_CLASS
 - else virtual:
 ```
-implOf(T, c):                                   # body that runs on an instance of T
+implOf(T, c):  # body that runs on an instance of T
   for (i,C) in classChain(T): d = declIn(C,c); if d and d.hasBody and (i == 0 or !d.private): return d
   F = [(I,d) for I in superinterfaces(T) if d = declIn(I,c) exists, not private, not static]
   among F with I in mostSpecific(all I of F) and d.hasBody: return first with hasSource, else first; else none
@@ -145,7 +149,7 @@ remove none and later duplicates; do NOT sort
 hasFn(m) = m.key in FN. inDegree(m) = over ALL edges, occurrences of m in resolve(e).targets. outDegree(m) = number of edges with caller m. reachable(m) = reachable from the roots via resolve targets, no limits, no exclusions.
 
 # 8 OUTPUT
-8.1 Folder `<output.folder>/<yyyyMMdd-HHmmss>_<last name of project.root>/`: both CSVs, run.log, copy of the config. CSV: `,`; line end after every row; quote with `"` (inner `"` doubled) only cells containing `,` `"` tab CR LF.
+8.1 Folder `<output.folder>/<yyyyMMdd-HHmmss>_<last name of project.root>/`: both CSVs, run.log. CSV: `,`; line end after every row; quote with `"` (inner `"` doubled) only cells containing `,` `"` tab CR LF.
 8.2 Roots, ordered by folder number, typeFqn, line, seq. Whole mode: hasSource and hasBody and inDegree 0 (constructors, `<clinit>` too). Entry mode: hasSource, not lambda, matches an entry pattern. Excluded methods can be roots.
 8.3 Walk: depth-first, write rows at once, cycle check per path only.
 ```
@@ -157,17 +161,17 @@ descend(d): if d >= maxDepth: return
     expand = !multi or within
     for t in targets:
       if limit(): return
-      if !multi and t.isLambda and !onPath(t,d): pass(d,t,path[d].shown); continue    # fold: no row, no depth
-      if t matches exclude.packages:                 # never a row; followed unless already on the path
+      if !multi and t.isLambda and !onPath(t,d): pass(d,t,path[d].shown); continue  # fold: no row, no depth
+      if t matches exclude.packages:  # never a row; followed unless already on the path
         mark t EXCLUDED; if !onPath(t,d): pass(d,t,t)
         continue
       cycle = onPath(t,d); path[d+1] = {real: t, shown: t, line: e.line, ...}
-      if t is not a constructor: write row; mark t IN_HIERARCHY; rows++     # constructor: no row, stays on the path
+      if t is not a constructor: write row; mark t IN_HIERARCHY; rows++  # constructor: no row, stays on the path
       if expand and !cycle: descend(d+1)
 pass(d, real, shown): saved = path[d]; path[d] = saved with real, shown replaced; hidden.push(saved.real)
   descend(d); hidden.pop(); path[d] = saved
 onPath(m,d): m is the real of path[0..d] or is in hidden
-limit(): max.rows > 0 and rows >= max.rows      # WARN once; ends the whole walk
+limit(): max.rows > 0 and rows >= max.rows  # WARN once; ends the whole walk
 ```
 8.4 call-hierarchy.csv. Header `caller,callee,resolved-by,depth,call-hierarchy`. Row of frame k >= 1, cells: frame(path[k-1].real, path[k].line), label(path[k].shown), resolved-by, k, label(root), label(path[1].shown), .., label(path[k].shown), then the note if any. The root cell never changes.
 resolved-by, first match: multi and within `CANDIDATE:CHA`; multi `UNEXPANDED:CHA`; hasFn(e.callee) `UNEXPANDED:LAMBDA`; NO_IMPL `UNEXPANDED:NO_IMPL`; else `RESOLVED:<label>`.
@@ -207,9 +211,9 @@ public class App {
     s.get();
     Repo<String> r = new UserRepo();
     r.save("x");
-    new Sub().hello();
+    Runnable job = new Sub();
+    job.run();
     missing.call();
-    if (n > 0) run(n - 1);
   }
   private String name(int n) { return Log.fmt("n" + n); }
   static String tag(String s) { return s; }
@@ -222,12 +226,14 @@ class DbDao implements Dao { public Object find(int id) { return null; } }
 class MemDao implements Dao { public Object find(int id) { return id; } }
 interface Repo<T> { void save(T item); }
 class UserRepo implements Repo<String> { public void save(String item) {} }
-abstract class Base {
+abstract class Base extends Thread {
   Base() { greet(); }
-  void hello() {}
   abstract void greet();
 }
-class Sub extends Base { void greet() {} }
+class Sub extends Base {
+  public void run() {}
+  void greet() {}
+}
 class Log { static String fmt(String s) { return App.tag(s); } }
 ```
 call-hierarchy.csv:
@@ -237,14 +243,14 @@ at demo.App.main(App.java:7),App.run,RESOLVED:NO_OVERRIDE,1,App.main,App.run
 at demo.App.run(App.java:10),DbDao.find,CANDIDATE:CHA,2,App.main,App.run,DbDao.find,[CANDIDATE:CHA] 2 candidates: field
 at demo.App.run(App.java:10),MemDao.find,CANDIDATE:CHA,2,App.main,App.run,MemDao.find,[CANDIDATE:CHA] 2 candidates: field
 at demo.App.run(App.java:11),App.name,RESOLVED:STATIC_BOUND:PRIVATE,2,App.main,App.run,App.name
-at demo.Log.fmt(App.java:36),App.tag,RESOLVED:STATIC_BOUND:STATIC,3,App.main,App.run,Log.fmt,App.tag
+at demo.Log.fmt(App.java:38),App.tag,RESOLVED:STATIC_BOUND:STATIC,3,App.main,App.run,Log.fmt,App.tag
 at demo.App.run(App.java:12),Supplier.get,UNEXPANDED:LAMBDA,2,App.main,App.run,Supplier.get,[EXTERNAL] no source to follow / [UNEXPANDED:LAMBDA] implemented by a lambda/method reference (which one runs is undetermined)
 at demo.App.run(App.java:14),UserRepo.save,RESOLVED:SINGLE_IMPL,2,App.main,App.run,UserRepo.save
-at demo.App.run(App.java:15),Base.hello,RESOLVED:NO_OVERRIDE,2,App.main,App.run,Base.hello
 at demo.Base.<init>(App.java:31),Sub.greet,RESOLVED:SINGLE_IMPL,4,App.main,App.run,Sub.Sub,Base.Base,Sub.greet
-at demo.App.run(App.java:17),App.run,RESOLVED:NO_OVERRIDE,2,App.main,App.run,App.run,[UNEXPANDED:CYCLE] returns to a method already on this path
+at demo.App.run(App.java:16),Runnable.run,CANDIDATE:CHA,2,App.main,App.run,Runnable.run,[EXTERNAL] no source to follow / [CANDIDATE:CHA] 2 candidates: local variable
+at demo.App.run(App.java:16),Sub.run,CANDIDATE:CHA,2,App.main,App.run,Sub.run,[CANDIDATE:CHA] 2 candidates: local variable
 at demo.App.<init>(App.java:4),Dao.pick,RESOLVED:STATIC_BOUND:STATIC,2,App.main,App.App,Dao.pick
-at demo.App.run(App.java:16),call,UNRESOLVED:BINDING_FAILED,1,(unresolved),call,type resolution failed (missing classpath / dynamic call / etc.)
+at demo.App.run(App.java:17),call,UNRESOLVED:BINDING_FAILED,1,(unresolved),call,type resolution failed (missing classpath / dynamic call / etc.)
 ```
-Log: `Collected: 9 types / 24 methods / 19 edges`, `Entry points: 2` (App.main, Log.<init>). methods.csv: 14 rows.
+Log: `Collected: 9 types / 26 methods / 19 edges`, `Entry points: 2` (App.main, Log.<init>). methods.csv: 14 rows.
 Test: keep this example under test/, run the tool, diff the CSVs; fix code, never the expected data.
