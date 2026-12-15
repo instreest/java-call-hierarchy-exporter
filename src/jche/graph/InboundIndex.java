@@ -23,7 +23,7 @@ public final class InboundIndex {
 
     /**
      * 進捗の見出し。{@code static final} にしないのは、そうするとこのクラスが読まれた時点の
-     * 言語で固まってしまうため（{@code docs/nls-qa.md} の Q2）
+     * 言語で固まってしまうため（経緯は {@code docs/nls-qa.md} の Q2）
      */
     private static String progressLabel() {
         return Messages.get("graph.progress.inbound");
@@ -60,7 +60,7 @@ public final class InboundIndex {
         IntArray callers = new IntArray(1 << 12);
         IntArray edges = new IntArray(1 << 12);
         // 解析サーバーはこの索引を解析の最後に必ず作る。メソッド数が多いと数分かかるので、
-        // 中止の受け付けと同じ間隔で進捗も出す（docs/eclipse-plugin-progress-log-qa.md）
+        // 中止の受け付けと同じ間隔で進捗も出す（経緯は docs/eclipse-plugin-progress-log-qa.md）
         RunControl.progress(progressLabel(), 0, methodCount);
         for (int caller = 0; caller < methodCount; caller++) {
             if ((caller & 0xFFF) == 0) {

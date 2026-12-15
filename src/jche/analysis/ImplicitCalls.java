@@ -25,7 +25,7 @@ import org.eclipse.jdt.core.dom.VariableDeclarationFragment;
  * </pre>
  * どれも AST に呼び出し式が無いので、{@link FactVisitor} の呼び出し式の visit では拾えない。
  * 拾わないと、{@code Resource.close()} や {@code Point.x()} を変えたときの影響が
- * それらの構文から辿れず、静かに抜ける（docs/jls-conformance-test-qa.md）。
+ * それらの構文から辿れず、静かに抜ける（経緯は docs/jls-conformance-test-qa.md）。
  *
  * 呼び出し先は、JLS の変換どおりの<b>静的な型</b>から引く。拡張 for 文の {@code iterator()} は式の型、
  * {@code #i.hasNext()} / {@code #i.next()} は {@code #i} の型から引く。JLS 14.14.2 は {@code #i} の型 I を

@@ -10,6 +10,9 @@ import java.util.Set;
 /**
  * キャッシュファイル（{@code analysis-cache.tsv}）の形式（タブ区切り。外部ライブラリ不要でデバッグしやすい）。
  *
+ * <p><b>行と列の正本はこのクラスの説明</b>。どのファイルを解析し直すか（差分更新の規則）の正本は docs/cache-design.md。
+ * コメントの末尾に添えた「経緯は docs/…-qa.md」は、なぜそう決めたかの記録を指す（今の規則はコメントの本文と正本に書く）。
+ *
  * <h2>キャッシュは 1 ファイル</h2>
  * 呼び出し階層の構造（宣言・呼び出し・型階層）と、データフローの値（値グラフ・戻り値の出所・
  * フィールドへの代入・条件分岐）を、ソースファイル 1 つにつき 1 ブロックとして同じファイルに持つ。
@@ -17,7 +20,7 @@ import java.util.Set;
  * ブロックの突き合わせで対を保っていたが、値も呼び出し階層の出力に効く（具象クラスの解決と
  * 条件分岐の打ち切り）ので分けても片方だけでは足りず、対を保つための仕組み（世代・ブロックの突き合わせ・
  * 呼び出し箇所の値の結びつけ）だけが残っていた。1 ファイルにしてそれらを無くした
- * （{@code docs/cache-unification-qa.md}）。旧形式の {@code dataflow-cache.tsv} が残っていれば
+ * （経緯は {@code docs/cache-unification-qa.md}）。旧形式の {@code dataflow-cache.tsv} が残っていれば
  * {@code jche.analysis.CacheUpdater} が消す。
  *
  * <h2>原則: キャッシュは「ASTから分かった事実」だけを持ち、判断は読む側でする</h2>
@@ -303,7 +306,7 @@ import java.util.Set;
  * 更新時刻は記録も参照もしない。更新時刻は中身と関係なく変わる（git のチェックアウト、コピー、
  * CI のたびに作り直されるワークスペース）ので、当てにすると「中身は同じなのにキャッシュを捨てる」
  * が起きる。逆に、バージョン管理が更新時刻を復元する設定だと「中身が違うのに再利用する」も
- * 起きうる。どちらも中身を見れば起きない（docs/cache-identity-qa.md）。
+ * 起きうる。どちらも中身を見れば起きない（経緯は docs/cache-identity-qa.md）。
  *
  * <h2>差分更新と依存</h2>
  * 再利用の判定は「F行のサイズと内容ハッシュが一致し、ブロックの検査値が合う」に加えて
@@ -316,7 +319,7 @@ import java.util.Set;
  *       隠蔽）や参照したコンパイル時定数の値（{@code static final} の値と注釈のメンバの既定値。使う側のファイルに値
  *       そのものが焼き込まれる）が変わると、宣言と定数の値が変わり、使う側の事実が変わる。書き手は I 行の最後の列に
  *       自分の宣言の指紋（K 行の指紋を含む）を持ち、解析し直して指紋が前回と違えば、宣言する型を変わった型にして
- *       参照するファイルも解析し直す（「宣言の連鎖」。docs/cache-unification-qa.md の Q83）。K 行そのものは差分更新では
+ *       参照するファイルも解析し直す（「宣言の連鎖」。経緯は docs/cache-unification-qa.md の Q83）。K 行そのものは差分更新では
  *       読み直さない（指紋の材料と、人が見るため）。旧キャッシュの I 行が変わった jar のパッケージ
  *       （か中身の分からないパッケージ）に触れていたファイルは、どの理由で選ばれたかに依らず、指紋に関わらず変わった型に
  *       する（jar の親の親から継承したものは指紋にも H 行にも現れない。Q84）。sealed な型かアノテーション型を宣言する
@@ -395,15 +398,15 @@ import java.util.Set;
  *       するのは、生成のたびに必ず通る {@code this} への書き込み（本体の直下の式文で、前に {@code return} が無い）
  *       だけで、それ以外（条件・ループ・try・ラムダ・入れ子の型の中、{@code this} 以外のインスタンス、static 初期化
  *       ブロック、別の型の本体）は {@link FieldAssignFact#SITE_ELSEWHERE}（{@code ?}）にする
- *       （jche.analysis.FieldFactCollector。docs/value-safety-qa.md の Q18）</li>
+ *       （jche.analysis.FieldFactCollector。経緯は docs/value-safety-qa.md の Q18）</li>
  *   <li>インスタンスフィールドの読み取りを値（{@code F:}）にするのは、修飾の無い名前と {@code this.f} だけ
  *       （{@code other.f} は今のオブジェクトのフィールドではない。static フィールド・定数は修飾に関わらない）。
  *       {@code this} 以外で修飾したもの（{@code other.f}・{@code Outer.this.f}）は別の種別 {@code O:}
- *       （{@link Origin#OTHER_FIELD}。読み手はコンストラクタ実引数を当てない。docs/value-safety-qa.md の Q25）。
- *       {@code this.m()} のレシーバの由来は修飾の無い {@code m()} と同じ this（docs/value-safety-qa.md の Q19）</li>
+ *       （{@link Origin#OTHER_FIELD}。読み手はコンストラクタ実引数を当てない。経緯は docs/value-safety-qa.md の Q25）。
+ *       {@code this.m()} のレシーバの由来は修飾の無い {@code m()} と同じ this（経緯は docs/value-safety-qa.md の Q19）</li>
  *   <li>拡張 for の変数の値（要素の出所）は、その本体で引数なしの new をした {@code java.util} のローカル変数で、
  *       再代入せず、要素を足すメソッドのレシーバ・拡張 for の式・要素を足さず外へも漏らさない問い合わせ
- *       （{@code size} など）にしか使わないコレクションだけから作る。それ以外は U（docs/value-safety-qa.md の Q20）</li>
+ *       （{@code size} など）にしか使わないコレクションだけから作る。それ以外は U（経緯は docs/value-safety-qa.md の Q20）</li>
  *   <li>コンストラクタ呼び出しは new / this(...) / super(...) を C 行にする。
  *       ソースに呼び出し式が無いが JLS が「呼ぶ」と定める呼び出し（暗黙の super()、拡張 for 文の
  *       iterator() / hasNext() / next()、try-with-resources の close()、レコードパターンのアクセサ）も C 行にする</li>
@@ -451,61 +454,61 @@ public final class CacheFormat {
      *   <li>v30 F 行の構文エラーの数から var の使い方の誤りを外した</li>
      *   <li>v31 2 ファイルを 1 ファイルにまとめ、値を呼び出し箇所の行に持たせ、メソッドを
      *       ブロック内の記号表（S 行）で指し、F 行に未解決数とブロックの検査値を足した
-     *       （{@code docs/cache-unification-qa.md}）</li>
+     *       （経緯は {@code docs/cache-unification-qa.md}）</li>
      *   <li>v32 値として使う式で、値を変えうるキャストを剥がさない（定数は JDT が畳んだ値）・浮動小数の定数を
      *       値グラフに持たない・複合代入と ++ / -- を書き換えとして数える・匿名／ローカルクラスのフィールドの
      *       代入（J 行）を囲むメソッドの枠から切り離す・new の証拠（X 行）を new だけが代入されるローカル変数に
      *       限る・同じ式を 1 つのノードにする・数値リテラルの値を JDT から取る・ローカル変数の先読みを
-     *       表が変わらなくなるまで繰り返す・型の揃わない equals を条件にしない（{@code docs/value-safety-qa.md}）</li>
+     *       表が変わらなくなるまで繰り返す・型の揃わない equals を条件にしない（経緯は {@code docs/value-safety-qa.md}）</li>
      *   <li>v33 値をすべて値グラフのノードで持つ（R 行・J 行はノード番号、条件は G 行の表を番号で指す、
      *       条件の期待値を切り詰めない）。new の証拠（X 行）と C 行・U 行の recvKey を無くし、
      *       証拠は C 行・U 行の hints に直接持つ。R 行を書くかどうかを return の式の型ではなく
-     *       宣言の戻り値の型で決める（{@code docs/cache-unification-qa.md}）</li>
+     *       宣言の戻り値の型で決める（経緯は {@code docs/cache-unification-qa.md}）</li>
      *   <li>v34 I 行を 3 列にした（型の形の指紋と、解決できなかった名前を足した）。I 行の依存する型に、ソースに
      *       書かれた型の名前（戻り値・throws・ローカル変数などの型）、ラムダの目標の型、呼び出しの受け手と実引数の
      *       式の型・修飾された名前の左側の型を足した。D 行にアノテーションの付いたメソッドの戻り値の型を足した。
      *       対になっていないサロゲートを符号化し、条件の文字列をサロゲートペアの途中で切らない
-     *       （{@code docs/cache-unification-qa.md} の Q42〜Q50）</li>
+     *       （経緯は {@code docs/cache-unification-qa.md} の Q42〜Q50）</li>
      *   <li>v35 フィールドへの書き込み（J 行）を漏れなく拾う: 入れ子のクラス・外側のクラスからの private
      *       フィールドへの書き込み、複合代入と {@code ++} / {@code --}、初期化ブロック、条件の中のコンストラクタの
      *       書き込み（site を {@code ?} にする）、書き換えられる引数を読む右辺。{@code this} 以外を修飾した
      *       インスタンスフィールドの読み取りを値（{@code F:}）にしない。{@code this.m()} のレシーバの由来を
      *       this にする。拡張 for の要素の出所を、要素を詰めた値だけと言い切れるコレクションに限る
-     *       （{@code docs/value-safety-qa.md} の Q18〜Q20）</li>
+     *       （経緯は {@code docs/value-safety-qa.md} の Q18〜Q20）</li>
      *   <li>v36 型の形（I 行の 2 列目）のメソッドに可変長引数か・throws の型と検査例外かを足し、親型のメンバーと
      *       名前の当たらない私的メンバーを外した。I 行に呼び出し先の throws の型、拡張 for 文・switch のセレクタ・
      *       throw の式・アノテーションの型、switch の case の型とその親、型解決に失敗したブロックでは参照した型の
-     *       親を足した（{@code docs/cache-unification-qa.md} の Q51〜Q55）。
+     *       親を足した（経緯は {@code docs/cache-unification-qa.md} の Q51〜Q55）。
      *       同じ v36 で、ブロックの検査値に F 行（crc 列を空にした形）を入れた。T 行に先頭の行の検査値を足した。
      *       ヘッダ行の鍵にソースフォルダの並びを足した。F 行の構文エラー数から switch 式の網羅性などの検査を外した
-     *       （{@code docs/cache-unification-qa.md} の Q56〜Q63）</li>
+     *       （経緯は {@code docs/cache-unification-qa.md} の Q56〜Q63）</li>
      *   <li>v37 I 行の 3 列目（解決できなかった名前）に、パスの区切りを含むエラーの引数（型が重複しているエラーの
-     *       ソースファイルの絶対パス）を拾わない（{@code docs/cache-unification-qa.md} の Q64）</li>
+     *       ソースファイルの絶対パス）を拾わない（経緯は {@code docs/cache-unification-qa.md} の Q64）</li>
      *   <li>v38 型の形（I 行の 2 列目）の私的メンバーの判定で、{@code java.*} の親型の上（JDK の親型・インターフェース・
      *       インターフェースの {@code Object} のメンバー）まで名前の当たりを見る。{@code package-info.java}・
      *       {@code module-info.java} も同じ名前の組にして同じバッチで解析する（F 行のエラー数・I 行が変わる）。
      *       ヘッダ行の {@code folders=} をソースフォルダの一覧（ハッシュではなく名前）にした。{@code this} 以外で修飾した
      *       インスタンスフィールドの読み取りを値グラフのノード {@code O:}（{@link Origin#OTHER_FIELD}）にした
-     *       （{@code docs/cache-unification-qa.md} の Q65〜Q67、{@code docs/value-safety-qa.md} の Q25）</li>
+     *       （経緯は {@code docs/cache-unification-qa.md} の Q65〜Q67、経緯は {@code docs/value-safety-qa.md} の Q25）</li>
      *   <li>v39 {@code super.f}・{@code Outer.super.f} への書き込み（{@code =}・複合代入・{@code ++} / {@code --}）も
-     *       フィールドへの書き込み（J 行）にした（{@code docs/value-safety-qa.md} の Q26）。v38 の差分更新は、JDT が
+     *       フィールドへの書き込み（J 行）にした（経緯は {@code docs/value-safety-qa.md} の Q26）。v38 の差分更新は、JDT が
      *       受け付けないソースフォルダを足しても旧キャッシュのブロックを使い続けたので、その実行が残したキャッシュも
-     *       捨てる（{@code docs/cache-unification-qa.md} の Q73・Q74）</li>
+     *       捨てる（経緯は {@code docs/cache-unification-qa.md} の Q73・Q74）</li>
      *   <li>v40 別の型（子クラス・内部クラス・ほかのファイルの型）から private でない参照型のフィールドへの書き込みも
      *       J 行にした（書いた側のブロックに載る）。J 行に値のノードの種別の列を足した（値を読まない指定の DI の判定）。
-     *       {@code Objects.requireNonNull(x)} を書き込んだ値は x の値にした（{@code docs/spring-di-qa.md} の Q15、
-     *       {@code docs/value-safety-qa.md} の Q28）。パスのキー（F 行・T 行・ヘッダ行のソースフォルダ・L 行）を
+     *       {@code Objects.requireNonNull(x)} を書き込んだ値は x の値にした（経緯は {@code docs/spring-di-qa.md} の Q15、
+     *       経緯は {@code docs/value-safety-qa.md} の Q28）。パスのキー（F 行・T 行・ヘッダ行のソースフォルダ・L 行）を
      *       パスの要素を {@code /} でつないだ綴りにした（Linux・macOS で名前に {@code \} を含むフォルダが入れ子のフォルダと
-     *       同じキーにならない。{@code docs/cache-unification-qa.md} の Q75・Q76）</li>
+     *       同じキーにならない。経緯は {@code docs/cache-unification-qa.md} の Q75・Q76）</li>
      *   <li>v41 I 行から型の形の指紋（2 列目）をやめ、依存する型と解決できなかった名前の 2 列にした。依存する型は
      *       すべての式と型の節の型と、呼び出しの候補の引数の型を数える決まりにし（解決できなかった名前は数えない）、
      *       型解決に失敗したブロックの
      *       参照した型の親を数えるのをやめた。解決できなかった名前は、エラーの位置に書かれた名前の頭の部分なら書かれた
-     *       名前全体にした（バッチの組み方に依らない）（{@code docs/cache-unification-qa.md} の Q77〜Q82）</li>
+     *       名前全体にした（バッチの組み方に依らない）（経緯は {@code docs/cache-unification-qa.md} の Q77〜Q82）</li>
      *   <li>v42 I 行に自分の宣言の指紋（3 列目。宣言の鍵と修飾子と定数の値）を足した。依存する型に、式・型の節の型の
      *       型引数（{@code List<Foo>} の Foo）、呼び出しの候補を型引数を付けたまま辿った引数の型（{@code java.*} の型が
      *       宣言する候補の、型引数を置き換えた {@code java.*} でない型も）、jar の型の推移的な親型（{@code java.*} で
-     *       止める）を足した（{@code docs/cache-unification-qa.md} の Q83〜Q88）</li>
+     *       止める）を足した（経緯は {@code docs/cache-unification-qa.md} の Q83〜Q88）</li>
      *   <li>v43 H 行に親クラスの連鎖（7 列目）と、親クラスから継承したメソッドによるインターフェースの実装（8 列目）を
      *       足した。I 行の依存する型に、暗黙の super() の呼び出し先の throws と候補の引数の型、継承したメソッドの戻り値と
      *       throws の型、{@code java.*} のアノテーションの型、import が名指す型、型の頭（親型の型引数・型引数の上限）、
@@ -518,26 +521,26 @@ public final class CacheFormat {
      *       （F 行と空の I 行）を書く。事実をバッチの全ファイルを JDT が解決し終えてから集め（注釈の既定値はメンバーごとに
      *       読む）、名前の違うファイルで宣言した型を持つファイルをどのバッチにも添え、module-info.java を別のバッチにする
      *       （どれもバッチの組み方で変わっていた F 行のエラー数・I 行・C 行がそろう）。文字リテラル {@code '\s'} を読める
-     *       （{@code docs/cache-unification-qa.md} の「v42 の穴探し（形式 v43）」、{@code docs/jls-conformance-qa.md}）</li>
+     *       （経緯は {@code docs/cache-unification-qa.md} の「v42 の穴探し（形式 v43）」、経緯は {@code docs/jls-conformance-qa.md}）</li>
      *   <li>v44 I 行から解決できなかった名前（2 列目）をやめ、依存する型と自分の宣言の指紋の 2 列にした。型解決に失敗して
      *       いたブロックは、名前を照合せず、何かが変わった実行では必ず解析し直す。同じパッケージに足した新しい型による隠蔽は、
      *       単純名を照合せず、そのパッケージ（とそれをオンデマンド import するブロック）で当てる。解析し直したファイルの
-     *       型階層（H 行）が旧キャッシュと違えば、残りを全件解析する（{@code docs/cache-unification-qa.md} の Q131）</li>
+     *       型階層（H 行）が旧キャッシュと違えば、残りを全件解析する（経緯は {@code docs/cache-unification-qa.md} の Q131）</li>
      *   <li>v45 H 行の継承した実装（8 列目）を public の宣言だけにした（別のパッケージのパッケージアクセスのメソッドは継承されない。
      *       Issue #168）。G 行の {@code equals} の条件を、JDT の {@code overrides} で {@code Object#equals} の上書きと
-     *       判定したものだけにした（Issue #189）（{@code docs/jls-conformance-qa.md} の Q37、{@code docs/value-safety-qa.md} の Q29）</li>
+     *       判定したものだけにした（Issue #189）（経緯は {@code docs/jls-conformance-qa.md} の Q37、経緯は {@code docs/value-safety-qa.md} の Q29）</li>
      *   <li>v45（続き）H 行に jar の型の親型の組（9 列目。ソースの型から辿って到達した jar の型の推移的な親型）を足した。読み手は
      *       jar の型を経由した部分型（{@code class MyList extends ArrayList} を {@code List#size()} の候補に）と、jar の
      *       インターフェースを経由した親子（最も特定的な default の判定）を知る。H 行の親型・親クラスの連鎖の解決できなかった
      *       型を {@code ?.} 付きにし、単純名から作られた無い型の名前を {@code $} や補助文字を含む名前でも鍵から作る
-     *       （{@code docs/jls-conformance-qa.md}・{@code docs/cache-unification-qa.md}）</li>
+     *       （経緯は {@code docs/jls-conformance-qa.md}・経緯は {@code docs/cache-unification-qa.md}）</li>
      *   <li>v45（続き）{@code super.m()} / {@code X.super.m()} / {@code super::m} の C 行に修飾する型（囲む型の親クラスか、名指しの
-     *       インターフェース）を書く。record の暗黙のアクセサの D 行を合成する（{@code docs/jls-conformance-qa.md} の Q42）</li>
+     *       インターフェース）を書く。record の暗黙のアクセサの D 行を合成する（経緯は {@code docs/jls-conformance-qa.md} の Q42）</li>
      *   <li>v46 呼び出し元を特定できない U 行の理由コードを {@code OUTSIDE_METHOD} から
-     *       {@link UnresolvedCallFact#CALLER_UNRESOLVED} に改めた（{@code docs/resolved-by-naming-qa.md} の Q1）</li>
+     *       {@link UnresolvedCallFact#CALLER_UNRESOLVED} に改めた（経緯は {@code docs/resolved-by-naming-qa.md} の Q1）</li>
      *   <li>v47 C 行・U 行の呼び出し箇所の行番号（callLine）を、メソッド呼び出し（{@code a.b()} / {@code super.b()}）では式の先頭の
      *       行ではなく、メソッド名の末尾の行（javac が行番号表に書く {@code (} の行）にした。複数行にまたがる連鎖
-     *       {@code a\n.b()\n.c()} の各呼び出しが、スタックトレースと同じ行になる（{@code docs/call-hierarchy-columns-qa.md}）</li>
+     *       {@code a\n.b()\n.c()} の各呼び出しが、スタックトレースと同じ行になる（経緯は {@code docs/call-hierarchy-columns-qa.md}）</li>
      *   <li>v48 F 行に解決状態（{@code OK} / {@code FAILED}）の列を足し（crc の前）、型解決に失敗した箇所の X 行を足した。
      *       型解決に失敗したかを、F 行のエラー数と U 行の BINDING_FAILED から読み取るのをやめ、書き手が決めて書く。
      *       エラーとして報告されない失敗（バインディングが無いか回復したものだった型の節・import・式の中の名前）も
@@ -545,7 +548,7 @@ public final class CacheFormat {
      *   <li>v49 F 行の解決状態に {@code NAMED}（どの失敗も足りない型の名前で説明できた）を足し、X 行に説明の列
      *       （{@code NAMED} / {@code UNKNOWN}）を足した。式の中に完全修飾名で書いた無い型の名前を I 行に足す。
      *       差分更新は NAMED のブロックを必ず解析し直すのをやめ、I 行の名前で当てる
-     *       （{@code docs/unresolved-names-qa.md}）</li>
+     *       （経緯は {@code docs/unresolved-names-qa.md}）</li>
      * </ul>
      */
     public static final String VERSION = "jche-cache-v49";
@@ -642,7 +645,7 @@ public final class CacheFormat {
      * ソースパスの先に並ぶ方で解決する（先勝ち）。フォルダの並びを入れ替えると、どのソースも変わっていないのに
      * 解決先が変わるので、両方にあるフォルダの並びが違えば丸ごと作り直す（L 行の依存 jar の並びと同じ考え方）。
      * フォルダを足した・外しただけなら、そのフォルダのファイルを足した・消したファイルとして扱えるので作り直さない
-     * （{@link #headerReusable}。docs/cache-unification-qa.md の Q58・Q67）。
+     * （{@link #headerReusable}。経緯は docs/cache-unification-qa.md の Q58・Q67）。
      *
      * @param jdtVersion    {@code jche.analysis.JdtVersion#current()}。この層は JDT に依存しないので
      *                      呼び出し側から渡す
@@ -713,7 +716,7 @@ public final class CacheFormat {
      * </ul>
      * ソースフォルダが変わったときは、JDT が今回のクラスパスを受け付けるかも確かめる（受け付けなければ旧キャッシュを
      * 使わない。{@code jche.analysis.CacheUpdater}。Q73）。
-     * docs/cache-unification-qa.md の Q58・Q67
+     * 経緯は docs/cache-unification-qa.md の Q58・Q67
      */
     public static boolean headerReusable(String written, String expected) {
         if (expected.contains("=?")) {
@@ -768,7 +771,7 @@ public final class CacheFormat {
      *
      * <p>旧キャッシュのブロックのパス（F 行。project.root からの相対パス）から、当時のコンパイル単位の名前
      * （ソースフォルダからの相対パス）を求めるのに使う。外したフォルダのファイルは今の設定のどのフォルダにも入らないので、
-     * 当時の一覧で求めるしかない（{@code jche.analysis.SameUnitFiles#pairedWithDeleted}。docs/cache-unification-qa.md の Q71）
+     * 当時の一覧で求めるしかない（{@code jche.analysis.SameUnitFiles#pairedWithDeleted}。経緯は docs/cache-unification-qa.md の Q71）
      */
     public static List<String> foldersOf(String header) {
         for (String field : header.split(SEP, -1)) {

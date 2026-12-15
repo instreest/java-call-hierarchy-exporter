@@ -83,7 +83,7 @@ public final class Log {
      *
      * <p>以前は {@code totalMemory() - freeMemory()}（＝まだ回収されていないものを含む占有量）を
      * 「使用」として出していたが、上限を上げるほど大きく出る値で、足りているかの判断に使えなかった
-     * （{@code docs/ast-analysis-performance-qa.md} の Q8・Q9）。
+     * （経緯は {@code docs/ast-analysis-performance-qa.md} の Q8・Q9）。
      */
     public static void heap(String label) {
         HeapWatch.Phase phase = HeapWatch.endPhase();

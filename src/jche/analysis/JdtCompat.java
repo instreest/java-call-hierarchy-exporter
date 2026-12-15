@@ -28,8 +28,8 @@ import jche.util.Messages;
  *   <li>{@code ImportDeclaration#getModifiers()}・{@code Modifier#isModule(int)}（3.40.0）… {@link #isModuleImport}</li>
  * </ul>
  * 下限で書けることは {@code test/jdt-floor/run.sh} が 3.28.0 の jar でコンパイルして確かめる。
- * 新しい API を足すときはここに置き、上の一覧に版を書く。下限を下げるときに何が増えるかは
- * docs/jdt-floor-qa.md（3.27.0 以前は Java 17 の文法を読めない）。
+ * 新しい API を足すときはここに置き、上の一覧に版を書く。下限は 3.28.0 より下げられない（3.27.0 以前は
+ * Java 17 の文法を読めない。下限を決めた経緯は docs/jdt-floor-qa.md）。
  *
  * <h2>見つかったのに呼べないときは止める</h2>
  * 名前で見つかったメソッドの呼び出しが失敗するのは、JDT の API が想定と違う形に変わったときである。

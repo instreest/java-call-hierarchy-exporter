@@ -51,7 +51,7 @@ import jche.cache.TypeFact;
  * 以前はそのメソッドを数えずに済ませていたので、ステレオタイプ注釈の Bean が 1 つだけ残り、段 5 がそれに
  * 絞って &#64;Bean の実装への呼び出しを黙って落としていた。今は、宣言した戻り値の型（D 行。
  * {@link MethodDeclFact#returnType}）とその部分型を「分からない Bean がなりうる型」として覚え、呼び出しの
- * 候補の型がそこに触れれば段 5 で絞らない（{@link #mayBeUndeterminedBean}。docs/value-safety-qa.md の Q17）。
+ * 候補の型がそこに触れれば段 5 で絞らない（{@link #mayBeUndeterminedBean}。経緯は docs/value-safety-qa.md の Q17）。
  * 戻り値の型が分からない・{@code Object} なら、どの呼び出しでも絞らない。
  * Bean名は注釈の値（{@code @Service("userDao")}）、無ければ単純名の先頭を小文字にしたもの
  * （Springの既定の命名）。&#64;Bean メソッドはメソッド名。
@@ -60,7 +60,7 @@ import jche.cache.TypeFact;
  * 絞るのは、レシーバがコンテナの値を入れうる注入点のときだけ（{@link #isInjectedField} /
  * {@link #injectsParameters}。&#64;Autowired 等を付けたフィールド・メソッド、ステレオタイプ注釈の Bean の
  * フィールドとコンストラクタの引数、&#64;Bean メソッドの引数）。それ以外のフィールド・引数には利用者のコードが
- * 何を入れてもよい（docs/spring-di-qa.md の Q5・Q6）。
+ * 何を入れてもよい（経緯は docs/spring-di-qa.md の Q5・Q6）。
  * フィールドに &#64;Qualifier / &#64;Resource(name) が付いていれば、そのBean名の型に絞る。
  * 付いていなければ型で絞る（候補のうちBeanが1つだけなら確定）。
  *
@@ -335,7 +335,7 @@ public final class SpringBeans {
      * &#64;Autowired / &#64;Inject / &#64;Resource を付けたフィールドか、ステレオタイプ注釈の Bean（またはその部分型が
      * そうである型。抽象基底クラスのフィールドを部分型のコンストラクタ注入で埋める形）の static でない
      * フィールド。それ以外（Bean でない型のフィールド・static フィールド）には、利用者のコードが何を入れても
-     * よいので、Bean だけに絞ると入れた実装への呼び出しを落とす（docs/spring-di-qa.md の Q5・Q6）
+     * よいので、Bean だけに絞ると入れた実装への呼び出しを落とす（経緯は docs/spring-di-qa.md の Q5・Q6）
      */
     public boolean isInjectedField(String fieldKey, TypeHierarchy hierarchy) {
         if (injectionPoints.containsKey(fieldKey)) {
@@ -353,7 +353,7 @@ public final class SpringBeans {
      *
      * &#64;Autowired / &#64;Inject / &#64;Resource を付けたメソッド・コンストラクタ、&#64;Bean メソッド、
      * ステレオタイプ注釈の Bean（またはその部分型がそうである型）のコンストラクタ。
-     * 普通のメソッドの引数には呼び出し元が何を渡してもよい（docs/spring-di-qa.md の Q5・Q6）
+     * 普通のメソッドの引数には呼び出し元が何を渡してもよい（経緯は docs/spring-di-qa.md の Q5・Q6）
      */
     public boolean injectsParameters(int methodId, boolean constructor, String typeFqn, TypeHierarchy hierarchy) {
         if (injectingMethods.contains(methodId)) {

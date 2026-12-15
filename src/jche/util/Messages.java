@@ -11,7 +11,7 @@ import java.util.Map;
  * <p>対象は「人が読むもの」＝対話モードの画面・解析ログ・エラーの説明である。
  * CSV のセルの中身は<b>対象外</b>で、言語に関わらず英語で固定する（あれは人向けの文章ではなく
  * 機械可読な出力のデータで、期待値との比較や Excel のフィルタに使われるため。
- * {@code docs/nls-qa.md} の Q6）。コメントは今までどおり日本語。
+ * 経緯は {@code docs/nls-qa.md} の Q6）。コメントは今までどおり日本語。
  *
  * <h2>なぜ properties ファイルではないのか</h2>
  * Eclipse プラグイン（{@code jche.eclipse.Messages}）は {@code messages.properties} を

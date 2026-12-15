@@ -335,7 +335,7 @@ public final class CallGraph {
      * {@code receiverType} が {@code java.lang.Object}（{@code toString()} など。修飾する型が残らない）なら、
      * どのフィールドにも当たる。宣言の型の分からないもの（{@link FieldFacts#ANY_TYPE}）もどれにも当たる。
      * 同じ型の注入のフィールドと並んでいると、そちらの呼び出しも「ありうる」になる（絞らない側。
-     * docs/spring-di-qa.md の Q16）
+     * 経緯は docs/spring-di-qa.md の Q16）
      */
     public boolean mayReadOwnValuedField(String callerType, String receiverType) {
         if (callerType == null || ownValuedTypes.isEmpty()) {

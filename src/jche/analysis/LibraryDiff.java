@@ -164,7 +164,7 @@ final class LibraryDiff {
      * <p>鍵はパスではなく JDK の鍵で持ち、見た鍵はすべて残す。JDK は閉じられていない {@link ZipFile} が持つすべての鍵で
      * 目次を共有する（パスには依らない）ので、パスごとに最後の 1 組だけを覚えると、鍵 K1 → K2（K1 を上書きして忘れる）→ K1
      * に戻す上書きと、同じ inode を別のパス（シンボリックリンク・ハードリンク）で読む形が素通りした
-     * （docs/cache-unification-qa.md の Q136）
+     * （経緯は docs/cache-unification-qa.md の Q136）
      */
     private static final Map<String, String> seenInProcess = new ConcurrentHashMap<>();
     /** JDK の目次が今の中身と同じになるのを待つ回数と間隔（{@link #releaseStaleView}） */
@@ -682,7 +682,7 @@ final class LibraryDiff {
      * 「読めない」としてクラスパスから外した jar に普通の指紋を作り、「依存 jar を読めません」の警告が出ず、同じ目次の正しい
      * jar に直しても指紋が変わらず解析し直さなかった。{@code ZipFile} の検査を移植すると JDK の版ごとの違いで食い違って
      * いくので、移植せずに開いて閉じる。開けなければ {@link IOException} で、読めない jar の道（警告・空の指紋）に乗る
-     * （docs/cache-dependency-jars-qa.md の Q22）
+     * （経緯は docs/cache-dependency-jars-qa.md の Q22）
      */
     private static Scanned scanJar(Path jar, String key, boolean[] stale) throws IOException {
         new ZipFile(jar.toFile()).close();   // 開けるかだけを見る（目次は下でファイルのバイトから読む）

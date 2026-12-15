@@ -51,7 +51,7 @@ public final class DataflowBuilder {
     /**
      * 進捗の見出し。{@code static final} にしないのは、そうするとこのクラスが読まれた時点の
      * 言語で固まってしまうため。設定ファイルの {@code message.language} は解析の直前に効くので、
-     * 使うたびに引き直す（{@code docs/nls-qa.md} の Q2）
+     * 使うたびに引き直す（経緯は {@code docs/nls-qa.md} の Q2）
      */
     private static String progressLabel() {
         return Messages.get("dataflow.progress.resolve");
@@ -133,7 +133,7 @@ public final class DataflowBuilder {
         int[] factoryValueId = new int[n];
         int decided = 0;
         // 進捗は 4096 件ごとに出す。メソッド数が数十万になると、ここだけで数分かかることがあり、
-        // 何も出ないと「止まった」と見分けが付かない（docs/eclipse-plugin-progress-log-qa.md）
+        // 何も出ないと「止まった」と見分けが付かない（経緯は docs/eclipse-plugin-progress-log-qa.md）
         RunControl.progress(progressLabel(), 0, n);
         for (int id = 0; id < n; id++) {
             if ((id & 0xFFF) == 0xFFF) {

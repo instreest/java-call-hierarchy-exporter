@@ -211,7 +211,7 @@ final class BlockWriter implements CallEdgeExtractor.Sink {
     }
 
     /**
-     * 解析に失敗したファイル（JDT のスタックが溢れた・受け手の失敗。docs/cache-unification-qa.md の Q62・Q69）。
+     * 解析に失敗したファイル（JDT のスタックが溢れた・受け手の失敗。経緯は docs/cache-unification-qa.md の Q62・Q69）。
      *
      * <p>事実は書けないが、そのファイルの型は JDT がソースパスから読むので、ほかのファイルの解決には効いている。
      * 以前は何も残さなかったので、そのファイルを書き換えても・消しても、その型を使うファイルを解析し直さなかった。

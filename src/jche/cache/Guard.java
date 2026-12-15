@@ -42,7 +42,7 @@ package jche.cache;
  * 読み手は G 行を条件の表（{@code jche.graph.GuardTable}）に写し、アトムの種別・判定される式（値の表の葉）・
  * 値を列で引く（{@code jche.graph.CallGraphBuilder}）。値を 1 つの文字列につないで読み戻すことはしないので、
  * 値が {@code |} などを含んでも切れない（以前は制御文字で区切った 1 つの文字列を読み手に渡していた。
- * {@code docs/cache-unification-qa.md} の「読み手が値の表を読む」）。
+ * 経緯は {@code docs/cache-unification-qa.md} の「読み手が値の表を読む」）。
  *
  * <h2>安全側の方針</h2>
  * 判定できる形（引数・定数と、定数との比較）だけをアトムにする。分からない条件は

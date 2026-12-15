@@ -64,7 +64,7 @@ public final class BindKind {
      * 仮想呼び出し（invokevirtual）だが上書きできないので選ばれる本体が 1 つに決まるもの（final メソッド・
      * final クラスのメソッド。JLS 8.4.3.3・8.1.1.2）は "NOT_OVERRIDABLE:理由" として出力に残す。
      * どちらも候補は呼び出し先の 1 件で扱いは同じで、名前だけを仕様に合わせて分ける
-     * （docs/resolved-by-naming-qa.md の Q3）
+     * （経緯は docs/resolved-by-naming-qa.md の Q3）
      */
     public static Resolution resolutionOf(char bindKind, int target) {
         return switch (bindKind) {

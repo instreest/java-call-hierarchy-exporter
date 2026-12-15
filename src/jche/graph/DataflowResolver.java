@@ -226,7 +226,7 @@ public final class DataflowResolver {
             // 使うなら、その値はそのインスタンスを作ったときのフレームのもので、今の経路のフレームのものではない。
             // 経路を歩く側は、ラムダを生成したメソッドの段から降りると今のフレームの引数を捕捉した値として渡す
             // （StreamingTreeWalker#capturedTypesFor）ので、コンストラクタの中で別のインスタンスのラムダを呼ぶと、
-            // 今のオブジェクトの実引数を当ててしまう。捕捉した引数を使わない本体だけにする（docs/value-safety-qa.md の Q25）
+            // 今のオブジェクトの実引数を当ててしまう。捕捉した引数を使わない本体だけにする（経緯は docs/value-safety-qa.md の Q25）
             int held = graph.fieldHead(values.value(ref));
             return (values.kind(held) == Origin.FUNCTIONAL && !facts.usesCapturedValues(values.methodId(held)))
                     ? held : ValueStore.NONE;
@@ -291,7 +291,7 @@ public final class DataflowResolver {
         }
         if (kind == Origin.OTHER_FIELD) {
             // 別のインスタンスのフィールド。今のオブジェクトのコンストラクタ実引数は当てない（経路を渡さない）ので、
-            // 使えるのはどのインスタンスでも同じ型になる new だけ（docs/value-safety-qa.md の Q19・Q25）
+            // 使えるのはどのインスタンスでも同じ型になる new だけ（経緯は docs/value-safety-qa.md の Q19・Q25）
             return fieldSlotOf(values.value(ref), null);
         }
         return Slot.NONE;
@@ -938,7 +938,7 @@ public final class DataflowResolver {
      *
      * 最初に見つかった型のものだけにすると、{@code C.class.getMethod("m", types)} で引数型が分からないとき、
      * 親から継承した多重定義（{@code P#m(int)}）を落として、{@code C#m(String)} だけに確定してしまう
-     * （docs/value-safety-qa.md の Q22）。親の private なメソッドは {@code getMethod} では見つからないので除く
+     * （経緯は docs/value-safety-qa.md の Q22）。親の private なメソッドは {@code getMethod} では見つからないので除く
      * （その型自身のものは除かない。多すぎる側に倒す）
      */
     private IntArray methodsNamedAlongSupertypes(String typeFqn, String name) {

@@ -57,7 +57,7 @@ import jche.cache.FileAnalysis;
  * {@link FileAnalysis#referencedTypes}。式の中に完全修飾名で書いた名前はここで足す）。
  *
  * <p>JDT は、この区別を返さない。{@code import org.missing.Lib;} があっても、{@code Lib} に返る回復した型は鍵が
- * {@code LLib;} で、オンデマンド import 頼みの無い型と同じ形になる（docs/unresolved-names-qa.md の Q1）。そこで、
+ * {@code LLib;} で、オンデマンド import 頼みの無い型と同じ形になる（経緯は docs/unresolved-names-qa.md の Q1）。そこで、
  * 書いてある名前と import 文を自分で突き合わせる。<b>説明できると言い切れないものは、説明できないほうに倒す</b>
  * （説明できないファイルは今までどおり必ず解析し直されるだけ）。
  *

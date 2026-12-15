@@ -37,7 +37,7 @@ public final class ConfigCatalog {
      * 同梱しているのは {@link #DEFAULT_CONFIG_NAME}（このツールの設定だと分かる名前）。以前の名前
      * {@code config.properties} はどのプロジェクトにもありがちで用途が分からないので改名したが、
      * その名前で置いている既存の利用者のために、読む側では今までどおり既定として受け付ける
-     * （{@code docs/config-file-name-qa.md}）。
+     * （経緯は {@code docs/config-file-name-qa.md}）。
      */
     public static final List<String> DEFAULT_CONFIG_NAMES = List.of(DEFAULT_CONFIG_NAME, "config.properties");
     private static final String RECENT_FILE = ".cache/recent-configs.txt";

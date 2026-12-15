@@ -57,7 +57,7 @@ import jche.util.Messages;
  *
  * <p>効かせる位置は段3（拡張と同じ）で、拡張より先に引く。利用者が表に書いた条件を、
  * ツールの推測（段4 データフロー・段5 Spring DI）より先に効かせるという既存の判断
- * （docs/instance-analysis-plugin-qa.md の Q24）を引き継ぐ。段0（静的束縛）には効かせない。
+ * （経緯は docs/instance-analysis-plugin-qa.md の Q24）を引き継ぐ。段0（静的束縛）には効かせない。
  */
 public final class TypeRules {
 

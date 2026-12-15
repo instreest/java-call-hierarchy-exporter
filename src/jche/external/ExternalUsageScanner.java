@@ -238,7 +238,7 @@ public final class ExternalUsageScanner {
             // 今のソースにはそのコンストラクタが無い」形で、版違いの可能性が高い。
             // 「誰がこのクラスを生成しているか」は影響調査で有用なので、行として残し注記で区別する。
             // 以前の名前は IMPLICIT_CTOR で、JLS 8.8.9 の暗黙の（デフォルト）コンストラクタと読めて
-            // 逆の意味になっていた（そちらは EXACT。docs/resolved-by-naming-qa.md の Q2）。
+            // 逆の意味になっていた（そちらは EXACT。経緯は docs/resolved-by-naming-qa.md の Q2）。
             // 引数付きの <init> が一致しないものは、内部クラス（外側インスタンスが引数に付く）や
             // 版違いであり、生成箇所として表記できないので未照合に数える
             String typeFqn = normalize(owner);
@@ -291,7 +291,7 @@ public final class ExternalUsageScanner {
      * <p>探す順（親クラスの連鎖 → 最も特定的な親インターフェース）と、javac がブリッジメソッドでディスクリプタをそろえる形
      * （型引数を具体化した上書き＝ O 行、親クラスから継承した実装＝ H 行の 8 列目）の照合は、選択と同じ
      * {@link MethodSelection#resolvedDeclaration} に任せる。以前はここに同じ順の別実装を持っていて、O 行と H 行の
-     * 8 列目を見なかった（Issue #186。docs/external-usage-callsite-qa.md の Q9）
+     * 8 列目を見なかった（Issue #186。経緯は docs/external-usage-callsite-qa.md の Q9）
      */
     private int lookupRef(String owner, String sig) {
         int id = graph.selection().resolvedDeclaration(owner, sig);

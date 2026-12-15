@@ -393,7 +393,7 @@ final class GuardCollector {
      * 整数の実引数は {@code float} / {@code double} の引数へ暗黙に拡大される（JLS 5.3）。
      * {@code int} → {@code float} と {@code long} → {@code float} / {@code double} は精度を失いうる
      * （JLS 5.1.2）ので、{@code f(16777217)} の {@code f == 16777216} は真なのに、表記の比較では偽になる。
-     * 比べる片方が浮動小数なら判定しない（{@code docs/jls-conformance-qa.md} の Q14）
+     * 比べる片方が浮動小数なら判定しない（経緯は {@code docs/jls-conformance-qa.md} の Q14）
      */
     private static boolean comparableByValue(Expression e) {
         ITypeBinding tb = e.resolveTypeBinding();
@@ -556,7 +556,7 @@ final class GuardCollector {
      * 注記に出す条件式のテキスト。長い式は縮める。
      *
      * <p>サロゲートペア（絵文字など）の途中では切らない。上位サロゲートだけが残ると UTF-8 に書けない文字になり、
-     * 注記が化けるうえ、以前はキャッシュを書けずに解析ごと失敗していた（docs/cache-unification-qa.md の Q49）
+     * 注記が化けるうえ、以前はキャッシュを書けずに解析ごと失敗していた（経緯は docs/cache-unification-qa.md の Q49）
      */
     private static String trim(String text) {
         String t = Guard.clean(text).replaceAll("\\s+", " ").trim();

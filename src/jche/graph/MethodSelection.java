@@ -64,7 +64,7 @@ import jche.cache.TypeFact;
  * <h2>入口は 2 つ</h2>
  * 呼び出し先のキーが分かるなら {@link #implementationOf}、シグネチャしか分からない（ライブラリ呼び出し規則・リフレクション）なら
  * {@link #implementationOfSignature}。どちらも「継承」と「型引数の置換」の 2 つの軸を 1 つの探索で見るので、
- * 別の引き方を足すと片方を取りこぼす（docs/jls-conformance-qa.md の Q6・Q7・Q21）。
+ * 別の引き方を足すと片方を取りこぼす（経緯は docs/jls-conformance-qa.md の Q6・Q7・Q21）。
  *
  * <h2>ここで決めないこと</h2>
  * <ul>
@@ -455,7 +455,7 @@ public final class MethodSelection {
      * （別パッケージのパッケージアクセスの static は、同じシグネチャの default を持つクラスでもコンパイルできる。
      * それを実装に選ぶと、実際に動く default を落とす）。インスタンスメソッドのパッケージアクセスは、呼び出し先が
      * パッケージアクセスなら {@link #declarationIn} が同じパッケージに限り、public な呼び出し先に対しては JVMS 5.4.5 の
-     * 「上書きしうる」形なので残す（docs/jls-conformance-qa.md の Q36）
+     * 「上書きしうる」形なので残す（経緯は docs/jls-conformance-qa.md の Q36）
      */
     private boolean inheritedBy(String typeFqn, int id) {
         String mods = methods.mods(id);

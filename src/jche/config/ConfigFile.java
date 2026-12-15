@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * properties ではバックスラッシュがエスケープなので、Windows のパスをそのまま書くと
  * {@code C:\temp} が {@code C:temp}（タブ + emp）に、{@code C:\\users} が「Malformed \\uxxxx encoding」になり、
  * 利用者は区切りを {@code /} にするかバックスラッシュを 2 つ重ねる必要があった。設定に書く値はほぼパスなので、
- * <b>バックスラッシュをそのまま読む</b>自前の読み方にしてある（{@code docs/config-file-format-qa.md}）。
+ * <b>バックスラッシュをそのまま読む</b>自前の読み方にしてある（経緯は {@code docs/config-file-format-qa.md}）。
  *
  * <p>読み方の決まり:
  * <ul>

@@ -345,7 +345,7 @@ public final class ProjectLayout {
      * <p>以前は {@code toString()} の {@code \} を {@code /} に置き換えていた。Linux・macOS では {@code \} は名前の中の
      * ただの文字なので、{@code x\y} という名前のフォルダと入れ子の {@code x/y} が同じキーになり、フォルダの名前を
      * 変えても「ソースフォルダは変わっていない」と読んで旧キャッシュ（と中断した実行の一時ファイル）を使い続けた
-     * （docs/cache-unification-qa.md の Q75）。要素ごとにつなげば、名前の中の {@code \} は残る。Windows では
+     * （経緯は docs/cache-unification-qa.md の Q75）。要素ごとにつなげば、名前の中の {@code \} は残る。Windows では
      * {@code \} は区切りなので要素に現れず、どちらの書き方でも以前と同じ綴りになる
      */
     public static String pathKeyOf(Path path) {

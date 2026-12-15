@@ -309,7 +309,7 @@ public final class Server {
      * ファイルと行だけ送ってもらえば、こちら側は自分の解析結果を引くだけで済む
      * （docs/vscode-plugin-design.md §4）。
      *
-     * <p>D 行が終了行を持っている（docs/method-decl-range-qa.md）ので、メソッドの外
+     * <p>D 行が終了行を持っている（経緯は docs/method-decl-range-qa.md）ので、メソッドの外
      * （フィールド宣言や空行）を指した場合は直前のメソッドを返さず {@code not-found} にする。
      * 見つかったときの応答は FIND と同じ形（{@code how=enclosing}）。
      *
@@ -364,7 +364,7 @@ public final class Server {
      *
      * <p>誰のためにあるか: VSCode プラグインである。あちらには JDT が無く、カーソルの下の名前がどの型のフィールドかを
      * 決められない（Eclipse 版は {@code IField} から {@code 型FQN#フィールド名} を組み立てる）。{@code AT} と同じく、
-     * 位置だけ送ってもらい、こちらの解析結果（キャッシュ）で引く（{@code docs/field-callers-qa.md} の Q13）。
+     * 位置だけ送ってもらい、こちらの解析結果（キャッシュ）で引く（経緯は {@code docs/field-callers-qa.md} の Q13）。
      *
      * <p>決め方は 2 段。
      * <ol>
@@ -696,7 +696,7 @@ public final class Server {
                 writer.write(Csv.DELIM);
                 writer.write(Csv.esc(tree.reasonOf(row.edgeIndex())));
                 writer.write(Csv.DELIM);
-                // CSV のセルは表示言語に関わらず英語（docs/nls-qa.md の Q6）
+                // CSV のセルは表示言語に関わらず英語（経緯は docs/nls-qa.md の Q6）
                 writer.write(row.recursive() ? "recursive" : (row.truncated() ? "depth-limit" : ""));
                 writer.newLine();
             }
@@ -769,7 +769,7 @@ public final class Server {
                 writer.write(Csv.DELIM);
                 writer.write(Csv.esc(line.reason()));
                 writer.write(Csv.DELIM);
-                // メソッドの木と同じ注記。CSV のセルは表示言語に関わらず英語（docs/nls-qa.md の Q6）
+                // メソッドの木と同じ注記。CSV のセルは表示言語に関わらず英語（経緯は docs/nls-qa.md の Q6）
                 writer.write(line.recursive() ? "recursive" : (line.truncated() ? "depth-limit" : ""));
                 writer.newLine();
             }

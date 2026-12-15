@@ -10,7 +10,7 @@ import jche.cache.ValueNode;
  * 読み手はノードを値の表（{@code jche.graph.ValueStore}）に取り込んで読む。
  *
  * <p>以前は同じ呼び出し箇所について「上限付きの出所の文字列」も並べて持っていたが、
- * 読み手が値グラフへ移ったので落とした（{@code docs/cache-split-qa.md} の Q22）。
+ * 読み手が値グラフへ移ったので落とした（経緯は {@code docs/cache-split-qa.md} の Q22）。
  *
  * @param recvNode レシーバのノード番号。無ければ {@link ValueNode#NONE}
  * @param argNodes 実引数のノード番号（{@code 位置=番号} のカンマ区切り）。無ければ空文字

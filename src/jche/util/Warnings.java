@@ -20,7 +20,7 @@ import java.util.Set;
  * そうでない状態でも解析は最後まで動いて CSV を出すので、利用者（特に初めて使う人）は
  * 出力に抜けがあることに気づきにくい。そこで、<b>{@code run.log} に {@code [WARN]} / {@code [ERROR]} の行が
  * 1 つでも出た実行でだけ</b>このファイルを作る。ファイルがあること自体が「想定と違う状態で動いた」印になる。
- * {@code run.log} は実行ごとに必ず作る経過の記録で、役割が違う（{@code docs/output-files-simplify-qa.md} の Q3）。
+ * {@code run.log} は実行ごとに必ず作る経過の記録で、役割が違う（経緯は {@code docs/output-files-simplify-qa.md} の Q3）。
  *
  * <p>中身は 2 段にする。
  * <ol>

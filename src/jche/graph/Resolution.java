@@ -7,7 +7,7 @@ package jche.graph;
  * <p>根拠は {@link Kind}（列挙）で持つ。段どうしの判定（「CHA のままか」「DI で絞ったか」）は種類の比較で行い、
  * 文字列（{@link #label()}）は出力に書くときにだけ作る。以前は文字列の定数を {@code equals} / {@code startsWith} で
  * 比べていて、種類を足したときに比べている場所を直し忘れても何も言わなかった
- * （docs/resolution-kind-qa.md）。
+ * （経緯は docs/resolution-kind-qa.md）。
  *
  * @param targets 呼び出し先の候補。1件なら確定、複数ならCHA等で絞れなかった候補集合
  * @param kind    解決の根拠

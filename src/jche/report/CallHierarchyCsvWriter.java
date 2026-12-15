@@ -32,9 +32,9 @@ import jche.graph.MethodTable;
  *   <li>call-hierarchy は起点から現ノードまでを1ノード1列で展開する。見出しは先頭の
  *       1列（起点の列）にだけ付き、2ノード目以降の列には付かないため、ヘッダー行と
  *       データ行の列数は一致しない（意図した仕様）。起点は階層の先頭のノードとして
- *       扱う（見出しを別に立てない。docs/call-hierarchy-columns-qa.md の Q9）</li>
+ *       扱う（見出しを別に立てない。経緯は docs/call-hierarchy-columns-qa.md の Q9）</li>
  *   <li>call-hierarchy より後ろに列を追加してはならない（行末マッチが壊れるため）。
- *       固定列を足すときは call-hierarchy の左に入れる（docs/call-hierarchy-columns-qa.md）</li>
+ *       固定列を足すときは call-hierarchy の左に入れる（経緯は docs/call-hierarchy-columns-qa.md）</li>
  * </ul>
  * 型解決に失敗した呼び出し（{@link #writeUnresolvedRow}）と外部jarからの被参照
  * （{@link #writeExternalUsageRow}）も同じファイルに出すが、列の詰め方が異なる。

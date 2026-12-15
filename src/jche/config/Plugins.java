@@ -15,7 +15,7 @@ import jche.util.Messages;
  * <p>探す場所はこのツール自身のクラスパスだけ（同梱の {@code jche.builtin.*}）。利用者のフォルダから
  * {@code .java} をコンパイルして読む・{@code .class} や {@code .jar} を読む仕組み（{@code plugin.folders}）は
  * 廃止した。フォルダに紛れ込んだ思ってもみないコードが、解析を動かす環境（ビルド環境）で動いてしまうからである。
- * 具象クラスの決め方は設定ファイル（ライブラリ呼び出し規則・対応表）で書く（docs/plugin-folders-removal-qa.md）。
+ * 具象クラスの決め方は設定ファイル（ライブラリ呼び出し規則・対応表）で書く（経緯は docs/plugin-folders-removal-qa.md）。
  */
 public final class Plugins {
 

@@ -8,7 +8,7 @@ import jche.util.Names;
  *
  * 読み手は解析サーバーの「フィールドの呼び出し元」（{@code jche.server.FieldAccesses}）だけで、
  * 要求されたときにキャッシュを走査して、そのフィールドの行だけを拾う。呼び出し階層の出力
- * （{@code jche.graph.CallGraphBuilder}）は読まない（{@code docs/field-callers-qa.md}）。
+ * （{@code jche.graph.CallGraphBuilder}）は読まない（経緯は {@code docs/field-callers-qa.md}）。
  *
  * @param line         参照箇所の行
  * @param caller       囲みメソッド。特定できなければ null

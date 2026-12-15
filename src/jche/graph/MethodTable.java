@@ -19,7 +19,7 @@ import jche.cache.MethodRef;
  * <p>ID は初めて ID 化した順に振られる。その順はキャッシュ上のブロックの並び（差分更新で解析し直した
  * ファイルが先頭へ移る）と、どの行が先にそのメソッドを指したかで変わるので、<b>出力の並びや
  * 「どれを採るか」の決め手に ID を使わない</b>。同じ宣言行に並ぶものの前後は
- * {@link #compareDeclarationOrder} で決める（{@code docs/deterministic-row-order-qa.md} の Q14）。
+ * {@link #compareDeclarationOrder} で決める（経緯は {@code docs/deterministic-row-order-qa.md} の Q14）。
  */
 public final class MethodTable {
 

@@ -36,7 +36,7 @@
 | `rules/` | 同梱のライブラリ呼び出し規則（`JdkCallbacks` / `BundledFrameworkEntries`）が parse でき JDK に実在すること | ライブラリ呼び出し規則 | — | regression |
 | `unit/` | 部品を単体で見る（実装を探す順・差分更新で解析し直すブロックの判定・キャッシュのブロックの書く形と読む形・一括パースの立て直し・`pom.xml` の読み取りと依存 jar の収集）。本体を起動しないので数秒 | `MethodSelection` / `TypeHierarchy` / `StaleTypes` / `StaleRule` / `BatchRecovery` / `BlockRows` / `FileRow` / `CacheReader#forEachBlock` / `Maven*` / `DependencyCollector` | — | regression |
 | `pattern/` | `entry.packages` / `exclude.packages` のパターン（途中の `*` / `**` を含む）が当たるべきものにだけ当たること | `PackagePattern` | — | regression |
-| `readme/` | README の日本語側と英語側の節の並び・形がそろい、アンカーが解決し、JDT の版が `//DEPS` と同じこと。CONTRIBUTING の決まりの印（検査あり／題材次第／検査なし）の付け忘れ、docs の索引の載せ忘れ、解析し直す規則の表の食い違い | `README.md`・`CONTRIBUTING.md`・`docs/README.md`・`docs/cache-design.md` | — | jbangw |
+| `readme/` | README の日本語側と英語側の節の並び・形がそろい、アンカーが解決し、JDT の版が `//DEPS` と同じこと。CONTRIBUTING の決まりの印（検査あり／題材次第／検査なし）の付け忘れ、docs の索引の載せ忘れ、解析し直す規則の表の食い違い、ソースのコメントから docs への参照の形（Q&A は「経緯は」を付けて指す）と指す先の有無 | `README.md`・`CONTRIBUTING.md`・`docs/README.md`・`docs/cache-design.md` | — | jbangw |
 | `cli/` | 起動コマンドと対話モード（メニューへの答えをパイプで流す） | `cli` / `.sh` | — | regression |
 | `nls/` | 文言（英語が既定・日本語を重ねる）のキーの一致と、CSV が言語で変わらないこと | `Messages*` / 文言を足した場所 | — | regression |
 | `server/` | サーバーモード（`--server`）のプロトコル | `server` | — | regression |
@@ -141,7 +141,7 @@ Java 言語仕様（JLS SE 26）への適合と javac との整合の検査。`t
 
 ### `bash test/readme/run.sh`
 
-README の日本語側と英語側の節の並び・節ごとの形（表の行・コード・箇条・リンク先）がそろうこと、README の中と docs/ から README へのアンカーが解決すること、README の JDT の版が `//DEPS` と同じこと。文書の決まりのうち機械で見られるものもここで見る: `CONTRIBUTING.md` の 4・6・7 節のすべての項目に「検査あり／題材次第／検査なし」の印があり、印が指す検査のフォルダがあり、書いた内訳が印の数と同じこと。`docs/` のすべての文書が `docs/README.md` の索引にあり、GitHub がライセンスファイルとみなす名前が無いこと。`jche.analysis.StaleRule` の規則がすべて `docs/cache-design.md` の規則の一覧にあること（印が正しいか・表の中身が正しいかは見ない）。ファイルの中身を読むだけなので JDK もネットワークも要らない
+README の日本語側と英語側の節の並び・節ごとの形（表の行・コード・箇条・リンク先）がそろうこと、README の中と docs/ から README へのアンカーが解決すること、README の JDT の版が `//DEPS` と同じこと。文書の決まりのうち機械で見られるものもここで見る: `CONTRIBUTING.md` の 4・6・7 節のすべての項目に「検査あり／題材次第／検査なし」の印があり、印が指す検査のフォルダがあり、書いた内訳が印の数と同じこと。`docs/` のすべての文書が `docs/README.md` の索引にあり、GitHub がライセンスファイルとみなす名前が無いこと。`jche.analysis.StaleRule` の規則がすべて `docs/cache-design.md` の規則の一覧にあること（印が正しいか・表の中身が正しいかは見ない）。`src/` のコメントが指す `docs/` の文書と正本の見出し（`docs/cache-design.md の「差分更新」`）があり、Q&A は `経緯は docs/…-qa.md` の形で指していること（結論を書いたかは見ない）。ファイルの中身を読むだけなので JDK もネットワークも要らない
 
 ### `bash test/rules/run.sh`
 

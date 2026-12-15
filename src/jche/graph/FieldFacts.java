@@ -37,7 +37,7 @@ import jche.cache.TypeFact;
  *       宣言した型に DI のステレオタイプ注釈（{@link SpringBeans#DEFAULT_STEREOTYPES}）以外のアノテーションが
  *       付いている（&#64;ConfigurationProperties の結び付け、JPA の &#64;Entity の読み込みなど）なら、生成の後に
  *       リフレクションや生成されたコードがソースに見えない書き込みをする。&#64;Autowired(required = false) の
- *       初期化子は「注入されなかったときの既定」で、注入されれば別の値になる（docs/value-safety-qa.md の Q27）。
+ *       初期化子は「注入されなかったときの既定」で、注入されれば別の値になる（経緯は docs/value-safety-qa.md の Q27）。
  *       どの注釈がそうかを一覧で持つと、載っていない注釈で誤って絞るので、付いていれば外す側に倒す。
  *       {@code java.lang} の注釈（{@code @Deprecated} など）は書き手が記録しないので、ここでは数えない
  * </pre>
@@ -48,7 +48,7 @@ import jche.cache.TypeFact;
  * コンストラクタ・メソッドのどこかに、値の頭が引数（{@code A:n}）でない書き込みがある。値の分からない書き込みも含む。
  * {@link #flushInto} の {@code ownValued}）を控える。DI（段 5）はそういうフィールドを注入点にしない。コンテナが入れた値
  * だけが来るとは言えないからである（&#64;Autowired(required = false) の既定・コンテナの外で new したインスタンス・
- * 後から差し替える書き込み。docs/spring-di-qa.md の Q15）。判定できたフィールドも控える。値の頭が {@code new} でなければ
+ * 後から差し替える書き込み。経緯は docs/spring-di-qa.md の Q15）。判定できたフィールドも控える。値の頭が {@code new} でなければ
  * （{@code = makeDao()}）経路で具象型が決まらず、段 5 の結論が残るため。
  *
  * <p><b>よその書き込み</b>: private でないフィールドには、別のファイルの型（子クラスのコンストラクタ・ほかのクラスの
