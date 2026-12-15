@@ -70,23 +70,14 @@ target/
 /test/dataflow/work/
 
 # test/incremental/run.sh（差分更新の検査）が作るもの。
-# 解析対象は src/ を複製した work/ で、書き換えるのはそちらだけ（src/ は汚さない）。
-# *.tsv は差分更新・全件解析それぞれのキャッシュの複製（比較用）
+# 解析対象の複製・キャッシュ・出力・ログは、実行ごとの作業フォルダ runs/<名前>/ の中にだけ作る
+# （src/ は汚さない。全部・--shard K/N・--only のそれぞれが別のフォルダなので、並べて回せる）
 /test/incremental/build/
-/test/incremental/work/
-/test/incremental/.cache/
-/test/incremental/out/
-/test/incremental/inc.log
-/test/incremental/out.log
-/test/incremental/*.tsv
-/test/incremental/case.properties
-/test/incremental/cut.tmp
-/test/incremental/jarorder.properties
-/test/incremental/jarwork/
-# 強制終了（SIGTERM）で一時ファイルが残らないことを見るケースの作業フォルダ
-/test/incremental/killwork/
-# 同じキャッシュのフォルダを使う実行・解析のあいだの書き換え・同じクラスが 2 つの検査の作業フォルダと、検査用のプログラム（tools/）のコンパイル結果
-/test/incremental/integrity/
+/test/incremental/runs/
+
+# test/unit/run.sh（部品を単体で見る検査）のコンパイル結果
+/test/unit/build/
+/test/unit/check/
 
 # test/cacheversion/run.sh（キャッシュの形式の版の上げ忘れの検査）のコンパイル結果・キャッシュ・出力
 /test/cacheversion/build/

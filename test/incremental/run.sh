@@ -5,6 +5,10 @@
 #   bash test/incremental/run.sh
 #   JCHE_CP="build/classes:依存jar..." bash test/incremental/run.sh   # コンパイル済みの classpath を使う
 #   bash test/incremental/run.sh --shard 2/4                        # 節を 4 つに割った 2 つ目だけ（CI が並列に回す。下記）
+#   bash test/incremental/run.sh --list                             # 節の番号・見出しと、その中のケースの一覧（何も動かさない）
+#   bash test/incremental/run.sh --only '祖父母の型'                 # 見出しかケースの名前が正規表現に当たる節だけ
+#   bash test/incremental/run.sh --section 3,17                     # 番号で選んだ節だけ
+#   bash test/incremental/run.sh --jobs 4                           # 節を 4 つに割って手元で並列に回す（--shard 1/4 … 4/4）
 #
 # 期待出力（expected*/）は持たない。同じソースに対する 2 通りの解析が一致するかだけを見るので、
 # 期待値の更新が要らず、「差分更新だけ結果が違う」という取りこぼしをそのまま検出できる。
@@ -52,6 +56,21 @@
 #   全シャードの出力を合わせれば全部の節が 1 回ずつ動いたことを追える。
 #   節をまたいで使う関数（jfile・jsrc・lib_jar・integrity_run など）と、節のあとでも参照する変数は囲みの外に置く
 #   （囲みの中で定義すると、その節を飛ばしたシャードで未定義になる）。節を足すときはこの決まりに従う。
+#
+# 1 つの節だけを回す（--only / --section / --list）:
+#   失敗を調べるとき・ケースを足すときに、全部（直列で 9 分ほど）を回さずに済ませるための口。選ぶ単位は節で、節の中は
+#   いつもと同じ順で全部動かす（節の中のケースは前のケースの結果を使うことがあるので、ケース 1 つだけは切り出さない）。
+#   --only は正規表現（grep -E）を節の見出しと、その節の中のケースの名前（case_of などの最初の引数）に当てる。
+#   ケースの名前はこのファイルの文面から拾う（--list で見える）。関数の中で組み立てる名前（"… （$1）" など）は
+#   拾えないので、その節は見出しか --section の番号で選ぶ。失敗した実行の最後に、失敗した節の番号と回し直すコマンドを出す。
+#
+# 作業フォルダ（runs/）:
+#   題材（src/・tools/・jarorder/・jche.properties）を runs/<実行の名前>/ に複製し、その中で動かす。作業ファイル
+#   （work/・.cache/・out/・*.tsv・各ケースの作業フォルダ）はすべてそこにでき、test/incremental 直下は汚さない。
+#   実行の名前は all（全部）・shard-K-of-N・only のどれかで、環境変数 JCHE_INC_RUN で変えられる。名前が違えば
+#   同時に回せる（--jobs はこれを使う）。実行の最初に同じ名前のフォルダを消して作り直し、終わっても残す（調べるため）。
+#   case_of のケースが失敗したら、次のケースが消す前に、その時点の作業ファイルを runs/<名前>/failed/<節の中の通し番号>/ に
+#   複製する（work/・.cache/・out/・out.log・inc.log・base.tsv・inc.tsv・full.tsv）。
 set -uo pipefail
 cd "$(dirname "$0")"
 # 文言の言語を固定する（既定は英語。固定しないと実行環境のロケールでログの文言が変わる）
@@ -59,25 +78,93 @@ export JCHE_LANG=en
 ROOT=$(cd ../.. && pwd)
 fail=0
 
-SHARD_K=1; SHARD_N=1
-if [ "${1:-}" = "--shard" ]; then
-    if [[ ! "${2:-}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
-        echo "使い方: bash test/incremental/run.sh [--shard K/N]（1 <= K <= N）"; exit 2
+HERE=$PWD
+SELF=$HERE/run.sh
+usage() {
+    echo "使い方: bash test/incremental/run.sh [--shard K/N | --jobs N | --only 正規表現 | --section 番号[,番号…] | --list]"
+    exit 2
+}
+
+# 節の番号・見出しと、その中のケースの名前を、このファイルの文面から拾う。1 行に「番号<TAB>S<TAB>見出し」か
+# 「番号<TAB>C<TAB>ケースの名前」。節は `if section "見出し"; then` の行、ケースは `…case… "名前"` で始まる行
+# （case_of・batch_case・shape_case など。行頭の字下げは可）。関数の中で組み立てる名前は拾えない
+section_index() {
+    awk '
+        function quoted(line,    s, i) {
+            s = substr(line, index(line, "\"") + 1)
+            i = match(s, /"([ ;\\]|$)/)
+            return (i > 0) ? substr(s, 1, i - 1) : s
+        }
+        /^if section "/ { n++; inside = 1; print n "\tS\t" quoted($0); next }
+        /^fi   # -- / { inside = 0; next }
+        inside && /^[ \t]*[a-z_]*case[a-z_]*[ \t]+"/ { print n "\tC\t" quoted($0) }
+    ' "$SELF"
+}
+
+SHARD_K=1; SHARD_N=1; JOBS=0; ONLY=; SECTION_LIST=; MODE=all
+case "${1:-}" in
+    "") ;;
+    --shard)
+        if [[ ! "${2:-}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+            echo "--shard K/N は 1 <= K <= N で指定します"; usage
+        fi
+        SHARD_K=${BASH_REMATCH[1]}; SHARD_N=${BASH_REMATCH[2]}; MODE=shard ;;
+    --jobs)
+        if [[ ! "${2:-}" =~ ^[1-9][0-9]*$ ]]; then echo "--jobs N は 1 以上の数で指定します"; usage; fi
+        JOBS=$2; MODE=jobs ;;
+    --only)
+        if [ -z "${2:-}" ]; then echo "--only には正規表現を指定します"; usage; fi
+        ONLY=$2; MODE=only ;;
+    --section)
+        if [[ ! "${2:-}" =~ ^[1-9][0-9]*(,[1-9][0-9]*)*$ ]]; then echo "--section には節の番号をカンマ区切りで指定します"; usage; fi
+        SECTION_LIST=$2; MODE=only ;;
+    --list)
+        section_index | awk -F'\t' '$2 == "S" { printf "節 %s: %s\n", $1, $3 } $2 == "C" { printf "        %s\n", $3 }'
+        exit 0 ;;
+    *) usage ;;
+esac
+[ $# -le 2 ] || usage
+
+# --only / --section で動かす節の番号（前後を空白で囲んだ並び）。空なら絞らない
+SELECTED=
+if [ -n "$ONLY" ]; then
+    SELECTED=" $(section_index | awk -F'\t' -v re="$ONLY" '$3 ~ re { print $1 }' | sort -un | paste -sd' ') "
+    if [ "$SELECTED" = "  " ]; then
+        echo "--only '$ONLY' に当たる節・ケースがありません（一覧は --list）"; exit 2
     fi
-    SHARD_K=${BASH_REMATCH[1]}; SHARD_N=${BASH_REMATCH[2]}
-elif [ -n "${1:-}" ]; then
-    echo "使い方: bash test/incremental/run.sh [--shard K/N]"; exit 2
+elif [ -n "$SECTION_LIST" ]; then
+    SELECTED=" ${SECTION_LIST//,/ } "
+    TOTAL_SECTIONS=$(section_index | awk -F'\t' '$2 == "S"' | wc -l)
+    for n in $SELECTED; do
+        if [ "$n" -gt "$TOTAL_SECTIONS" ]; then echo "--section $n: 節は $TOTAL_SECTIONS 個です（一覧は --list）"; exit 2; fi
+    done
 fi
+
 SECTION_NO=0; SECTIONS_RUN=0
-section() {   # $1=見出し。この節をこのシャードで動かすなら 0 を返す（if section "見出し"; then … fi で囲む）
-    SECTION_NO=$((SECTION_NO + 1))
-    if [ $(( (SECTION_NO - 1) % SHARD_N )) = $((SHARD_K - 1)) ]; then
-        SECTIONS_RUN=$((SECTIONS_RUN + 1))
-        echo "-- 節 $SECTION_NO: $1"
-        return 0
+# 失敗した節の番号と見出し。fail は 0 / 1 の旗なので、節の始めにいったん 0 に戻して節の中の失敗を見分け、
+# 節の終わり（次の section の呼び出しか、ファイルの末尾）で元の値と合わせる。fail を読むのはファイルの末尾だけ
+FAILED_SECTIONS=(); CUR_SECTION=; FAIL_BEFORE_SECTION=0
+close_section() {
+    if [ -n "$CUR_SECTION" ] && [ $fail != 0 ]; then
+        FAILED_SECTIONS+=("$CUR_SECTION")
     fi
-    echo "-- 節 $SECTION_NO: $1（シャード $SHARD_K/$SHARD_N では飛ばす）"
-    return 1
+    [ $FAIL_BEFORE_SECTION = 0 ] || fail=1
+    CUR_SECTION=
+}
+section() {   # $1=見出し。この節をこの実行で動かすなら 0 を返す（if section "見出し"; then … fi で囲む）
+    close_section
+    SECTION_NO=$((SECTION_NO + 1))
+    if [ -n "$SELECTED" ]; then
+        # 選ばなかった節は 1 行も出さない（49 行の「飛ばす」に、動かした節の結果が埋もれる）
+        case "$SELECTED" in *" $SECTION_NO "*) ;; *) return 1 ;; esac
+    elif [ $(( (SECTION_NO - 1) % SHARD_N )) != $((SHARD_K - 1)) ]; then
+        echo "-- 節 $SECTION_NO: $1（シャード $SHARD_K/$SHARD_N では飛ばす）"
+        return 1
+    fi
+    SECTIONS_RUN=$((SECTIONS_RUN + 1))
+    CUR_SECTION="$SECTION_NO: $1"; FAIL_BEFORE_SECTION=$fail; fail=0
+    echo "-- 節 $SECTION_NO: $1"
+    return 0
 }
 
 if [ -n "${JCHE_CP:-}" ]; then
@@ -101,6 +188,47 @@ else
     JAVAC_BIN="$JAVA_HOME_25/bin/javac"
     JAR_BIN="$JAVA_HOME_25/bin/jar"
 fi
+# このあと作業フォルダ（runs/<名前>/）へ移るので、classpath の相対パス（build・JCHE_CP に書いた相対パス）を
+# このフォルダ（test/incremental）起点の絶対パスにしておく
+CP=$(tr ':' '\n' <<< "$CP" | sed -e "/^\//! s#^#$HERE/#" | paste -sd:)
+
+# --jobs N: 節を N 個に割って並列に回す（CI の 4 ジョブと同じ割り方を 1 台で）。コンパイルはここまでの 1 回だけで、
+# 子には classpath と JDK を渡す。作業フォルダは shard-K-of-N ごとに別なので、互いに触らない
+if [ "$MODE" = jobs ]; then
+    mkdir -p runs
+    case "$JAVA_BIN" in */*) PATH="$(dirname "$JAVA_BIN"):$PATH"; export PATH ;; esac
+    pids=()
+    for ((k = 1; k <= JOBS; k++)); do
+        JCHE_CP="$CP" bash "$SELF" --shard "$k/$JOBS" > "runs/shard-$k-of-$JOBS.log" 2>&1 &
+        pids+=($!)
+    done
+    jobs_fail=0
+    for ((k = 1; k <= JOBS; k++)); do
+        if wait "${pids[$((k - 1))]}"; then verdict=PASS; else verdict=FAIL; jobs_fail=1; fi
+        echo "== シャード $k/$JOBS: $verdict（全文は test/incremental/runs/shard-$k-of-$JOBS.log）"
+        # 通ったシャードは節の行だけ、落ちたシャードは NG とその続き・失敗した節の案内も出す
+        if [ $verdict = PASS ]; then
+            grep -E '^-- 節 [0-9]+: ' "runs/shard-$k-of-$JOBS.log" | grep -v '飛ばす）$'
+        else
+            grep -E -A6 '^  NG |^-- 失敗した節' "runs/shard-$k-of-$JOBS.log" | head -80
+        fi
+    done
+    if [ $jobs_fail = 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi
+    exit 0
+fi
+
+# 作業フォルダへ移る。題材は複製（cp -r はシンボリックリンクをたどらないので、リンクでは work/ に中身が入らない）
+case "$MODE" in
+    shard) RUN_NAME=shard-$SHARD_K-of-$SHARD_N ;;
+    only) RUN_NAME=only ;;
+    *) RUN_NAME=all ;;
+esac
+RUN_NAME=${JCHE_INC_RUN:-$RUN_NAME}
+if [[ ! "$RUN_NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then echo "JCHE_INC_RUN は英数字と . _ - で指定します: $RUN_NAME"; exit 2; fi
+RUN_DIR=$HERE/runs/$RUN_NAME
+rm -rf "$RUN_DIR" && mkdir -p "$RUN_DIR" && cp -r src tools jarorder jche.properties "$RUN_DIR"/ && cd "$RUN_DIR" \
+    || { echo "  NG   作業フォルダ $RUN_DIR を用意できませんでした"; echo "FAIL"; exit 1; }
+echo "-- 作業フォルダ: test/incremental/runs/$RUN_NAME"
 
 CACHE=.cache/*/analysis-cache.tsv
 
@@ -310,7 +438,25 @@ check_rows() {   # $1=キャッシュ  $2=ラベル
 
 # 1 ケース: 書き換え -> 差分更新 -> キャッシュを消して全件解析 -> 一致を見る
 # $4（省略可）は最初の解析の前に行う用意（題材に無いファイルを work/ に足す）
+# 失敗したら、次のケースが消す前に作業ファイルを failed/<節の中の通し番号>/ に残す。fail は 0 / 1 の旗なので、
+# ケースの始めにいったん 0 に戻してこのケースの失敗を見分け、終わりに元の値と合わせる
+CASE_NO=0
 case_of() {   # $1=ラベル  $2=書き換えるコマンド  $3=事実（F行以外）が変わるべきか(yes/no)  $4=用意するコマンド
+    local before=$fail keep
+    fail=0
+    CASE_NO=$((CASE_NO + 1))
+    case_body "$@"
+    if [ $fail != 0 ]; then
+        # フォルダの名前は節の中の通し番号だけにする（ケースの名前は日本語で、フォルダの名前にすると扱いにくい）
+        keep=failed/$(printf '%03d' $CASE_NO)
+        rm -rf "$keep" && mkdir -p "$keep"
+        echo "$1" > "$keep/case.txt"
+        cp -r work .cache out out.log inc.log base.tsv inc.tsv full.tsv "$keep"/ 2> /dev/null
+        echo "  ->   失敗したケースの作業ファイル: test/incremental/runs/$RUN_NAME/$keep（ケースの名前は case.txt）"
+    fi
+    [ $before = 0 ] || fail=1
+}
+case_body() {
     echo "== $1 =="
     rm -rf work .cache out out.log inc.log base.tsv inc.tsv full.tsv
     mkdir -p work && cp -r src work/src
@@ -6495,5 +6641,19 @@ expect_state base.tsv src/nm/Second.java FAILED "エラーの付かなかった 
 named_parsed 3 "解析し直したのは、書き換えた Clean と失敗している 2 件"
 fi   # -- 名前で特定できた失敗と依存 jar
 
-echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（シャード $SHARD_K/$SHARD_N）"
+close_section
+if [ -n "$SELECTED" ]; then
+    echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（選んだ節:$SELECTED）"
+else
+    echo "-- 節 $SECTION_NO 個のうち $SECTIONS_RUN 個を動かした（シャード $SHARD_K/$SHARD_N）"
+fi
+if [ ${#FAILED_SECTIONS[@]} -gt 0 ]; then
+    echo "-- 失敗した節（作業ファイルは test/incremental/runs/$RUN_NAME）:"
+    failed_numbers=
+    for s in "${FAILED_SECTIONS[@]}"; do
+        echo "     節 $s"
+        failed_numbers="$failed_numbers${failed_numbers:+,}${s%%:*}"
+    done
+    echo "   回し直す: bash test/incremental/run.sh --section $failed_numbers"
+fi
 if [ $fail = 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

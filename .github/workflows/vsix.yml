@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v5
 
       # lib/ に入れる解析本体は eclipse-plugin のビルド（mvn package）から集める。
-      # eclipse-plugin/pom.xml は release 17 と 8 を出すが、最近の Eclipse platform の jar は
+      # eclipse-plugin/pom.xml は release 17 と 11 を出すが、最近の Eclipse platform の jar は
       # Java 21 の class ファイルなので、ビルドに使う JDK は 21 以上が要る
       - uses: actions/setup-java@v5
         with:

@@ -19,9 +19,10 @@
 > プラグインは解析をいっさい行わず、子プロセス（同梱の `lib/jche-core.jar` ＋ `lib/jdt/*.jar`）を
 > 起動して問い合わせるだけになった。バンドルに解析本体のクラスは入っていない
 > （`test/plugin/run.sh` が「プラグインが jche.eclipse 以外を参照していないこと」を検査する）。
-> プラグインは **Java 8**（BREE `JavaSE-1.8`）でコンパイルされ、JDT は 3.10.0（2015年）、
-> プラットフォームは Eclipse 4.6（2016年）相当の API しか使っていない
-> （`test/plugin-api/run.sh` が古い jar でのコンパイルを毎回検査する）。
+> プラグインは作り替えた当時は **Java 8**（BREE `JavaSE-1.8`。JDT 3.10.0・Eclipse 4.6 相当の API）でコンパイルしていた。
+> **現在の下限は Java 11（BREE `JavaSE-11`、`--release 11`）／ Eclipse 4.17（2020-09）** で、
+> `test/plugin-api/run.sh` がその版の jar でのコンパイルを毎回検査する（`docs/eclipse-plugin-java-floor-qa.md`）。
+> 以下の本文の「Java 8」は設計当時の目標で、「解析本体より古い Java で動く Eclipse に載せる」という趣旨は今も同じ。
 > 設定画面（ウィンドウ > 設定 > 影響調査 (Call Hierarchy Exporter)）から、解析に使う JDK・JDT のフォルダ・
 > JVM 引数・アイドル終了までを決められる。JDK 25 が無ければ Adoptium から取得できる（確認のうえで）。
 

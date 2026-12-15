@@ -23,8 +23,13 @@
 - **設計の説明** … 出力や性能の理由が分かるように、内部の作りを説明したもの
 - **設計の記録（`*-qa.md`）** … 機能を足したり設計判断をしたときに「迷ったこと・結論・却下した案」を Q&A の形で残したもの。
   書き出しは Issue へのリンク → 対応の要点 → Q&A（[CONTRIBUTING.md](../CONTRIBUTING.md) の「ドキュメントの決まり」）。
-  **経緯の記録であって、現状の仕様の正本ではない**（後の Q&A で改めた結論もある）。仕様は「使い方の詳細」「設計の説明」の文書とコードにある
+  **経緯の記録であって、現状の仕様の正本ではない**（後の Q&A で改めた結論もある）。**マージしたあとは追記しない**
+  （結論を改めたら正本を直し、経緯は新しい Q&A に書く）
 - **再実装用の仕様** … このツールを別環境で作り直すためのプロンプトと難易度表
+
+**今の仕様と規則の正本**は「使い方の詳細」「設計の説明」の文書と、[CONTRIBUTING.md](../CONTRIBUTING.md)（開発の決まり）と、
+コード（Javadoc）にある。何がどこの正本かは CONTRIBUTING.md の「7. ドキュメントの決まり」の表。Q&A と正本が食い違って
+いたら、正本が今の姿である（[docs-source-of-truth-qa.md](docs-source-of-truth-qa.md)）。
 
 ## 使い方の詳細
 
@@ -84,6 +89,10 @@
 | [jls-conformance-test-qa.md](jls-conformance-test-qa.md) | — | Java 言語仕様（SE 26）の節ごとの検査と javac 26 のバイトコードとの突き合わせ（`test/jls`）。見つかった食い違いの修正（拡張 for 文・try-with-resources・レコードパターンが呼ぶメソッド、コンパクトなソースファイルのクラス、インスタンスの main、パッケージアクセスの上書き、呼び出しを修飾する型から引く CHA）と、引用した節番号の原文との照合。実行時に動く実装の選び方と暗黙の `super()` の呼び出し先の節（`nocsv` を対に置く・ブリッジを H 行の継承した実装と突き合わせる。Q20）。検査の側の甘さ（#187。`resolve` の maximally-specific、JDT のコンパイル時宣言が上書きされた親インターフェースの宣言になる形を INFO に、`nooverride`。Q21） |
 | [inherited-impl-candidates-qa.md](inherited-impl-candidates-qa.md) | #131 | 段2（`LOCAL_NEW`）と段3（拡張）が、親から継承した実装を候補にできていなかった件。`implementationIn` への統一と、採用できなかった候補の警告 |
 | [lambda-collapse-qa.md](lambda-collapse-qa.md) | — | ラムダの合成メソッド（`lambda$…`）を CSV に出さず、本体の呼び出しを実行するメソッドの直下に出す判断。Eclipse の呼び出し階層との違い、段の差し替えの作り、同じ本体へ降りる辺のまとめ方、畳めない形、`entry.packages` で起点にしない理由、却下した案 |
+| [resolution-kind-qa.md](resolution-kind-qa.md) | — | 解決結果の根拠を文字列のラベルから列挙（`Resolution.Kind`）にし、`resolved-by`・注記・`unresolvedCause` を 1 つの結論（`Outcome`）から作る。「解決済みの辺」の辿り方を `CallResolver#forEachTarget` に寄せる。ラムダまで特定できた呼び出しを `unresolvedCalls` に数えていた食い違いの修正 |
+| [cache-block-io-qa.md](cache-block-io-qa.md) | — | キャッシュのブロックの読み書きを 1 か所に寄せる。F 行・I 行を record（`FileRow`・`DependenciesRow`）にし、ブロックを溜めて判定する 3 つの読み手を `CacheReader#forEachBlock` に載せ、解析結果を行にする部分を入出力をしない `BlockRows` に切り出す。書くバイト列は変えない |
+| [incremental-rules-qa.md](incremental-rules-qa.md) | — | 差分更新で解析し直す規則を名前の付いた表（`StaleRule`。規則・理由・確かめている検査の節）にし、`StaleTypes` の状態を基準（`Inventory`）と変化（`Changes`）に分ける。JDT が止まったバッチの立て直しを `BatchRecovery` に切り出し、偽の解析で単体で確かめる。判定は変えない |
+| [docs-source-of-truth-qa.md](docs-source-of-truth-qa.md) | — | 今の規則の正本を設計の文書・CONTRIBUTING・コードに置き、Q&A はマージ後に追記しない経緯の記録にする。CONTRIBUTING の 4・6・7 節の 50 項目に「検査あり／題材次第／検査なし」の印を付け、印の付け忘れ・索引の載せ忘れ・規則の表の食い違いを `test/readme` で検出する |
 | [lambda-expansion-qa.md](lambda-expansion-qa.md) | #127 | ラムダ式の本体を合成メソッド（`lambda$...`）にして、関数型インターフェース経由の呼び出しを本体まで辿る。生成の辺を残す判断、捕捉した変数（`E:`）の扱い（生成したメソッドの段でだけ当てる）、追える形と追えない形、親インターフェースの型で受けた呼び出しにラムダを当てる M 行の鍵、メソッド参照の参照先が仮想メソッドのときの実装への繋ぎ方、javac 21 に合わせた通し番号（javac の版で振り方が違うこと）、式本体の戻り値、2 つの親から同じ抽象メソッドを継承した関数型インターフェース、呼び戻しの規則に渡したメソッド参照、インターフェースのフィールドの中のラムダの名前 |
 | [call-hierarchy-columns-qa.md](call-hierarchy-columns-qa.md) | — | `call-hierarchy.csv` に `depth`（起点からの深さ）と `resolved-by`（解決方法）の 2 列を `call-hierarchy`（旧 `root`）の左に足す。見出し `root` を `call-hierarchy` にまとめた経緯（Q9）も。値の語彙、ラベルをそのまま出さない 1 ケース、注記から落としたもの |
 | [resolved-by-naming-qa.md](resolved-by-naming-qa.md) | — | `resolved-by` の値のうち JLS / JVMS の用語と食い違っていた名前を改めた件（`OUTSIDE_METHOD` → `CALLER_UNRESOLVED`、`IMPLICIT_CTOR` → `MISSING_NOARG_CTOR`、final を `STATIC_BOUND` から `NOT_OVERRIDABLE` へ分ける） |
@@ -101,7 +110,7 @@
 | [output-files-simplify-qa.md](output-files-simplify-qa.md) | — | 出力ファイルの役割の整理。`resolved-classpath.txt` を `run.log` にまとめる判断、依存 jar を取得しない（ネットワークに出ない）仕様の確認、想定どおりに動かなかった実行でだけ出す `warnings.txt`（何を出したら作るか、典型の項目、ビルドが通っていないことの判定）、案内の相対パスの起点を設定の読み方に合わせる |
 | [config-folder-qa.md](config-folder-qa.md) | #62 | 既定の設定ファイルを `config/` に置く。相対パスの起点 |
 | [config-file-name-qa.md](config-file-name-qa.md) | — | 設定ファイルの名前。同梱の既定を `config.properties` から `jche.properties` に改名した経緯（以前の名前も読む。プラグインの誤検出は中身で防ぐ） |
-| [config-file-format-qa.md](config-file-format-qa.md) | — | 設定ファイルの読み方。`Properties#load` をやめてバックスラッシュをそのまま読む（Windows のパスをそのまま書ける。行末の `\` の続きは次の行の形で見分ける） |
+| [config-file-format-qa.md](config-file-format-qa.md) | — | 設定ファイルの読み方。`Properties#load` をやめてバックスラッシュをそのまま読む（Windows のパスをそのまま書ける。行末の `\` の続きは次の行の形で見分ける。読まない項目名は警告し、`true` / `false` の誤記はエラーにする） |
 | [cli-app-qa.md](cli-app-qa.md) | #63 | 起動コマンドと対話モード。`.cmd` が MS932 でなければならない理由（Q15） |
 | [cli-noninteractive-qa.md](cli-noninteractive-qa.md) | #83 | 引数ありのときは何も尋ねずに解析だけを行う（起動コマンドの初回の質問・知らないオプション・終了コード） |
 | [network-download-confirm-qa.md](network-download-confirm-qa.md) | #86 | ネットワークからの取得（JBang 本体・JDK・依存 jar）の前に操作者の確認を必須にする（`--offline` での起動と目印ファイル、端末が無いときの扱い） |
@@ -117,9 +126,10 @@
 | [jdt-floor-qa.md](jdt-floor-qa.md) | — | 解析本体の JDT の下限を 3.28.0（Eclipse 2021-12。Java 17 まで解析可）にする。下限より新しい API 4 つを `JdtCompat` で名前で引く形にした理由と形、版ごとに名前で引く API がどれだけ増えるかの実測、古い JDT で読めなくなる文法と同じ結果になること、下限の検査（`test/jdt-floor`） |
 | [syntax-error-report-qa.md](syntax-error-report-qa.md) | — | 構文エラーで読めなかったファイルを黙って落とさず報告する。型解決のエラーと分けて数える理由、キャッシュの F 行に持たせた理由（2回目以降も言い続けるため）、`var` の使い方の誤りを構文エラーに数えない理由（switch 式の検査（網羅していない・default が無い・switch 式の外への break など）も同じ。形式 v36。cache-unification-qa.md の Q63） |
 | [unresolved-names-qa.md](unresolved-names-qa.md) | — | 型解決の失敗のうち、足りない型を名前（失敗した単一型 import・完全修飾名）で言えるものを分け（`F` 行の解決状態 `NAMED`）、その名前の型ができたときだけ解析し直す。JDT の標準の機能では見分けられないこと、説明できる失敗の決まり、名前の照合をやめた経緯（cache-unification-qa.md の Q131）との違い、同じ単純名の型がほかの場所にできたとき、`NAMED` にならない失敗（形式 v49） |
-| [vscode-plugin-qa.md](vscode-plugin-qa.md) | — | VSCode プラグインの設計判断（VSCode の作法との折り合い、標準の呼び出し階層に相乗りしない理由、`AT` を足した理由と断り方、`.vsix` を手動で作るワークフロー） |
+| [vscode-plugin-qa.md](vscode-plugin-qa.md) | — | VSCode プラグインの設計判断（VSCode の作法との折り合い、標準の呼び出し階層に相乗りしない理由、`AT` を足した理由と断り方、`.vsix` を手動で作るワークフロー、設定ファイルの候補を中身で見分ける） |
 | [eclipse-maven-qa.md](eclipse-maven-qa.md) | #39 | Eclipse（Pleiades）で開くための `pom.xml`。Gradle や jbang-eclipse を選ばなかった理由 |
 | [ci-speed-qa.md](ci-speed-qa.md) | — | CI（`smoke.yml`）の所要時間を 12 分から 3 分前後に縮める。`test/incremental` を節に分けて `--shard K/N` で 4 ジョブに並列化、lint でコンパイルしたクラスをほかの検査に渡して再コンパイルを省く、回帰テストを `java -cp` で動かす。AppCDS を採らなかった理由 |
+| [test-feedback-loop-qa.md](test-feedback-loop-qa.md) | — | 手元で検査を速く回す。`test/incremental` の節の選択（`--list` / `--only` / `--section`）と並列実行（`--jobs`）、実行ごとの作業フォルダ（`runs/`）、部品を単体で見る検査（`test/unit`）。単体の検査が見つけた直接の依存の exclusions の取りこぼし |
 | [github-actions-qa.md](github-actions-qa.md) | #48 | 複合アクションとしての設計。入力から設定ファイルを生成する判断。依存 jar の警告を英語・日本語どちらのログからも拾う（Q31） |
 | [actions-analysis-cache-qa.md](actions-analysis-cache-qa.md) | #79 | GitHub Actions で解析キャッシュを実行間で引き継ぐ |
 | [jpms-modularity-qa.md](jpms-modularity-qa.md) | — | JPMS でモジュール化するかの検討（結論: しない） |
