@@ -49,12 +49,16 @@ public final class Warnings {
         FAILED,
         /** 設定ファイルで指定したフォルダ・ファイルが無い */
         CONFIG,
+        /** entry.packages / exclude.packages の指定が何にも当たらない（書き間違い） */
+        PATTERN,
         /** 依存 jar が解決できていない */
         DEPENDENCIES,
         /** ソースにコンパイルエラーがある（ビルドが通らない） */
         BUILD,
         /** 解析や出力が途中で打ち切られた */
-        INCOMPLETE
+        INCOMPLETE,
+        /** 実行時のクラスの候補が expand.max.candidates を超え、先へ展開しなかった呼び出しがある */
+        CANDIDATES
     }
 
     /** 書き先。null なら集めていない */
@@ -240,9 +244,11 @@ public final class Warnings {
         return switch (topic) {
             case FAILED -> Messages.get("exporter.warnings.failed.title");
             case CONFIG -> Messages.get("exporter.warnings.config.title");
+            case PATTERN -> Messages.get("exporter.warnings.pattern.title");
             case DEPENDENCIES -> Messages.get("exporter.warnings.deps.title");
             case BUILD -> Messages.get("exporter.warnings.build.title");
             case INCOMPLETE -> Messages.get("exporter.warnings.incomplete.title");
+            case CANDIDATES -> Messages.get("exporter.warnings.candidates.title");
         };
     }
 
@@ -252,11 +258,14 @@ public final class Warnings {
             case FAILED -> List.of(Messages.get("exporter.warnings.failed.impact1"));
             case CONFIG -> List.of(Messages.get("exporter.warnings.config.impact1"),
                     Messages.get("exporter.warnings.config.impact2"));
+            case PATTERN -> List.of(Messages.get("exporter.warnings.pattern.impact1"));
             case DEPENDENCIES -> List.of(Messages.get("exporter.warnings.deps.impact1"),
                     Messages.get("exporter.warnings.deps.impact2"));
             case BUILD -> List.of(Messages.get("exporter.warnings.build.impact1"),
                     Messages.get("exporter.warnings.build.impact2"));
             case INCOMPLETE -> List.of(Messages.get("exporter.warnings.incomplete.impact1"));
+            case CANDIDATES -> List.of(Messages.get("exporter.warnings.candidates.impact1"),
+                    Messages.get("exporter.warnings.candidates.impact2"));
         };
     }
 
@@ -267,6 +276,7 @@ public final class Warnings {
                     Messages.get("exporter.warnings.failed.remedy2"));
             case CONFIG -> List.of(Messages.get("exporter.warnings.config.remedy1"),
                     Messages.get("exporter.warnings.config.remedy2"));
+            case PATTERN -> List.of(Messages.get("exporter.warnings.pattern.remedy1"));
             case DEPENDENCIES -> List.of(Messages.get("exporter.warnings.deps.remedy1"),
                     Messages.get("exporter.warnings.deps.remedy2"),
                     Messages.get("exporter.warnings.deps.remedy3"),
@@ -280,6 +290,9 @@ public final class Warnings {
                     Messages.get("exporter.warnings.build.remedy7"));
             case INCOMPLETE -> List.of(Messages.get("exporter.warnings.incomplete.remedy1"),
                     Messages.get("exporter.warnings.incomplete.remedy2"));
+            case CANDIDATES -> List.of(Messages.get("exporter.warnings.candidates.remedy1"),
+                    Messages.get("exporter.warnings.candidates.remedy2"),
+                    Messages.get("exporter.warnings.candidates.remedy3"));
         };
     }
 }

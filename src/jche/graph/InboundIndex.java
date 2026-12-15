@@ -68,14 +68,16 @@ public final class InboundIndex {
                 RunControl.progress(progressLabel(), caller, methodCount);
             }
             for (int e = graph.edgeStart(caller); e < graph.edgeEnd(caller); e++) {
-                for (int t : resolver.resolve(e).targets()) {
+                int from = caller;
+                int edge = e;
+                resolver.forEachTarget(e, CallResolver.EdgeTargets.RESOLVED, t -> {
                     if (t < 0 || t >= methodCount) {
-                        continue;   // 解決の過程で増えたメソッド。この索引の対象外
+                        return;   // 解決の過程で増えたメソッド。この索引の対象外
                     }
                     targets.add(t);
-                    callers.add(caller);
-                    edges.add(e);
-                }
+                    callers.add(from);
+                    edges.add(edge);
+                });
             }
         }
 

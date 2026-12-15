@@ -16,8 +16,10 @@ import java.util.Properties;
  *   これは同梱の {@link jche.builtin.TypeMappingProvider} がそのまま行うので、
  *   対応表を書けば済む場合は自分で実装しなくてよい。
  *
- * <p>読み込み方は {@code plugin.folders} に {@code .java} / {@code .class} / {@code .jar} を置き、
+ * <p>読み込むのはこのツール自身のクラスパスにある実装（同梱の {@code jche.builtin.*}）だけで、
  * {@code resolver.candidate.providers} に FQN を書く（docs/instance-analysis-plugin.md）。
+ * 利用者のフォルダの {@code .java} / {@code .class} / {@code .jar} は読まない
+ * （紛れ込んだコードを解析の環境で動かさないため。{@code plugin.folders} は廃止した）。
  */
 public interface TypeCandidateProvider {
 
@@ -27,9 +29,11 @@ public interface TypeCandidateProvider {
 
     /**
      * 静的束縛（段0）と判定された呼び出しにも、この拡張を適用するか。
+     * 段0 には、仮想呼び出しでないもの（ラベル {@code STATIC_BOUND:*}）と、仮想呼び出しだが上書きできない
+     * final メソッド・final クラスのメソッド（ラベル {@code NOT_OVERRIDABLE:*}）の両方が入る。
      *
-     * Javaの言語仕様上は、private/static/final・finalクラス・コンストラクタ・
-     * super呼び出しは仮想ディスパッチされないため、DIコンテナのプロキシ
+     * Javaの言語仕様上は、private/static・コンストラクタ・super呼び出しは仮想ディスパッチされず、
+     * final・finalクラスのメソッドは上書きできないため、DIコンテナのプロキシ
      * （CGLIBはサブクラス生成、JDK動的プロキシはインターフェース実装）でも
      * 実行される本体は変わらない。よって既定では段0を確定として扱う。
      *

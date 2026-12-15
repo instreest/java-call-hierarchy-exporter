@@ -54,9 +54,9 @@ public final class WorkspaceScope {
         Map<Integer, IntArray> callbackCallers = new HashMap<>();
         for (int caller = 0; caller < n; caller++) {
             for (int e = graph.edgeStart(caller); e < graph.edgeEnd(caller); e++) {
-                for (CallbackRules.Match m : resolver.callbackTargets(e, null)) {
-                    callbackCallers.computeIfAbsent(m.target(), k -> new IntArray(4)).add(caller);
-                }
+                int from = caller;
+                resolver.forEachTarget(e, CallResolver.EdgeTargets.CALLBACKS,
+                        t -> callbackCallers.computeIfAbsent(t, k -> new IntArray(4)).add(from));
             }
         }
         boolean[] reaches = new boolean[n];

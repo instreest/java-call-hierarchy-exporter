@@ -13,9 +13,8 @@
 > jp.co.xxx.DaoFactory#get("USER") => jp.co.xxx.dao.UserDaoImpl   # ファクトリのキー
 > ```
 >
-> ここで説明する拡張が要るのは、**キーが多すぎて表に並べたくない**（算出規則を書く）、
-> **独自形式の設定ファイルを読む**、**列挙定数をキーにしている**場合です。経緯は
-> [call-rules-unification-design.md](call-rules-unification-design.md) にあります。
+> ここで説明するのは、同梱の拡張（対応表）で条件を与える方法です。**自分で Java を書いた拡張は読み込めません**
+> （以前の `plugin.folders` は廃止しました。[2 節](#2-自分で書いた拡張は読み込めない)）。
 
 DI コンテナで注入されるフィールドや、キーで実装を切り替えるファクトリメソッドは、ソースを読むだけでは
 具象クラスが決まりません。既定ではインターフェースの実装を全部候補に挙げる（CHA）ため、
@@ -29,7 +28,7 @@ Spring の `@Autowired` などは注釈から自動で解決するので、設�
 拡張が動くのは**グラフを組み立てるとき 1 回だけ**です。ソースを読み直さないので、
 拡張を足しても外しても**キャッシュは捨てられません**（ライブラリ呼び出し規則と同じ性質）。
 
-判断の材料（証拠＝`Hint`）は、ツールがデータフローから読んで渡します。
+判断の材料（証拠＝`Hint`）は、ツールがデータフローから読んで拡張へ渡します。
 ファクトリに渡されたキーを拾うための設定は要りません。
 
 | `kind` | いつ付くか | `value` の例 |
@@ -59,35 +58,29 @@ FACTORY_KEY@USER_DAO = jp.co.xxx.dao.UserDaoImpl
 FACTORY_CLASS@jp.co.xxx.dao.UserDao = jp.co.xxx.dao.UserDaoImpl
 ```
 
-## 2. 自分で書く（設定ファイルの形式が独自、条件が複雑な場合）
+## 2. 自分で書いた拡張は読み込めない
 
-`plugin.folders` のフォルダに `.java` を置くだけです。**実行時にコンパイルされる**ので、
-Maven や Gradle でのビルドも jar 作りも要りません（すでに `.class` / `.jar` があるなら、それを置いても構いません）。
+以前は `plugin.folders` のフォルダに置いた `.java` を実行時にコンパイルして（`.class` / `.jar` はそのまま）読み込み、
+`jche.extension.TypeCandidateProvider` を実装した自前の拡張を動かせました。**この仕組みは廃止しました。**
+フォルダに思ってもみないコードが紛れ込むと、解析を動かす環境（ビルド環境）でそれが動いてしまうからです。
+読み込むのはツールに同梱の実装（`jche.builtin.*`）だけで、条件は設定ファイル（対応表・ライブラリ呼び出し規則）で与えます
+（経緯は [plugin-folders-removal-qa.md](plugin-folders-removal-qa.md)）。
 
-```properties
-plugin.folders=plugins
-resolver.candidate.providers=jp.co.xxx.MyDiProvider
-```
+- 設定ファイルに値のある `plugin.folders` が残っていると、**読まなかったことを警告します**（`warnings.txt` に載ります）。
+  そのフォルダの拡張を `resolver.candidate.providers` に書いていれば、読み込みの失敗も警告に出ます。
+  解析は止まらず、拡張で絞っていた呼び出しは CHA の候補に戻ります（呼び出しは落ちません）。行を消してください
+- 空欄の `plugin.folders=`（以前のひな形の写し）は、何も言わずに読み飛ばします
+- 自前の拡張で書いていた条件のうち、**キーや宣言型を並べられるもの**は対応表（1 節）か
+  [ライブラリ呼び出し規則](library-call-rules.md#c-具象クラスを1件に絞る)に書き直せます
+- **設定ファイルでは書けないもの**（キーからクラス名を算出する規則、独自形式の DI 設定ファイルを読む）は、
+  いまは対応表やライブラリ呼び出し規則の行を**ツールの外で生成して**置くことになります
+  （たとえば DI 設定ファイルから対応表を書き出すスクリプト）。これらの形への対策は別途検討します
 
-```java
-// config/plugins/MyDiProvider.java
-package jp.co.xxx;
-
-public class MyDiProvider implements jche.extension.TypeCandidateProvider {
-    // init(Properties, Path) で独自形式の DI 設定ファイルを読み、
-    // candidates(...) で具象クラスの FQN を返す
-}
-```
-
-実装するインターフェースは `jche.extension.TypeCandidateProvider` **ひとつだけ**です。
-動く例は [test/regression/plugin/](../test/regression/plugin/)（設定・対応表・自前の拡張・期待出力）にあります。
+同梱の拡張について:
 
 - 具象クラスを拡張が決めた行は、`call-hierarchy.csv` の `resolved-by` 列が `RESOLVED:<ラベル>`（同梱の実装なら `MAPPING`）になります
-- `candidates()` が返す型名は **単純名でもかまいません**（`UserDaoImpl`）。解析対象で 1 件に定まるときだけ使い、複数の型に当たるときは使わずに警告に出します
+- 対応表の右辺の型名は **単純名でもかまいません**（`UserDaoImpl`）。解析対象で 1 件に定まるときだけ使い、複数の型に当たるときは使わずに警告に出します
 - **拡張はキャッシュに何も書きません。** 足しても外しても全件解析し直しにはなりません
-- 拡張の読み込み・コンパイルに失敗しても解析は止まりません。警告を出して拡張なしで続けます
-- 拡張は**解析のたびに**読み直し（`.java` はコンパイルし直し）ます。Eclipse / VSCode のプラグイン（解析サーバー）や
-  対話モードで解析を繰り返すときも、拡張を直せば次の解析から効きます。起動し直す必要はありません
 - 対応表のどの行が引かれたかは、解析の最後に実行ログへ出ます（下記「効いているかを確かめる」）
 - **ソースを読みながら独自の証拠を拾う差し込み口はありません。** 解析器が読み取るもの自体を
   増やしたいときは、ツールのソース（`jche.graph.FactoryCalls`）に手を入れます
@@ -95,7 +88,7 @@ public class MyDiProvider implements jche.extension.TypeCandidateProvider {
 
 ## 3. 例: 文字列連結でクラス名を組み立てるファクトリ
 
-次のように、キーからクラス名を**算出**するファクトリは対応表にも拡張にも向く典型です。
+次のように、キーからクラス名を**算出**するファクトリは対応表に向く典型です。
 文字列の連結や加工は静的解析では追えないため（[static-analysis-limits.md](static-analysis-limits.md)）、
 既定では候補が実装の数だけ並びます。
 
@@ -141,9 +134,9 @@ at jp.co.app.Main.run(Main.java:8),UserService.execute,Main.run,UserService.exec
 から辿れます。**算出後の FQN ではなく、呼び出し箇所に書かれている生のキー**が証拠になるので、
 解析器が文字列演算を再現する必要はありません。
 
-### 3a. 対応表で済ませる
+### 3a. 対応表に書く
 
-キーが列挙できるなら、Java は要りません。
+キーを対応表に並べます。
 
 ```properties
 # jche.properties
@@ -168,8 +161,8 @@ at jp.co.app.impl.OrderService.execute(OrderService.java:8),OrderService.settle,
 
 ### 拡張に渡る証拠（`Hint`）
 
-`candidates()` が受け取る `hints` には、次の 4 つがツールから自動で入ります
-（レシーバがファクトリメソッドの戻り値だった場合）。
+拡張が受け取る証拠には、次の 4 つがツールから自動で入ります
+（レシーバがファクトリメソッドの戻り値だった場合）。対応表の左辺（`FACTORY_KEY@user` など）はこれと突き合わせます。
 
 | `kind` | `value` | 例 |
 |---|---|---|
@@ -184,7 +177,7 @@ at jp.co.app.impl.OrderService.execute(OrderService.java:8),OrderService.settle,
 解析対象の書き方に合わせて増やしたいときは、そこに足します（[Q28](instance-analysis-plugin-qa.md)）。
 
 キーが**呼び出し元から引数で渡ってくる**形は、経路が分かって初めて値が決まります。その場合、
-`candidates()` は**経路ごとにもう一度呼ばれ**、そのときの `hints` には経路から分かったキーが入ります。
+拡張は**経路ごとにもう一度尋ねられ**、そのときの証拠には経路から分かったキーが入ります。
 
 ```java
 void run()            { helper("USER_DAO"); }        // ← 呼び出し元では決まっている
@@ -193,166 +186,17 @@ void helper(String k) { Factory.get(k).find(); }     // ← run から辿った�
 
 ただし、**既に 1 件に絞れている呼び出しではやり直しません**（先に決めた答えを経路ごとに覆さないため）。
 
-### 3b. 算出規則を書く（自前の拡張）
+### 3b. キーが多すぎて並べたくないとき
 
-キーが多くて対応表を並べたくない、あるいはキーが増えるたびに表を直したくない場合は、
-**算出規則そのもの**をフェーズBの拡張に書きます。`plugin.folders` に `.java` を置くだけで、
-実行時にコンパイルされます（Maven / Gradle でのビルドも jar 作りも不要）。
+以前は、算出規則（`"jp.co.app.impl." + capitalize(key) + "Service"`）そのものを自前の拡張に Java で書けましたが、
+自前の拡張は読み込めなくなりました（[2 節](#2-自分で書いた拡張は読み込めない)）。いまは、キーの一覧から
+対応表（`FACTORY_KEY@<キー> = <具象クラス>`）を**ツールの外で生成して**置きます。算出規則を設定ファイルで
+書けるようにするかは別途検討します。
 
-```properties
-# jche.properties — 書くのはこの 2 行と、拡張が自分で読む設定だけ
-plugin.folders=plugins
-resolver.candidate.providers=demo.NamingConventionProvider
-demo.naming.prefix=jp.co.app.impl.
-demo.naming.suffix=Service
-```
+### 3c. 書くときの注意
 
-> **ファクトリのキーを拾うための設定は要りません。** キーはデータフローの値グラフに載っているので、
-> ツールが証拠（`Hint`）にして拡張へ渡します。書くのは上の 2 行と、拡張が自分で読む設定だけです。
-
-```java
-// config/plugins/NamingConventionProvider.java
-package demo;
-
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Properties;
-
-import jche.extension.Hint;
-import jche.extension.TypeCandidateProvider;
-
-/**
- * ファクトリが文字列連結で組み立てるクラス名の「算出規則」を、解析器の代わりに書く。
- *
- *   String fqn = "jp.co.app.impl." + capitalize(key) + "Service";
- */
-public class NamingConventionProvider implements TypeCandidateProvider {
-
-    private String kind;
-    private String prefix;
-    private String suffix;
-
-    @Override
-    public void init(Properties config, Path configDir) {
-        // キー名は拡張の作者が決めてよい。解析対象ごとに設定ファイルで変えられるようにしておく
-        this.kind = config.getProperty("demo.naming.kind", "FACTORY_KEY").trim();
-        this.prefix = config.getProperty("demo.naming.prefix", "").trim();
-        this.suffix = config.getProperty("demo.naming.suffix", "").trim();
-    }
-
-    @Override
-    public String[] candidates(String declaredType, String signature, List<Hint> hints) {
-        for (Hint hint : hints) {
-            if (!kind.equals(hint.kind())) {
-                continue;
-            }
-            // ツールが渡した生のキー（"user"）から FQN を組み立てる
-            return new String[] {prefix + capitalize(hint.value()) + suffix};
-        }
-        return null;   // 証拠が無ければ何も言わない（CHA に任せる）
-    }
-
-    @Override
-    public String label() {
-        return "NAMING_CONVENTION";
-    }
-
-    private static String capitalize(String s) {
-        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-}
-```
-
-```csv
-at jp.co.app.Main.run(Main.java:6),UserService.execute,RESOLVED:NAMING_CONVENTION,1,Main.run,UserService.execute
-at jp.co.app.impl.UserService.execute(UserService.java:8),UserService.audit,Main.run,UserService.execute,UserService.audit
-at jp.co.app.Main.run(Main.java:8),OrderService.execute,RESOLVED:NAMING_CONVENTION,1,Main.run,OrderService.execute
-at jp.co.app.impl.OrderService.execute(OrderService.java:8),OrderService.settle,Main.run,OrderService.execute,OrderService.settle
-```
-
-### 3c. 「このファクトリのときだけ」という条件の書き方
-
-`hints` には **どのファクトリから来た値か**（`Hint.KIND_FACTORY`）が入るので、そのまま条件になります。
-
-```java
-private static final String FACTORY = "jp.co.app.ServiceFactory#get";
-
-@Override
-public String[] candidates(String declaredType, String signature, List<Hint> hints) {
-    if (!hints.contains(new Hint(Hint.KIND_FACTORY, FACTORY))) {
-        return null;                          // ← このファクトリ以外には何も言わない
-    }
-    for (Hint hint : hints) {
-        if (Hint.KIND_FACTORY_KEY.equals(hint.kind())) {
-            return new String[] {"jp.co.app.impl." + capitalize(hint.value()) + "Service"};
-        }
-    }
-    return null;
-}
-```
-
-| 状況 | 条件の書き方 |
-|---|---|
-| 対象のファクトリが 1 つ | `Hint.KIND_FACTORY` と突き合わせる（上の例） |
-| ファクトリごとに戻り値の型が違う | `declaredType`（呼び出し先を宣言している型の FQN）で分けてもよい |
-| 同じ型を返すファクトリが複数あって規則が違う | `Hint.KIND_FACTORY` の値を規則表の鍵にする |
-
-最後の形は、ファクトリのメソッドキーをそのまま鍵にできます。
-
-```properties
-plugin.folders=plugins
-resolver.candidate.providers=demo.PerFactoryProvider
-demo.rules=jp.co.app.ServiceFactory#get|jp.co.app.impl.|Service, \
-           jp.co.app.LegacyFactory#create|jp.co.app.legacy.|ServiceImpl
-```
-
-```java
-/** "型FQN#メソッド名" -> {接頭辞, 接尾辞} を init で読んでおく */
-private final Map<String, String[]> rules = new LinkedHashMap<>();
-
-@Override
-public String[] candidates(String declaredType, String signature, List<Hint> hints) {
-    String[] rule = null;
-    String key = null;
-    for (Hint hint : hints) {
-        if (Hint.KIND_FACTORY.equals(hint.kind())) {
-            rule = rules.get(hint.value());        // ← ここが「このファクトリのとき」の条件
-        } else if (Hint.KIND_FACTORY_KEY.equals(hint.kind()) && key == null) {
-            key = hint.value();
-        }
-    }
-    return (rule == null || key == null)
-            ? null : new String[] {rule[0] + capitalize(key) + rule[1]};
-}
-```
-
-`ServiceFactory.get("user")` と `LegacyFactory.create("user")` が同じ `Service` を返していても、
-呼んだファクトリごとに別の実装へ解決できます。
-
-#### 証拠は1件とは限らない
-
-証拠は「呼び出しのレシーバ」ごとに溜まります。同じ変数に複数のファクトリから
-代入されると、その変数を使う呼び出しには**証拠が複数付きます**。
-
-```java
-Service s = ServiceFactory.get("user");
-if (flag) {
-    s = LegacyFactory.create("user");
-}
-s.execute();            // ← 証拠が2件付く
-```
-
-ここで最初に一致した証拠だけを返すと、**もう一方の経路の実装が黙って消えます**
-（`UserServiceImpl.execute` とその先が出力から無くなる）。一致した証拠は全部返してください。
-
-複数返した呼び出しは「絞れていない」扱いになり、注記が `[UNEXPANDED:CHA] N candidates` になってその先へは
-降りません。**1件に絞れたときだけ展開される**、という点は本体の判定と同じです。
-降りないのは痛いですが、実装が1つ消えるよりは安全です。
-
-### 3d. 書くときの注意
-
-- **返す FQN は具象クラスでかまいません。** そのメソッドを自分では宣言せず親から継承している型
-  （`class ReportService extends AbstractService {}`）を返しても、本体を持つ親の宣言まで辿って
+- **右辺の FQN は具象クラスでかまいません。** そのメソッドを自分では宣言せず親から継承している型
+  （`class ReportService extends AbstractService {}`）を書いても、本体を持つ親の宣言まで辿って
   解決します。`call-hierarchy.csv` には実際に動く実装（この例では `AbstractService.execute`）が出ます
 - **候補を1件も採用できないときは警告が出ます。** その型にも親にもそのシグネチャの本体が無い場合
   （FQN の打ち間違い、解析対象外の型、シグネチャ違い）です。候補を落として CHA に戻るだけなので
@@ -360,11 +204,11 @@ s.execute();            // ← 証拠が2件付く
 - **キーを定数で渡している場合**（`get(Keys.USER)`）、コンパイル時定数なら**値まで評価されたもの**が
   `FACTORY_KEY` に入ります（`static final String USER = "user"` なら `user`）。列挙定数は評価できないので、
   `FACTORY_CONST` に**定数の FQN**（`jp.co.app.Kind.USER`）が入ります
-- **`Class` リテラルを渡している場合**（`getDao(UserDao.class)`）は `FACTORY_CLASS` に**型の FQN**が入ります。
-  型名はそのまま具象クラス名の材料になるので、命名規則の拡張とは相性がよい形です
-- **`candidates` が候補を返せないときは `null` を返す。** 誤った型を1件返すより、CHA に候補を
-  並べさせるほうが安全です（絞れないことより誤って絞ることの方が害が大きい）
-- 拡張の中で例外を投げても解析は止まりません。警告を出してその拡張を飛ばします
+- **`Class` リテラルを渡している場合**（`getDao(UserDao.class)`）は `FACTORY_CLASS` に**型の FQN**が入ります
+- **同じ変数に複数のファクトリから代入されると、その変数を使う呼び出しには証拠が複数付きます。**
+  右辺に複数の型を書いた（または複数の証拠が当たった）呼び出しは「絞れていない」扱いになり、候補の数が
+  `expand.max.candidates`（既定 3）以下なら `[CANDIDATE:CHA] N candidates` として候補ごとに展開され、
+  超えると `[UNEXPANDED:CHA] N candidates` になってその先へは降りません
 - `resolver.candidate.providers` に複数書いた場合は、**先に候補を返した拡張が勝ちます**
 
 ---
@@ -386,17 +230,5 @@ s.execute();            // ← 証拠が2件付く
 |---|---|
 | 左辺の綴り違い（証拠の種別・キー・宣言型の FQN） | 直す。証拠のキーは `plugin.factory.hint.kind` の値と `@` でつないだ形（既定 `FACTORY_KEY@<キー>`） |
 | その呼び出しが[段1・段2](static-analysis-limits.md#9-解決の段具象クラスをどの順に決めるか)で既に絞れていて、拡張まで来ていない | そのままでよい。対応表を書く前から 1 件に絞れていたということ |
-
-自前のフェーズB拡張でも同じ知らせを出せます。`jche.extension.UsageReporter` を一緒に実装すると、
-CSV を書き終えたあとに `reportUsage()` が 1 回呼ばれます（実装しなくても何も起きません）。
-
-```java
-public class MyDiProvider implements TypeCandidateProvider, jche.extension.UsageReporter {
-    @Override
-    public void reportUsage() {
-        jche.util.Log.info("[plugin] MyDiProvider: " + used + "/" + rules.size() + " 件の規則が効きました");
-    }
-}
-```
 
 キャッシュを再利用した実行でも拡張は必ず動くので、報告の件数は実行のたびに同じ意味になります。

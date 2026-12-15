@@ -122,7 +122,8 @@ final class DependencyCollector {
         Map<String, Entry> entries = new LinkedHashMap<>();
         Deque<Node> queue = new ArrayDeque<>();
         for (Dependency d : direct) {
-            Node n = prepare(d, 0, List.of(), origin, rootManaged, forced, result);
+            // 直接の依存に書いた exclusions も、その下の依存に効かせる（推移的な依存の側は下で child.exclusions() を足している）
+            Node n = prepare(d, 0, d.exclusions(), origin, rootManaged, forced, result);
             if (n != null) {
                 queue.add(n);
                 result.direct++;

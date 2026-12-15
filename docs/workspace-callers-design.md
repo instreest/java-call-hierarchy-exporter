@@ -44,7 +44,7 @@
 | 入力 | jar / war / ear（FatJar の中の jar も）。`jche.external.ExternalUsageScanner#collectJars` がフォルダ配下の jar を集める |
 | 読み方 | class ファイルの定数プールと命令列（`ClassFileRefs`）。`invoke*` と `invokedynamic`（ラムダ・メソッド参照）から参照先と行番号を拾う |
 | 照合 | 参照先が **自分のソースの型**（H 行の型名 `graph.hierarchy().typeNames()`）なら、JVM の解決（`MethodSelection#resolvedDeclaration`）で宣言に結び付ける。自プロジェクトの class が混ざった jar は読み飛ばす |
-| 出力 | `call-hierarchy.csv` に直接書く（`CallHierarchyCsvWriter#writeExternalUsageRow`）。`caller` はスタックトレース形式、`root` は jar 名、`depth` は 1、`resolved-by` は `EXTERNAL_USAGE:…`、`call-hierarchy` の末尾は `external-ref:EXACT / INHERITED / IMPLICIT_CTOR` |
+| 出力 | `call-hierarchy.csv` に直接書く（`CallHierarchyCsvWriter#writeExternalUsageRow`）。`caller` はスタックトレース形式、`root` は jar 名、`depth` は 1、`resolved-by` は `EXTERNAL_USAGE:…`、`call-hierarchy` の末尾は `external-ref:EXACT / INHERITED / MISSING_NOARG_CTOR` |
 | 持たないもの | キャッシュ（毎回 jar を読む）、メモリ上のグラフ（ビューに出ない）、相手側の呼び出し階層（jar の中の呼び出し元の呼び出し元は辿らない） |
 
 「jar の中の呼び出し元の呼び出し元」を命令列から辿る拡張も理屈では書けるが、それは **ソース解析器をもう 1 つ
@@ -59,7 +59,7 @@
 | `.classpath` の `kind="src"` で `/` 始まり（他プロジェクトへの参照） | 読み飛ばす（`ProjectLayout#readDotClasspath`。`config.layout.skipOtherProject`） |
 | ビルドファイル（pom / gradle） | **ソースフォルダごと**に上位へ辿って読む（`BuildFileClasspath#candidateDirs`）。マルチモジュールはモジュールごとに読み、兄弟は `target/classes` とその pom で解決する（`MavenReactor`） |
 | キャッシュの置き場所 | `project.root` のフォルダ名と絶対パスのハッシュで 1 つ（`Config#cacheDirOf`） |
-| キャッシュ・出力の `file` 列 | `project.root` からの相対パス（`CacheFormat#fileRow`、`methods.csv` の `file`） |
+| キャッシュ・出力の `file` 列 | `project.root` からの相対パス（`FileRow#path`、`methods.csv` の `file`） |
 | 解析サーバー（`--server`） | `ANALYZE` 1 回 = 設定ファイル 1 つ |
 | Eclipse プラグイン | `IProject` ごとに `ProjectAnalysis` と子プロセスを 1 つ。依存プロジェクト（`CPE_PROJECT`）は**出力フォルダを `library.jars` に**入れる |
 
@@ -233,7 +233,7 @@ workspace.scope=callers
 ### 3.7 対応しないこと・限界
 
 - 相手が古い `bin` / jar に対して解析していると、相手の呼び出し先の名前が今のソースと合わず、辺がつながらない
-  （`external-ref:IMPLICIT_CTOR` と同じ性質の版ずれ）。相手の `bin` をビルドし直してから解析し直す。検出と案内は今後の課題
+  （`external-ref:MISSING_NOARG_CTOR` と同じ性質の版ずれ）。相手の `bin` をビルドし直してから解析し直す。検出と案内は今後の課題
 - 相手のキャッシュの鮮度は、この実行が相手のフェーズ 1 を走らせることで保つ。読むだけにする指定は無い
 - 相手の `workspace.projects` は辿らない（A ← B ← C の C は自分の設定に並べる）
 - 同じ完全修飾名の型を 2 つのプロジェクトに持つ形は警告して、並びで先（`project.root`）を採る

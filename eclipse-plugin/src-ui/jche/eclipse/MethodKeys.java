@@ -26,7 +26,7 @@ final class MethodKeys {
      * コンストラクタのメソッド名（解析側の {@code CONSTRUCTOR} と同じ）。
      *
      * <p>解析本体のクラスを参照するとバンドルにそれを載せることになり、
-     * 「プラグインは Java 8、解析は別プロセス」という切り分けが崩れる。定数1つなので写す。
+     * 「プラグインは古い Java（下限 11）、解析は別プロセス」という切り分けが崩れる。定数1つなので写す。
      */
     private static final String CONSTRUCTOR = "<init>";
 
@@ -75,7 +75,7 @@ final class MethodKeys {
         }
         StringBuilder sb = new StringBuilder(name);
         for (int i = 0; i < dimensions; i++) {
-            sb.append("[]");   // Java 8 には String#repeat が無い
+            sb.append("[]");
         }
         return sb.toString();
     }

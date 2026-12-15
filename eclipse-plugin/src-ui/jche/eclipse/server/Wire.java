@@ -6,7 +6,7 @@ package jche.eclipse.server;
  *
  * <p>同じ規則を2か所に書いているのは、プラグイン側が解析本体（{@code jche-core.jar}）を
  * <b>クラスパスに載せない</b>ためである（載せると Eclipse の JDK で読まれてしまい、
- * Java 8 で動かすという目的が崩れる）。規則は短いので、写す方が依存を作るより安い。
+ * 解析本体より古い Java（下限は Java 11）で動かすという目的が崩れる）。規則は短いので、写す方が依存を作るより安い。
  * 変えるときは両方を直すこと（{@code test/plugin-client/run.sh} が往復で検査する）。
  */
 final class Wire {

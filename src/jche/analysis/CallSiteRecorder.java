@@ -17,6 +17,7 @@ import org.eclipse.jdt.core.dom.MethodInvocation;
 import org.eclipse.jdt.core.dom.Modifier;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.eclipse.jdt.core.dom.SimpleName;
+import org.eclipse.jdt.core.dom.SuperMethodInvocation;
 import org.eclipse.jdt.core.dom.ThisExpression;
 
 import jche.cache.CallEdgeFact;
@@ -26,6 +27,7 @@ import jche.cache.Guard;
 import jche.cache.MethodRef;
 import jche.cache.ModifierTokens;
 import jche.cache.RecvKind;
+import jche.cache.ResolutionFailure;
 import jche.cache.UnresolvedCallFact;
 
 /**
@@ -46,17 +48,32 @@ final class CallSiteRecorder {
      * このファイルで最初に必要になったときだけ作る（インポートが無いファイルでは作らない）
      */
     private java.util.Map<String, String> singleTypeImports;
+    /** 解決できなかった呼び出し先が、足りない型の名前で説明できるかを決める係 */
+    private final FailureExplainer explainer;
 
     CallSiteRecorder(CompilationUnit cu, FileAnalysis out, BindingNames names,
-                     GuardCollector guards) {
+                     GuardCollector guards, FailureExplainer explainer) {
+        this.explainer = explainer;
         this.cu = cu;
         this.out = out;
         this.names = names;
         this.guards = guards;
     }
 
+    /**
+     * 呼び出し箇所の行。javac は {@code メソッド呼び出し} の行を「{@code (} のある行」にする（JVM のスタックトレースの行）ので、
+     * 複数行にまたがる連鎖 {@code a\n.b()\n.c()} の {@code c} は式の先頭（{@code a} の行）ではなく {@code c} の行にする。
+     * 式の先頭にすると、連鎖の呼び出しが全部同じ行になり、貼り付けたスタックトレースとも合わない。
+     * AST に {@code (} のノードは無いので名前の末尾の位置で代える（{@code .c\n()} のような書き方でだけ 1 行ずれる）。
+     * {@code new} とコンストラクタ呼び出し（{@code this(...)} / {@code super(...)}）は javac も式の先頭の行なので、そのまま
+     */
     private int lineOf(ASTNode node) {
-        return cu.getLineNumber(node.getStartPosition());
+        SimpleName name = (node instanceof MethodInvocation call) ? call.getName()
+                : (node instanceof SuperMethodInvocation call) ? call.getName()
+                : null;
+        return (name == null)
+                ? cu.getLineNumber(node.getStartPosition())
+                : cu.getLineNumber(name.getStartPosition() + name.getLength());
     }
 
     /**
@@ -94,7 +111,7 @@ final class CallSiteRecorder {
             // 呼び出し元の型・コンストラクタ自体を特定できないケース
             // （型のバインディング解決に失敗した等）
             out.callSites.add(new UnresolvedCallFact(line, null, displayName,
-                    UnresolvedCallFact.OUTSIDE_METHOD, "", recvKind, lambdaDepth));
+                    UnresolvedCallFact.CALLER_UNRESOLVED, "", recvKind, lambdaDepth));
             addValues(values, recvKey, guard);
             return;
         }
@@ -103,6 +120,7 @@ final class CallSiteRecorder {
             // 呼び出し先の型解決に失敗したケース。呼び出し元ごとに1件残す
             // （C行と同じく、初期化子の中なら根のコンストラクタそれぞれに属する）
             String externalGuess = (guessSource == null) ? null : externalGuessRef(guessSource);
+            out.noteFailure(ResolutionFailure.CALL, displayName, line, explainer.callExplained(node));
             for (MethodRef caller : callers) {
                 out.callSites.add(new UnresolvedCallFact(line, caller, displayName,
                         UnresolvedCallFact.BINDING_FAILED, externalGuess, recvKind, lambdaDepth));

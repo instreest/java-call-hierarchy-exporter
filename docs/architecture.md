@@ -38,10 +38,13 @@ java-call-hierarchy-exporter.sh / .cmd            起動コマンド。JDK・JBa
           │   │                                     フェーズ1 を走らせ、相手のキャッシュをフェーズ2 で名前で結合する（docs/workspace-callers-design.md）
           │   ├ [フェーズ1] jche.analysis.CacheUpdater      旧キャッシュを読みながら新キャッシュを書くストリーミングマージ。
           │   │               ├ StaleTypes / LibraryDiff    どのファイルを解析し直すか（変わったファイル・その型を使うファイル・jar の変化）
+          │   │               │   └ StaleRule               解析し直す規則の表（規則・理由・確かめている検査）
           │   │               ├ CallEdgeExtractor           JDT に一緒に渡すファイルの組（バッチ）を作り、createASTs を呼ぶ
+          │   │               │   └ BatchRecovery           JDT が途中で止まったバッチの立て直し（添える・半分に分ける・脇に置く）
           │   │               │   └ FactVisitor             AST を訪問して事実を集める（CallSiteRecorder・OriginTracker・
           │   │               │                             TypeContextTracker・FieldFactCollector・ImplicitCalls・…に分担）
           │   │               └ BlockWriter                 1 ファイル分の事実（jche.cache.FileAnalysis）を 1 ブロックとして書く
+          │   │                   └ BlockRows               事実をブロックの行にする（入出力をしない関数。行の並び・記号表・I 行・検査値）
           │   ├ [フェーズ2] jche.graph.CallGraphBuilder     キャッシュ（相手のものも）を 1 回スキャンして CallGraph・MethodTable・
           │   │                                             TypeHierarchy・OverrideIndex・ValueStore・GuardTable を組む
           │   │             jche.dataflow.DataflowBuilder   フェーズ2b。ファクトリの戻り値など経路に依らない値をグラフ全体から一括で確定
@@ -87,7 +90,6 @@ Eclipse / VSCode のプラグインは `jche.server.Server`（`--server`）を�
 - `analysis`（書き手）と `graph`（読み手）は互いを参照せず、`cache` の record と形式（`CacheFormat`）だけを共有する
 - `dataflow` は `graph` の上に乗るフェーズ 2b。`report` と `external` は `graph` を読むだけ
 - `extension` は利用者が書く拡張がコンパイル時に依存する API なので、互換を保ち `java.*` 以外を import しない
-  （1 ファイル版でもここだけは本物のパッケージのまま写す）
 
 ## 5. パッケージと主要クラス
 
@@ -95,13 +97,13 @@ Eclipse / VSCode のプラグインは `jche.server.Server`（`--server`）を�
 |---|---|---|
 | `jche` | 入口 3 つと結果の入れ物 | `Jche`、`CallHierarchyExporter`、`Exporter`、`AnalysisSnapshot` |
 | `jche.config` | 設定ファイルの読み取り、`project.root` からの自動判定、ビルドファイル（Maven / Gradle）から依存 jar を集める | `Config`、`ConfigFile`、`ProjectDetector`、`ProjectLayout`、`BuildFileClasspath`（→ `MavenBuild` / `GradleBuild`）、`ToolRoot`、`Plugins` |
-| `jche.analysis` | **解決**。JDT で AST を訪問し事実を集め、差分更新でキャッシュを書き直す | `CacheUpdater`、`StaleTypes`、`CallEdgeExtractor`、`FactVisitor`、`BindingNames`、`OverrideFacts`、`CallSiteRecorder`、`OriginTracker`、`ImplicitCalls`、`LibraryDiff`、`BlockWriter` |
+| `jche.analysis` | **解決**。JDT で AST を訪問し事実を集め、差分更新でキャッシュを書き直す | `CacheUpdater`、`StaleTypes`、`CallEdgeExtractor`、`FactVisitor`、`BindingNames`、`OverrideFacts`、`CallSiteRecorder`、`FailureExplainer`、`OriginTracker`、`ImplicitCalls`、`LibraryDiff`、`BlockWriter` |
 | `jche.cache` | **キャッシュ**。`analysis-cache.tsv` の形式と、行 1 つ 1 つの record。錠と一時ファイル | `CacheFormat`（形式の正本）、`FileAnalysis`、`CacheReader`、`CacheLock`、`TempFiles`、`CacheDump`（目で読める形に戻す道具） |
 | `jche.graph` | **選択**。キャッシュからグラフを組み、受け手の型の候補を絞り、動く本体を選ぶ | `CallGraphBuilder`、`CallGraph`、`MethodTable`、`TypeHierarchy`、`BindKind`、`CallResolver`、`Resolution`（ラベルの語彙）、`MethodSelection`、`DataflowResolver`、`ValueStore`、`SpringBeans`、`LibraryCallRules`、`EntryPoints` |
 | `jche.dataflow` | フェーズ 2b。経路に依らない値（ファクトリの戻り値の畳み込みなど）をグラフ全体から一括で確定する | `DataflowBuilder`、`DataflowFacts` |
 | `jche.report` | **出力**。CSV を 1 行ずつ書く | `StreamingTreeWalker`、`CallHierarchyCsvWriter`、`ResolvedBy`、`InventoryReport`、`UnresolvedReport`、`RuleSuggestions`、`CallConditionsReport` |
 | `jche.external` | 外部 jar のクラスファイルを読んで、自分のメソッドの被参照を出す | `ExternalUsageScanner`、`ClassFileRefs` |
-| `jche.extension` | 利用者が Java で書く拡張の API（公開 API。互換を保つ） | `TypeCandidateProvider`、`Hint`、`RuleProvider`、`UsageReporter` |
+| `jche.extension` | 拡張の API。実装はツール自身のクラスパスにある同梱のもの（`jche.builtin`）だけを読む（利用者が書いた拡張を読み込む `plugin.folders` は廃止した） | `TypeCandidateProvider`、`Hint`、`RuleProvider`、`UsageReporter` |
 | `jche.builtin` | 同梱の拡張（対応表ファイルで具象型を返す） | `TypeMappingProvider` |
 | `jche.framework` | アノテーション処理で実装が生成される型（Doma の `@Dao` など）の定義 | `GeneratedImpl` |
 | `jche.cli` | 対話モードの画面と、起動コマンドの設定（`launcher.properties`） | `App`、`ConfigCatalog`、`ConfigWizard`、`LauncherSettings`、`Terminal` |
@@ -111,7 +113,7 @@ Eclipse / VSCode のプラグインは `jche.server.Server`（`--server`）を�
 ## 6. デバッグの最初の一手
 
 - **出力がおかしい**: `call-hierarchy.csv` の `resolved-by` 列（`RESOLVED:` / `UNEXPANDED:` / `UNRESOLVED:`）でどの段が決めたかが分かる。
-  ラベルの意味は `jche.graph.Resolution` と README の「具象クラスの解決」
+  ラベルの意味は `jche.graph.Resolution.Kind` と README の「具象クラスの解決」
 - **キャッシュを目で読みたい**: `jche.cache.CacheDump` が記号（S 行の番号）を 4 列に戻して出す。行種別は [glossary.md](glossary.md) の表と `CacheFormat` のクラスコメント
 - **差分更新が全件解析と違う**: `test/incremental/run.sh` の形（書き換え → 差分更新 → キャッシュを消して全件 → 比較）で再現する。
   事実がバッチ（JDT に一緒に渡すファイルの組）に依っていないかを疑う（[cache-design.md](cache-design.md)）

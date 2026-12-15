@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.eclipse.jdt.core.JavaCore;
 
@@ -31,8 +33,8 @@ import jche.util.UserHome;
  *
  * 相対パスの起点は項目ごとに異なる。
  * <ul>
- *   <li>project.root / library.jars / library.repositories / output.folder / cache.folder / call.rules.files /
- *       plugin.folders … この設定ファイルが置かれているディレクトリ（下の 3 項目以外はすべてこちら）</li>
+ *   <li>project.root / library.jars / library.repositories / output.folder / cache.folder / call.rules.files
+ *       … この設定ファイルが置かれているディレクトリ（下の 3 項目以外はすべてこちら）</li>
  *   <li>source.folders / library.folders / external.library.folders … project.root</li>
  * </ul>
  * 設定ファイルと関連ファイルをひとまとめに配置でき、どこから実行しても同じ結果になる。
@@ -50,7 +52,10 @@ import jche.util.UserHome;
  */
 public final class Config {
 
-    /** CHA候補を呼び出し階層で展開する際の候補数の上限 */
+    /**
+     * 候補が expand.max.candidates を超えて先へ降りない呼び出しで、行に並べる候補数の上限
+     * （降りる呼び出しは候補を全部行にする）
+     */
     public static final int CHA_MAX_CANDIDATES = 20;
     /**
      * キャッシュフォルダ内に置く、解析結果のキャッシュの名前（構造とバインディングと値の事実。
@@ -133,6 +138,11 @@ public final class Config {
     public final int maxDepth;
     /** 出力行数の上限（0以下で無制限） */
     public final long maxRows;
+    /**
+     * 実行時のクラスの候補が複数のままの呼び出しを、候補ごとに先へ展開する件数の上限（expand.max.candidates）。
+     * 候補の数がこれ以下なら全部の候補を展開し、超えたら展開しない。1 以下なら候補が複数の呼び出しは展開しない
+     */
+    public final int expandMaxCandidates;
 
     /** 拡張の init() に渡す。プロジェクト固有のキーを自由に読ませるため */
     public final Properties raw;
@@ -143,14 +153,6 @@ public final class Config {
     public final List<String> ruleProviderClasses;
     /** 同梱のライブラリ呼び出し規則を使うか（call.rules.builtin。既定 true） */
     public final boolean builtinRules;
-    /**
-     * 拡張クラスの置き場所（設定ファイルのフォルダからの相対）。.java / .class / .jar を置く。
-     *
-     * <p>ここに置く拡張はグラフを組むときにだけ動き、キャッシュには何も書かない。
-     * そのため<b>拡張を足しても外してもキャッシュは捨てられない</b>
-     * （ライブラリ呼び出し規則と同じ性質。docs/instance-analysis-plugin-qa.md の Q28）
-     */
-    public final List<Path> pluginFolders;
 
     public final boolean cacheEnabled;
     /** データフロー解析（ファクトリの戻り値・引数から具象クラスを特定）を使うか */
@@ -330,22 +332,21 @@ public final class Config {
 
         this.maxDepth = intOf(p, "max.depth", 50);
         this.maxRows = longOf(p, "max.rows", 5_000_000L);
+        this.expandMaxCandidates = intOf(p, "expand.max.candidates", 3);
 
         // 拡張は設定ファイルのひな形には載せていない。使う場合はこのキーを足せば読み込まれる
         this.candidateProviderClasses = splitList(p.getProperty("resolver.candidate.providers", ""));
-        this.pluginFolders = pluginFoldersOf(p);
         this.ruleFiles = ruleFilesOf(p);
         this.ruleProviderClasses = splitList(p.getProperty("call.rules.providers", ""));
-        this.builtinRules = Boolean.parseBoolean(p.getProperty("call.rules.builtin", "true").trim());
+        this.builtinRules = boolOf(p, "call.rules.builtin", true);
         this.raw = p;
 
-        this.cacheEnabled = Boolean.parseBoolean(p.getProperty("cache.enabled", "true").trim());
-        this.dataflowEnabled = Boolean.parseBoolean(p.getProperty("dataflow.enabled", "true").trim());
+        this.cacheEnabled = boolOf(p, "cache.enabled", true);
+        this.dataflowEnabled = boolOf(p, "dataflow.enabled", true);
         this.dataflowMaxDepth = intOf(p, "dataflow.max.depth", 5);
-        this.springDiEnabled = Boolean.parseBoolean(p.getProperty("spring.di.enabled", "true").trim());
+        this.springDiEnabled = boolOf(p, "spring.di.enabled", true);
         this.springDiAnnotations = splitList(p.getProperty("spring.di.bean.annotations", ""));
-        this.branchPruningEnabled =
-                Boolean.parseBoolean(p.getProperty("branch.pruning.enabled", "true").trim());
+        this.branchPruningEnabled = boolOf(p, "branch.pruning.enabled", true);
         this.conditionsTarget = p.getProperty("conditions.target", "").trim();
         this.toolRoot = toolRoot.toAbsolutePath().normalize();
         this.cacheBase = cacheBaseOf(p);
@@ -398,22 +399,13 @@ public final class Config {
         return out;
     }
 
-    /** ライブラリ呼び出し規則のファイル。設定ファイルのフォルダからの相対パス（plugin.folders と同じ起点） */
+    /** ライブラリ呼び出し規則のファイル。設定ファイルのフォルダからの相対パス */
     private List<Path> ruleFilesOf(Properties p) {
         List<Path> files = new ArrayList<>();
         for (String raw : splitList(p.getProperty("call.rules.files", ""))) {
             files.add(resolveUnderConfigDir("call.rules.files", raw));
         }
         return List.copyOf(files);
-    }
-
-    /** plugin.folders（設定ファイルのフォルダからの相対） */
-    private List<Path> pluginFoldersOf(Properties p) {
-        List<Path> folders = new ArrayList<>();
-        for (String raw : splitList(p.getProperty("plugin.folders", ""))) {
-            folders.add(resolveUnderConfigDir("plugin.folders", raw));
-        }
-        return List.copyOf(folders);
     }
 
     /**
@@ -469,6 +461,128 @@ public final class Config {
             return new Config(p, entry, toolRoot, startedAt);
         } finally {
             Messages.applyConfigured(this.messageLanguage);
+        }
+    }
+
+    /**
+     * entry.packages / exclude.packages のうち、何にも当たらない書き間違い（{@link PackagePattern.Problem}）の
+     * 警告の文言。黙って当たらないと、起点が 0 件になる・除外が効かないことに出力を見るまで気づけない。
+     * 設定を読む時点では run.log も warnings.txt もまだ無いので、ここでは出さず、解析の始めに
+     * {@link jche.Exporter} が出す（warnings.txt の {@code Warnings.Topic.PATTERN} の項目に載る）。
+     */
+    public List<String> patternWarnings() {
+        List<String> out = new ArrayList<>();
+        addPatternWarnings(out, "entry.packages", entryPatterns);
+        addPatternWarnings(out, "exclude.packages", excludePatterns);
+        return out;
+    }
+
+    /**
+     * このツールが読む項目の名前（設定ファイルに書ける項目のすべて）。項目を足したら・消したらここも直す。
+     * 読み取り（このクラスの {@code getProperty} ほか）・ひな形（{@code config/jche.properties}）・同梱の拡張
+     * （{@code jche.builtin.TypeMappingProvider} の {@code plugin.mapping.*}）との食い違いは
+     * {@code test/warnings/run.sh} が検出する
+     */
+    static final Set<String> KNOWN_KEYS = Set.of(
+            "project.root", "source.folders", "library.folders", "library.jars", "library.build.tool",
+            "library.repositories", "source.encoding", "source.level",
+            "entry.packages", "exclude.packages", "max.depth", "max.rows", "expand.max.candidates",
+            "resolver.candidate.providers",
+            "call.rules.files", "call.rules.providers", "call.rules.builtin",
+            "plugin.mapping.files", "plugin.mapping.label", "plugin.mapping.applies.to.static.bound",
+            "cache.enabled", "cache.folder", "dataflow.enabled", "dataflow.max.depth",
+            "spring.di.enabled", "spring.di.bean.annotations", "branch.pruning.enabled", "conditions.target",
+            "workspace.projects", "workspace.scope", "external.library.folders",
+            "output.folder", "output.encoding", "message.language");
+
+    /**
+     * 廃止した項目。利用者が書いた拡張（{@code .java} / {@code .class} / {@code .jar}）の置き場所だった。
+     * フォルダに紛れ込んだ思ってもみないコードが解析の環境で動かないように、読み込む仕組みごと止めた。
+     * 値のある行が残っていたら、拡張が効いていないことを専用の文言で知らせる（{@link #unknownKeyWarnings}。
+     * 黙って読み飛ばすと、拡張で絞っていた呼び出しが CHA の候補に戻ったことに気づけない）。
+     * 経緯は docs/plugin-folders-removal-qa.md
+     */
+    private static final String REMOVED_PLUGIN_FOLDERS = "plugin.folders";
+
+    /**
+     * 設定ファイルにあるのに、このツールが読まない項目（{@link #KNOWN_KEYS} に無い名前）の警告の文言。
+     * {@code exclude.package=} のような書き間違いは、黙って読み飛ばすと「除外したつもりで全件」のまま動き、
+     * 出力を見るまで気づけない。エラーにはしない（拡張が {@code init} で自前の項目を読めるため）。
+     *
+     * <p>拡張（{@code resolver.candidate.providers} / {@code call.rules.providers}）を指定した設定では、
+     * 知らない名前は拡張の項目かもしれないので、既知の項目に似ている名前（書き間違いの見込みが高い）だけを警告する。
+     * 拡張の項目のたびに warnings.txt ができると、「ファイルがある＝想定と違う状態」の約束が崩れる。
+     * 出すのは {@link #patternWarnings} と同じく {@link jche.Exporter}（設定を読む時点では run.log がまだ無い）
+     */
+    public List<String> unknownKeyWarnings() {
+        boolean extensions = !candidateProviderClasses.isEmpty() || !ruleProviderClasses.isEmpty();
+        List<String> out = new ArrayList<>();
+        for (String key : new TreeSet<>(raw.stringPropertyNames())) {
+            if (KNOWN_KEYS.contains(key)) {
+                continue;
+            }
+            if (REMOVED_PLUGIN_FOLDERS.equals(key)) {
+                // 値が空の行は以前のひな形の写しに残っているだけなので、何も言わない
+                if (!raw.getProperty(key, "").isBlank()) {
+                    out.add(Messages.get("config.pluginFolders.removed"));
+                }
+                continue;
+            }
+            String similar = similarKnownKey(key);
+            if (similar != null) {
+                out.add(Messages.format("config.unknownKey.similar", key, similar));
+            } else if (!extensions) {
+                out.add(Messages.format("config.unknownKey", key));
+            }
+        }
+        return out;
+    }
+
+    /** 編集距離が 2 以下でいちばん近い既知の項目（同じ距離なら名前順の先）。無ければ null */
+    private static String similarKnownKey(String key) {
+        String best = null;
+        int bestDistance = 3;
+        for (String known : new TreeSet<>(KNOWN_KEYS)) {
+            int d = editDistance(key, known);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = known;
+            }
+        }
+        return best;
+    }
+
+    /** レーベンシュタイン距離（1 文字の挿入・削除・置換の最少回数） */
+    private static int editDistance(String a, String b) {
+        int[] prev = new int[b.length() + 1];
+        int[] cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int replace = prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1);
+                cur[j] = Math.min(replace, Math.min(prev[j], cur[j - 1]) + 1);
+            }
+            int[] t = prev;
+            prev = cur;
+            cur = t;
+        }
+        return prev[b.length()];
+    }
+
+    private static void addPatternWarnings(List<String> out, String key, List<PackagePattern> patterns) {
+        for (PackagePattern pattern : patterns) {
+            if (pattern.problem() == null) {
+                continue;
+            }
+            out.add(switch (pattern.problem()) {
+                case WILDCARD_ONLY -> Messages.format("config.pattern.wildcardOnly", key, pattern.text());
+                case WILDCARD_CLASS -> Messages.format("config.pattern.wildcardClass", key, pattern.text());
+                case WILDCARD_OUTER_CLASS -> Messages.format("config.pattern.wildcardOuterClass", key, pattern.text());
+                case WILDCARD_IN_METHOD -> Messages.format("config.pattern.wildcardInMethod", key, pattern.text());
+            });
         }
     }
 
@@ -639,6 +753,26 @@ public final class Config {
             throw new IllegalArgumentException(
                     Messages.format("config.notAnInteger", key, raw.trim()));
         }
+    }
+
+    /**
+     * 真偽値の設定値。空欄なら既定値。true / false（大文字小文字は問わない）以外は、どの項目かが分かる例外にする。
+     * {@code Boolean.parseBoolean} に任せると {@code yes} も {@code ture} も黙って false になり、
+     * 「有効にしたつもりの機能が切れている」ことに出力を見るまで気づけない
+     */
+    private static boolean boolOf(Properties p, String key, boolean fallback) {
+        String raw = p.getProperty(key);
+        if (raw == null || raw.trim().isEmpty()) {
+            return fallback;
+        }
+        String value = raw.trim();
+        if (value.equalsIgnoreCase("true")) {
+            return true;
+        }
+        if (value.equalsIgnoreCase("false")) {
+            return false;
+        }
+        throw new IllegalArgumentException(Messages.format("config.notABoolean", key, value));
     }
 
     private static long longOf(Properties p, String key, long fallback) {

@@ -61,7 +61,7 @@ import java.util.Set;
  *                                                          .class と .java の一覧。{@link jche.analysis.LibraryDiff}）。
  *                                                          読めなければ空。無名パッケージのクラスはパッケージ
  *                                                          {@link LibraryFact#UNNAMED_PACKAGE} として載る
- *   F  相対パス  サイズ  エラー数  内容ハッシュ  構文エラー数  未解決数  crc
+ *   F  相対パス  サイズ  エラー数  内容ハッシュ  構文エラー数  未解決数  解決状態  crc
  *                                                          ブロックの先頭。相対パスは project.root からのパスの要素を
  *                                                          {@code /} でつないだもの（jche.config.ProjectLayout#pathKeyOf。
  *                                                          ヘッダ行のソースフォルダ・T 行・L 行の jar も同じ綴り）。
@@ -70,6 +70,15 @@ import java.util.Set;
  *                                                          {@link jche.util.FileHash}（読めなければ空）。
  *                                                          未解決数は使える候補の無い U 行の数
  *                                                          （{@link UnresolvedCallFact#hasUsableCandidate}）。
+ *                                                          解決状態は {@code OK}・{@code FAILED}（型解決に失敗した。
+ *                                                          エラーがある・バインディングが無いか回復したものだった箇所が
+ *                                                          ある・U 行に BINDING_FAILED がある。
+ *                                                          {@link FileAnalysis#resolutionFailed}）・{@code NAMED}
+ *                                                          （失敗したが、どの失敗も足りない型の名前＝失敗した単一型
+ *                                                          import か完全修飾名で説明できた。
+ *                                                          {@link FileAnalysis#resolutionState}）。差分更新は、
+ *                                                          FAILED のブロックを何かが変わった実行で必ず解析し直し、
+ *                                                          NAMED のブロックは I 行の名前で当てる。
  *                                                          crc はブロックの検査値（下の「ブロックの検査値」）。
  *                                                          内容ハッシュが空の F 行は、解析のあいだにソースや依存 jar が
  *                                                          書き換えられた印でもある（次の実行で必ず解析し直す）。
@@ -136,9 +145,12 @@ import java.util.Set;
  *                                                          パッケージの本物の型とも重ならない。
  *                                                          jche.analysis.BindingNames#qualifiedNameOf。アノテーションの
  *                                                          トークンも同じ）。
- *                                                          型解決に失敗したブロック（F 行のエラー数が 0 でない・U 行に
- *                                                          BINDING_FAILED がある）は、無い型の名前を依存に残せないので、
- *                                                          何かが変わった実行では名前を照合せず必ず解析し直す
+ *                                                          型解決に失敗したブロック（F 行の解決状態が FAILED）は、
+ *                                                          無い型の名前を依存に残せないので、
+ *                                                          何かが変わった実行では名前を照合せず必ず解析し直す。
+ *                                                          どの失敗も足りない型の名前で説明できたブロック（NAMED）は、
+ *                                                          その名前（import に書いた名前・完全修飾名）が依存に
+ *                                                          載っているので、ほかのブロックと同じく依存で当てる
  *                                                          （v43 まで 2 列目に書いていた「解決できなかった名前」はやめた。
  *                                                          jche.analysis.CacheUpdater の「型解決に失敗していたファイル」）。
  *                                                          <b>自分の宣言の指紋</b>は、このファイルが宣言する型（匿名・
@@ -157,6 +169,12 @@ import java.util.Set;
  *                                                          sealed な型かアノテーション型を宣言するファイルは、指紋に依らず
  *                                                          変わった型にする（{@link jche.cache.FileAnalysis#cascadesWhenReanalysed}。
  *                                                          下の「差分更新と依存」）
+ *   X  種別  名前  最初の行  箇所数  説明                   型解決に失敗した箇所（{@link ResolutionFailure}）。I 行の直後。
+ *                                                          種別は TYPE（型の節）・IMPORT・CALL（呼び出し先）・NAME（式の中の
+ *                                                          名前）。説明は NAMED（足りない型の名前で説明できた）か UNKNOWN。
+ *                                                          同じ種別・同じ名前・同じ説明の箇所は 1 行にまとめ、最初の行の
+ *                                                          順に並べる。記録のための行で、差分更新は X 行の名前を照合しない
+ *                                                          （判定に使うのは F 行の解決状態と I 行）。グラフの読み手は使わない
  *   S  番号  pkg  typeFqn  method  paramSig                   ブロック内のメソッドの記号表（{@link SymbolTable}）。
  *                                                          番号は 0 から詰めて振る。下の「記号」はこの番号
  *   N  番号  kind  value  recv  args  argCount  staticRecv    {@link ValueNode}。値グラフのノード。
@@ -220,7 +238,7 @@ import java.util.Set;
  *                                                          （{@link #trailerFor}）。これが無い・数が合わない
  *                                                          キャッシュは途中で切れているとみなして捨てる
  * </pre>
- * 呼び出し元が特定できない U 行（{@link UnresolvedCallFact#OUTSIDE_METHOD}）の記号は {@code -1}。
+ * 呼び出し元が特定できない U 行（{@link UnresolvedCallFact#CALLER_UNRESOLVED}）の記号は {@code -1}。
  * recv はノード番号（無ければ {@code -1}）、args は {@code 位置=ノード番号} のカンマ区切り、
  * guard は G 行のガード番号（無ければ {@code -1}）、hints はレシーバの変数に new だけが代入されている
  * ときの、その型の FQN のカンマ区切り（無ければ空。{@link CallSiteValues.Row#hints}）。
@@ -326,7 +344,7 @@ import java.util.Set;
  * L行の<b>並び順</b>も見る。jar の集合が同じでも、並びが変われば同名クラスの解決先が
  * 変わりうるため（{@link jche.analysis.LibraryDiff} の「並び順」）。
  * 実行中の JDK もブートクラスパスとして解決に加わるため、ヘッダ行に含めて丸ごと突き合わせる。
- * 拡張（{@code plugin.folders}）はグラフを組むときにだけ動いてキャッシュには何も書かないので、
+ * 拡張（{@code resolver.candidate.providers}）はグラフを組むときにだけ動いてキャッシュには何も書かないので、
  * ヘッダ行には入れない。拡張を足しても外しても、キャッシュはそのまま再利用できる。
  *
  * <h2>バージョン（{@link #VERSION}）を上げる基準: 迷ったら上げる</h2>
@@ -515,15 +533,30 @@ public final class CacheFormat {
      *       （{@code docs/jls-conformance-qa.md}・{@code docs/cache-unification-qa.md}）</li>
      *   <li>v45（続き）{@code super.m()} / {@code X.super.m()} / {@code super::m} の C 行に修飾する型（囲む型の親クラスか、名指しの
      *       インターフェース）を書く。record の暗黙のアクセサの D 行を合成する（{@code docs/jls-conformance-qa.md} の Q42）</li>
+     *   <li>v46 呼び出し元を特定できない U 行の理由コードを {@code OUTSIDE_METHOD} から
+     *       {@link UnresolvedCallFact#CALLER_UNRESOLVED} に改めた（{@code docs/resolved-by-naming-qa.md} の Q1）</li>
+     *   <li>v47 C 行・U 行の呼び出し箇所の行番号（callLine）を、メソッド呼び出し（{@code a.b()} / {@code super.b()}）では式の先頭の
+     *       行ではなく、メソッド名の末尾の行（javac が行番号表に書く {@code (} の行）にした。複数行にまたがる連鎖
+     *       {@code a\n.b()\n.c()} の各呼び出しが、スタックトレースと同じ行になる（{@code docs/call-hierarchy-columns-qa.md}）</li>
+     *   <li>v48 F 行に解決状態（{@code OK} / {@code FAILED}）の列を足し（crc の前）、型解決に失敗した箇所の X 行を足した。
+     *       型解決に失敗したかを、F 行のエラー数と U 行の BINDING_FAILED から読み取るのをやめ、書き手が決めて書く。
+     *       エラーとして報告されない失敗（バインディングが無いか回復したものだった型の節・import・式の中の名前）も
+     *       失敗に数える</li>
+     *   <li>v49 F 行の解決状態に {@code NAMED}（どの失敗も足りない型の名前で説明できた）を足し、X 行に説明の列
+     *       （{@code NAMED} / {@code UNKNOWN}）を足した。式の中に完全修飾名で書いた無い型の名前を I 行に足す。
+     *       差分更新は NAMED のブロックを必ず解析し直すのをやめ、I 行の名前で当てる
+     *       （{@code docs/unresolved-names-qa.md}）</li>
      * </ul>
      */
-    public static final String VERSION = "jche-cache-v45";
+    public static final String VERSION = "jche-cache-v49";
 
     // 行の種別（各行の先頭1文字）
     public static final char ROW_SOURCES = 'T';
     public static final char ROW_LIBRARY = 'L';
     public static final char ROW_FILE = 'F';
     public static final char ROW_DEPENDENCIES = 'I';
+    /** 型解決に失敗した箇所（{@link ResolutionFailure}）。I 行の直後に並ぶ */
+    public static final char ROW_RESOLUTION_FAILURE = 'X';
     /** ブロック内のメソッドの記号表（{@link SymbolTable}） */
     public static final char ROW_SYMBOL = 'S';
     /** 値グラフのノード（{@link ValueNode}） */
@@ -574,58 +607,15 @@ public final class CacheFormat {
         };
     }
 
+    /** F 行の解決状態: 型解決に失敗していない */
+    public static final String RESOLUTION_OK = "OK";
+    /** F 行の解決状態: 型解決に失敗した（{@link FileAnalysis#resolutionFailed}） */
+    public static final String RESOLUTION_FAILED = "FAILED";
     /**
-     * F 行（{@code F パス サイズ エラー数 ハッシュ 構文エラー数 未解決数 crc}）を作る。
-     *
-     * @param unresolved 使える候補の無い U 行の数（{@link UnresolvedCallFact#hasUsableCandidate}）
-     * @param crc        ブロックの検査値（{@link BlockChecksum#hex}）
+     * F 行の解決状態: 型解決に失敗したが、どの失敗も足りない型の名前（失敗した単一型 import か完全修飾名）で説明できた
+     * （{@link FileAnalysis#resolutionState}）
      */
-    public static String fileRow(String relativePath, long size, int errors, String hash, int syntaxErrors,
-                                 int unresolved, String crc) {
-        return joinRow(String.valueOf(ROW_FILE), relativePath, String.valueOf(size), String.valueOf(errors),
-                hash, String.valueOf(syntaxErrors), String.valueOf(unresolved), crc);
-    }
-
-    /**
-     * F 行の構文エラー数。
-     *
-     * <p>列が無ければ 0 とみなす。{@link #VERSION} を上げてあるので古いキャッシュは
-     * そもそも読まないが、読み手を列の有無に依存させない
-     */
-    public static int syntaxErrorsOf(String[] fileRow) {
-        return intColumn(fileRow, 5);
-    }
-
-    /**
-     * F 行のエラー数（コンパイルエラーの総数。構文エラーを含む）。
-     * 0 でなければ、そのファイルは「ビルドが通らない」状態で解析されている（warnings.txt に載せる）
-     */
-    public static int errorsOf(String[] fileRow) {
-        return intColumn(fileRow, 3);
-    }
-
-    /**
-     * F 行の未解決数（使える候補の無い U 行の数）。ブロックを書き写すときに U 行を読まずに数えるため
-     */
-    public static int unresolvedOf(String[] fileRow) {
-        return intColumn(fileRow, 6);
-    }
-
-    /** F 行に書かれたブロックの検査値。無ければ空文字（どの計算結果とも一致しない） */
-    public static String crcOf(String[] fileRow) {
-        return columnAt(fileRow, 7);
-    }
-
-    private static int intColumn(String[] row, int index) {
-        if (row == null || row.length <= index) {
-            return 0;
-        }
-        try {
-            return Integer.parseInt(row[index].trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
+    public static final String RESOLUTION_NAMED = "NAMED";
 
     /**
      * キャッシュの1行目。形式のバージョンに加えて、ソースレベル・ソースの文字コード・

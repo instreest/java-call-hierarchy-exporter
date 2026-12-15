@@ -168,7 +168,8 @@ Eclipse 版は `EclipseProjectConfig` が `IJavaProject#getResolvedClasspath` �
 設定ファイルの探索順は Eclipse 版の `ConfigSource` に合わせる。
 
 1. 設定 `jche.configFile` で明示されたファイル
-2. ワークスペースフォルダ直下の `jche.properties`（複数あれば QuickPick で選ばせ、選択をフォルダごとに覚える）
+2. ワークスペースフォルダ直下の `jche.properties`（ほかの `*.properties` も、中身がこのツールの設定らしければ候補。
+   複数あれば QuickPick で選ばせ、選択をフォルダごとに覚える。`gradle.properties` などの別物は中身で除く。[vscode-plugin-qa.md](vscode-plugin-qa.md) の Q16）
 3. どれも無ければ自動生成（`project.root=.` だけ。書き出し先は拡張のストレージ）
 
 自動生成した内容は「設定を `jche.properties` に保存」コマンドでワークスペースへ書き出せる。

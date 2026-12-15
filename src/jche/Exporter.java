@@ -84,6 +84,13 @@ public final class Exporter {
 
     private static AnalysisSnapshot analyzePhases(Config config, boolean collectUnresolved) throws Exception {
         ProjectLayout layout = new ProjectLayout(config);
+        for (String w : config.patternWarnings()) {
+            Warnings.warn(Warnings.Topic.PATTERN, w);
+        }
+        // 項目名の書き間違い。黙って読み飛ばすと「除外したつもりで全件」のまま動く
+        for (String w : config.unknownKeyWarnings()) {
+            Log.warn(w);
+        }
         logAnalysisSettings(config, layout);
         // 一緒に解析するワークスペースの他のプロジェクト。相手は相手自身の設定で解析し、キャッシュを名前で結合する
         List<WorkspaceProject> workspace = WorkspaceProject.load(config);

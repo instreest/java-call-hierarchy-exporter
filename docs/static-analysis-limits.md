@@ -217,7 +217,7 @@ Supplier<Dao> s = () -> new UserDaoImpl(); s.get().describe();   // ラムダの
 | 手段 | 何を書くか | 向いている場合 |
 |---|---|---|
 | 1. 対応表 | `.properties` の対応表だけ（Java 不要） | キーと具象型の対応が列挙できる |
-| 2. 自前の拡張 | `TypeCandidateProvider` の実装（`.java` を置くだけ。ビルド不要） | 算出規則が規則的で、対応表を手で並べたくない |
+| 2. 対応表を生成する | 算出規則を自分のスクリプトで回して対応表を書き出す（規則を Java で書く自前の拡張は読み込めなくなった） | 算出規則が規則的で、対応表を手で並べたくない |
 | 3. コード側を変える | ファクトリを `switch` + `new` にする | 新規・改修の余地がある |
 
 手段3は、静的解析でも人間の目でも追えるようになるので、選べるなら最も効く。
@@ -242,7 +242,7 @@ return switch (key) {
 
 | 段 | ラベル | 判定 |
 |---|---|---|
-| 0 | `STATIC_BOUND:*` | private / static / final メソッド、final クラス、コンストラクタ、super 呼び出し。理由が後ろに付く（`STATIC_BOUND:PRIVATE` 等） |
+| 0 | `STATIC_BOUND:*` / `NOT_OVERRIDABLE:*` | `STATIC_BOUND:*` は仮想呼び出しでないもの（JLS 15.12.3 の static / nonvirtual / super）: private / static メソッド、コンストラクタ、super 呼び出し。`NOT_OVERRIDABLE:*` は仮想呼び出しだが上書きできないもの: final メソッド、final クラスのメソッド。理由が後ろに付く（`STATIC_BOUND:PRIVATE`・`NOT_OVERRIDABLE:FINAL_CLASS` 等） |
 | 1 | `NO_OVERRIDE` / `SINGLE_IMPL` | オーバーライド候補が 1 つに定まる |
 | 1 | `NO_IMPL` | 本体を持つ実装がソース上に 1 つも無い（宣言のまま扱う） |
 | 2 | `LOCAL_NEW` / `LOCAL_NEW_MULTI` | 同一メソッド内で `new` された型 |

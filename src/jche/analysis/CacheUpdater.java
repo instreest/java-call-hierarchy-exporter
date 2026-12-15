@@ -1,15 +1,10 @@
 // Copyright 2026 Inoue Kazuhiro (instreest). SPDX-License-Identifier: Apache-2.0
 package jche.analysis;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
@@ -19,46 +14,31 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 import jche.cache.BlockChecksum;
 import jche.cache.CacheFormat;
 import jche.cache.CacheReader;
-import jche.cache.CallSite;
-import jche.cache.CallSiteValues;
 import jche.cache.ConstantFact;
-import jche.cache.FieldAccessFact;
-import jche.cache.FieldAssignFact;
-import jche.cache.FieldDeclFact;
+import jche.cache.DependenciesRow;
 import jche.cache.FileAnalysis;
-import jche.cache.FunctionalImplFact;
-import jche.cache.Guard;
-import jche.cache.HintFact;
+import jche.cache.FileRow;
 import jche.cache.LibraryFact;
-import jche.cache.MethodDeclFact;
-import jche.cache.OverrideFact;
-import jche.cache.ReturnFact;
-import jche.cache.SymbolTable;
+import jche.cache.LibraryIndex;
 import jche.cache.TempFiles;
 import jche.cache.TypeFact;
-import jche.cache.UnresolvedCallFact;
-import jche.cache.ValueNode;
 import jche.analysis.CallEdgeExtractor.SourceFile;
 import jche.config.Config;
 import jche.config.ProjectLayout;
@@ -67,10 +47,13 @@ import jche.util.Log;
 import jche.util.Progress;
 import jche.util.RunControl;
 import jche.util.Messages;
-import jche.util.Warnings;
 
 /**
  * フェーズ1: 旧キャッシュを先頭から読みながら新キャッシュを書き出す、ストリーミングマージ。
+ *
+ * <p><b>規則の正本は docs/cache-design.md の「差分更新」</b>（中身の変わっていないファイルを解析し直す規則の一覧・
+ * バッチ・中断・壊れたキャッシュ）。ここに書くのは、その規則をどの順に・どの入出力で行うか（パス0〜4 の手順）で、
+ * 規則を変えるときは文書の側を先に直す。
  *
  * 1ファイル分の結果が出来るたびにキャッシュファイルへ直接書き出して破棄するため、
  * 全件保持は不要。ヒープ常駐は「ソースファイルの一覧＋サイズ」「変わった型の集合」と、
@@ -105,8 +88,7 @@ import jche.util.Warnings;
  *   パス1 … 旧キャッシュを順に読み、サイズと内容ハッシュが一致し、検査値も合うファイル（有効）を覚える。
  *           無効・消滅したファイルのブロックが宣言していた型（H行）を「変わった型」として集める。
  *           どのブロックの H 行の親型も部分型の索引に足す（下記「親型の連鎖」）。
- *           宣言の連鎖のために、有効なブロックの自分の宣言の指紋（I 行の指紋の列）と、今のソースにあるファイルの
- *           ブロックの型階層の指紋（下記「型階層が変わったとき」）もここで覚える。
+ *           宣言の連鎖のために、有効なブロックの自分の宣言の指紋（I 行の指紋の列）もここで覚える。
  *           今のソースに無いファイルと同じコンパイル単位の名前のファイルも有効から外す
  *           （{@link SameUnitFiles#pairedWithDeleted}）。
  *           旧キャッシュを行として読むのはこの 1 回だけ。有効なブロックの依存（I 行）は一時ファイル
@@ -115,8 +97,7 @@ import jche.util.Warnings;
  *   パス2 … 変更・追加されたファイルを解析して新キャッシュへ書く。
  *           そのファイルが宣言する型も「変わった型」に加える（改名・追加に備える）。H 行の親型は部分型の索引に足す。
  *           前回どのブロックも宣言していなかったトップレベルの型のパッケージは「新しい型ができたパッケージ」としても
- *           覚える（下記「新しい型」）。解析したファイルの型階層が旧キャッシュと違えば、残りをすべて解析して
- *           パス3〜5 を飛ばす（下記「型階層が変わったとき」）。
+ *           覚える（下記「新しい型」）。
  *   パス3 … 依存の索引を読み、有効なブロックのうち、I行（依存する型）が
  *           「変わった型」または「変わったパッケージ」（変わった jar のパッケージと、解析に失敗したファイルの
  *           中身の分からないパッケージ）に触れるものを再解析に回す。
@@ -206,10 +187,12 @@ import jche.util.Warnings;
  * {@link jche.cache.FileAnalysis#declarationKeys} と TypeContextTracker#recordDeclarations）を
  * 書き、パス4 で解析し直した結果がこれと違えば、そのファイルが宣言する型も「変わった型」に加えてパス3からやり直す
  * （docs/cache-unification-qa.md の Q83）。継承したものは入れない（親の変化は「親型の連鎖」で届く）。
- * 旧キャッシュの I 行（か解決できなかった名前）が変わった jar のパッケージ（か、解析に失敗したファイルの中身の分からない
- * パッケージ）に触れていたファイルの型は、指紋に関わらず、
+ * 旧キャッシュの I 行が変わった jar の型かパッケージに触れていたファイルは、解析し直した型が変わった jar の型を
+ * 継承していれば（H 行の jar の祖先が、変わった jar の型かクラスの名前が増減したパッケージの型。
+ * {@link StaleTypes#inheritsChangedLibrary}）、指紋に関わらず、
  * どの理由で選ばれたか（ソースの変化にも触れていた・名前が当たった・同じ名前のファイルの組）にも関わらず
- * 「変わった型」に加える（jar の親の親から継承したものは指紋にも H 行にも現れない。Q84・Q89）。
+ * 「変わった型」に加える（jar の親の親から継承したものは指紋に入らない。Q84・Q89・Q144）。型解決に失敗していた・
+ * しているファイルと、解析に失敗したファイルの中身の分からないパッケージに触れていたファイルの型は、必ず加える。
  * sealed な型かアノテーション型を宣言するファイルも、解析し直したら指紋に関わらず「変わった型」に加える。使う側の
  * 事実（switch の網羅性・キャストと instanceof・注釈を付けられる場所と繰り返し）は、許した部分型（入れ子の sealed の
  * 先まで）の宣言やメタ注釈の解決先・{@code @Repeatable} の入れ物の型に依るが、それらの名前を書いているのは宣言した
@@ -296,29 +279,38 @@ import jche.util.Warnings;
  * jar の無名パッケージのクラスは {@link LibraryFact#UNNAMED_PACKAGE} というパッケージとして扱い、点の無い型の名前が当たる。
  *
  * <h2>型解決に失敗していたファイル</h2>
- * 型解決に失敗していたブロック（F 行のエラー数が 0 でない、または U 行に BINDING_FAILED がある）は、無い型・見えない型の
- * 名前を依存に残せないので、何が変われば解けるかを I 行からは決められない。そこで、何かが変わった実行（変わったファイル・
+ * 型解決に失敗していたブロック（F 行の解決状態が {@code FAILED}。書き手が、エラーがある・バインディングが無いか回復した
+ * ものだった箇所がある・U 行に BINDING_FAILED がある、のどれかで決める。{@link jche.cache.FileAnalysis#resolutionFailed}）は、
+ * 無い型・見えない型の名前を依存に残せないので、何が変われば解けるかを I 行からは決められない。失敗した箇所は X 行に
+ * 記録するが（{@link jche.cache.ResolutionFailure}）、X 行の名前は照合しない（足りない型の名前がソースに現れない失敗がある）。そこで、何かが変わった実行（変わったファイル・
  * jar・できた／無くなったパッケージ・中身の分からないパッケージのどれかがある。{@link StaleTypes#isEmpty}）では、
  * <b>名前を照合せず必ず解析し直す</b>（パス3 の最初）。連鎖させるか（解析し直した型を変わった型にするか）は、ほかの
  * 解析し直したファイルと同じ決まり（宣言の指紋・jar に触れていた・sealed かアノテーション型）で決める。
  * 何も変わっていない実行では解析し直さない（旧キャッシュをそのまま残す）。
+ *
+ * <p>ただし、<b>どの失敗も足りない型の名前で説明できたブロック</b>（F 行の解決状態が {@code NAMED}。失敗した単一型 import か
+ * 完全修飾名だけで、失敗した箇所・JDT のエラーをすべて説明でき、宣言する型の親型がすべて解決できている。
+ * {@link FailureExplainer}）は、必ず解析し直す代わりに、ほかのブロックと同じく I 行の名前で当てる（パス3 の依存の判定）。
+ * 足りない型の名前は I 行に載っていて、同じ単純名の型がほかの場所（自分のパッケージ・オンデマンド import のパッケージ・
+ * 親型）にできたときは、成功しているブロックと同じ決まり（新しい型・パッケージ・親型の依存）で当たる。解析し直したときの
+ * 連鎖は、失敗していたブロックと同じ決まり（jar に触れていれば必ず連鎖）にする（docs/unresolved-names-qa.md）。
  * 費用は失敗しているファイルの数に比例する。コンパイルエラーが常態のプロジェクト（生成ソースを置かずに解析する・Lombok）では
  * 毎回それらのファイルを解析し直すことになるので、warnings.txt の「コンパイルエラーがある」の項目で、ビルドしてから
  * 解析するよう案内する。Doma のように生成物をソースが名指さないフレームワークでは、生成物が無くてもエラーにならない
  * （{@code test/incremental} の Doma のケース）。
  *
- * <h2>型階層が変わったとき（全件解析に切り替える）</h2>
- * 解析し直したファイル（パス2 の変わったファイル・パス4 の依存するファイル）の型階層（H 行の、名前で参照できる型の集合・
- * 親型・親クラスの連鎖・継承した実装。{@link BlockWriter#hierarchyDigestOf}）が旧キャッシュのブロックと違えば、
- * 依存で選ぶのをやめて、まだ有効なブロックのファイルをすべて解析し直す（{@link #analyzeAllIfHierarchyChanged}）。
- * 型階層は選択（jche.graph.MethodSelection。どの本体が動くか）の材料で、階層の変化がどのファイルの事実に効くかを
- * I 行と部分型の索引から漏れなく決められる保証は無い（親型の連鎖と型の頭の規則がそれを担っているが、入れ忘れは静かな
- * 食い違いになる）。階層を変える編集（親の付け替え・インターフェースの抽出・入れ子の型の追加）は本体の編集より少ないので、
- * その実行だけ全件になる費用を、安全網として受け入れる。無名クラス・ローカルクラス（{@code Main$1}）はほかのファイルから
- * 名前で参照できないので階層に数えない（本体にラムダや無名クラスを足しただけで全件にならない）。新しいファイルには
- * 比べる相手が無いので、足しただけでは切り替わらない（新しい型の決まりで届く）。型解決に失敗していたブロック・
- * 失敗したファイルも比べない（エラーのあるファイルの型は JDT の回復で揺れる。同じ名前の型の組の 2 つ目は「型が重複している」
- * エラーになり、組の相手の有無で H 行が変わる。それらは名前に依らず解析し直し、宣言の指紋で連鎖する）。
+ * <h2>型階層が変わったとき（全件解析には切り替えない）</h2>
+ * 親の付け替え・インターフェースの追加・入れ子の型の追加で型階層（H 行）が変わっても、ほかの変化と同じく依存で選ぶ。
+ * 書き換えたファイルの型は「変わった型」になり（パス2）、部分型の索引でその部分型もすべて変わった型になる（親型の連鎖）。
+ * 変わった型を I 行に持つファイル（その型か部分型を、式の型・宣言・親型のどれかで使うファイル）を解析し直すので、
+ * 階層の変化が選択（jche.graph.MethodSelection。どの本体が動くか）に効くファイルの H・O・C 行は作り直される。
+ * jar の型の親が変わったときも同じで、その型を I 行に持つファイル（jar の型の親型は推移的に I 行に載る）を解析し直し、
+ * その型を継承するソースの型を変わった型にする（{@link BlockWriter#libraryDriven}）。
+ *
+ * <p>形式 v43〜v48 では、解析し直したファイルの H 行が旧キャッシュと違えば、安全網として残りをすべて解析し直していた
+ * （docs/cache-unification-qa.md の Q131・Q132）。階層を変える編集のたびに全件になるのをやめるため、外した（同 Q145。
+ * 外す前に、安全網を切った状態で test/incremental の全ケースと、題材の型の親を機械的に付け替えた書き換えで、
+ * 差分更新と全件解析が一致することを確かめた）。
  *
  * <h2>解析に失敗したファイル（中身の分からないパッケージ）</h2>
  * 解析に失敗したファイル（JDT のスタックが溢れた・JDT が止まり、脇に置いて 1 つだけで解析し直しても止まった。
@@ -360,12 +352,6 @@ public final class CacheUpdater {
      */
     private final Map<String, String> oldDeclarations = new HashMap<>();
     /**
-     * 相対パス -> 旧キャッシュの型階層の指紋（{@link BlockWriter#hierarchyDigestOf}。今のソースにあるファイルの
-     * ブロックすべて。有効でないものも、変わったファイルを解析した結果と比べるために持つ）。
-     * 解析し直した結果と違えば、差分更新をやめて残りを全件解析する（クラスの説明「型階層が変わったとき」）
-     */
-    private final Map<String, String> oldHierarchy = new HashMap<>();
-    /**
      * 検査値が合わなかったブロックのうち、そのファイルを今回解析し直すものの数
      * （旧キャッシュと引き継ぎの一時ファイルの合計。ログに 1 回だけ出す）。
      * 今のソースに無いファイルのブロックと、旧キャッシュを丸ごと捨てたときのブロックは数えない
@@ -385,6 +371,8 @@ public final class CacheUpdater {
     private final Set<String> parsedThisRun = new HashSet<>();
     /** パス0 で今回のクラスパスを走査した結果。書き終えたときに見かけを見比べる（{@link #invalidateClasspathChangedDuringRun}） */
     private LibraryDiff libraries;
+    /** 今回の依存 jar の型索引の一時ファイル（{@link #libraryIndexFor}）。書き終えたら前回の索引と差し替える */
+    private Path nextLibraryIndex;
     /** 同じコンパイル単位の名前のファイル（同じクラスが 2 つのソースフォルダにある）。run の最初に作る */
     private SameUnitFiles units = SameUnitFiles.NONE;
     /**
@@ -468,21 +456,71 @@ public final class CacheUpdater {
         // 旧キャッシュはここで 1 回だけ開き、パス0 からパス5 まで同じチャネルで読む（クラスの説明「旧キャッシュの読み方」）。
         // 差し替える（最後の move）前に必ず閉じる（Windows は開いているファイルを置き換えられない）
         openOldCache();
-        boolean written;
         try {
-            written = update(live, tmpCache, partialCache, progress, extractor, result);
-        } finally {
-            closeOldCache();
-        }
-        if (!written) {
-            return result;   // 何も変わっていない。旧キャッシュをそのまま残した
-        }
-        progress.finish();
+            boolean written;
+            try {
+                written = update(live, tmpCache, partialCache, progress, extractor, result);
+            } finally {
+                closeOldCache();
+            }
+            if (!written) {
+                installLibraryIndex();
+                return result;   // 何も変わっていない。旧キャッシュをそのまま残した
+            }
+            progress.finish();
 
-        invalidateChangedDuringRun(tmpCache, live, startTimes);
-        invalidateClasspathChangedDuringRun(tmpCache);
-        Files.move(tmpCache, config.cacheFile, StandardCopyOption.REPLACE_EXISTING);
-        return result;
+            invalidateChangedDuringRun(tmpCache, live, startTimes);
+            invalidateClasspathChangedDuringRun(tmpCache);
+            Files.move(tmpCache, config.cacheFile, StandardCopyOption.REPLACE_EXISTING);
+            installLibraryIndex();
+            return result;
+        } finally {
+            // 差し替えたあとは無い。差し替えなかった（失敗した・書けなかった）ときに消す
+            TempFiles.delete(nextLibraryIndex);
+            nextLibraryIndex = null;
+        }
+    }
+
+    /**
+     * 今回の依存 jar の型索引の書き先を作る（{@link LibraryDiff.Index}）。作れなければ null（索引を使わない。
+     * 変わった jar はパッケージすべてが影響範囲になるだけで、結果は変わらない）。
+     *
+     * <p>クラスごとに比べるのは、旧キャッシュがあり、解析するソースに {@code module-info.java} が無いときだけ
+     * （{@link LibraryDiff} の「クラスごとに比べる」）
+     */
+    private LibraryDiff.Index libraryIndexFor(boolean hasOldCache, Map<String, SourceFile> live) {
+        try {
+            nextLibraryIndex = TempFiles.create(config.cacheFile, TempFiles.LIBRARIES);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+        boolean narrow = hasOldCache;
+        for (String rel : live.keySet()) {
+            if (declaresNoType(rel)) {
+                narrow = false;
+                break;
+            }
+        }
+        // 前の結果を使わない設定（cache.enabled=false）では、形の指紋のためにクラスの中身を読まない
+        return new LibraryDiff.Index(LibraryIndex.fileFor(config.cacheFile), nextLibraryIndex, narrow,
+                config.cacheEnabled);
+    }
+
+    /**
+     * 今回の依存 jar の型索引を、前回のものと差し替える。キャッシュを書き終えた（か、そのまま残すと決めた）あとで呼ぶ
+     * （先に差し替えると、この実行が途中で終わったときに、旧キャッシュの L 行と合わない索引が残る。合わない索引は
+     * 指紋で見分けて使わないので結果は変わらないが、次の実行で狭められなくなる）。
+     * 差し替えられなくても解析の結果には関わらないので、知らせるだけにする
+     */
+    private void installLibraryIndex() {
+        if (nextLibraryIndex == null || libraries == null || !libraries.indexWritten) {
+            return;
+        }
+        try {
+            Files.move(nextLibraryIndex, LibraryIndex.fileFor(config.cacheFile), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException e) {
+            Log.info(Messages.format("analysis.libraryIndexNotWritten", LibraryIndex.fileFor(config.cacheFile), e));
+        }
     }
 
     /**
@@ -495,7 +533,8 @@ public final class CacheUpdater {
         // --- パス0: 旧キャッシュの依存 jar（L行）と今回のクラスパスを突き合わせる ---
         List<LibraryFact> oldLibraries = (oldChannel != null) ? readOldLibraries() : null;
         LibraryDiff libraries = LibraryDiff.compute(layout.classpathArray(),
-                (oldLibraries != null) ? oldLibraries : List.of(), layout.projectRoot);
+                (oldLibraries != null) ? oldLibraries : List.of(), layout.projectRoot,
+                libraryIndexFor(oldLibraries != null, live));
         this.libraries = libraries;
         boolean oldCacheUsable = (oldLibraries != null) && environmentStillAccepted(extractor, libraries);
         if (oldCacheUsable && libraries.any()) {
@@ -506,7 +545,7 @@ public final class CacheUpdater {
         try (DepsIndex deps = new DepsIndex(config.cacheFile)) {
             // --- パス1: 有効なブロックと「変わった型」を集める ---
             Set<String> valid = new HashSet<>();
-            StaleTypes stale = new StaleTypes(libraries.changedPackages);
+            StaleTypes stale = new StaleTypes(libraries.changedPackages, libraries.changedTypes);
             // 今のソースの置き場所のフォルダのパッケージ（前回のぶんはパス1 で旧キャッシュの F 行のパスから数える）。
             // JDT はパッケージがあるかをフォルダで決めるので、型の無いファイルだけのパッケージも数える（StaleTypes#endOfSources）
             for (SourceFile f : live.values()) {
@@ -518,7 +557,6 @@ public final class CacheUpdater {
                 // 丸ごと捨てて全件解析し直す（ヘッダが違ったときと同じ扱い）
                 valid.clear();
                 oldDeclarations.clear();
-                oldHierarchy.clear();
             } else {
                 // 同じ名前のファイルの組の片方が消えた（フォルダを外した場合も）。残ったほうのブロックには、組が同じ
                 // バッチにいたときの「型が重複している」エラーが残っているので、再利用せずに解析し直す（SameUnitFiles）
@@ -563,7 +601,7 @@ public final class CacheUpdater {
                     writeLine(cacheOut, line);
                 }
                 BlockWriter writer = new BlockWriter(cacheOut, result, progress, this::hashOf, oldDeclarations,
-                        oldHierarchy, changedDuringRun, parsedThisRun,
+                        changedDuringRun, parsedThisRun,
                         f -> StaleTypes.packageOfUnit(layout.unitNameOf(f.path())));
 
                 // --- パス2: 変更・追加されたファイルを解析 ---
@@ -585,9 +623,7 @@ public final class CacheUpdater {
                 // --- パス3・パス4: 依存で無効になったファイルを解析し直す（宣言が変わると連鎖するので不動点まで） ---
                 writer.cascade = ReanalysisCascade.WHEN_DECLARATIONS_CHANGED;
                 if (old != null && !valid.isEmpty()) {
-                    if (!analyzeAllIfHierarchyChanged(extractor, writer, live, valid)) {
-                        reanalyzeDependents(extractor, writer, live, valid, stale, deps, old);
-                    }
+                    reanalyzeDependents(extractor, writer, live, valid, stale, deps, old);
 
                     // --- パス5: 最後まで有効だったブロックを書き写す ---
                     copyValidBlocks(old, valid, outChannel, cacheOut, result);
@@ -769,56 +805,23 @@ public final class CacheUpdater {
     }
 
     /**
-     * 型階層が変わったら、差分更新をやめて残りをすべて解析し直す（クラスの説明「型階層が変わったとき」）。
-     * 解析し直したファイル（パス2・パス4）のどれかの型階層（H 行の型の集合・親型・親クラスの連鎖・継承した実装）が
-     * 旧キャッシュと違えば（{@link BlockWriter#hierarchyChanged}）、まだ有効なブロックのファイルをすべて
-     * ソースの一覧の順に解析し、有効なブロックを無くす（パス5 は何も書き写さない）。
-     *
-     * @return 全件解析に切り替えたか
-     */
-    private boolean analyzeAllIfHierarchyChanged(CallEdgeExtractor extractor, BlockWriter writer,
-                                                 Map<String, SourceFile> live, Set<String> valid) throws IOException {
-        String changedFile = writer.hierarchyChanged();
-        if (changedFile == null || valid.isEmpty()) {
-            return changedFile != null;
-        }
-        Log.info(Messages.format("analysis.cache.hierarchyChanged", changedFile, valid.size()));
-        List<SourceFile> rest = new ArrayList<>();
-        for (SourceFile f : live.values()) {
-            if (valid.contains(f.relativePath())) {
-                rest.add(f);
-            }
-        }
-        valid.clear();
-        writer.countAs = ReanalysisReason.BY_SOURCE;
-        analyzeInBatches(extractor, rest, writer);
-        return true;
-    }
-
-    /**
      * ブロックのF行が、今のソースと一致しているか。サイズと内容ハッシュの両方で見る。
      * 更新時刻は見ない（クラスの説明「同一性」のとおり）。
      *
      * <p>サイズを先に見るのは、違えば中身も違うと分かり、ファイルを読まずに済むため。
      * ハッシュが記録されていない F 行（読み取りに失敗したなど）は不一致とみなす。
      */
-    private boolean isValidBlock(String[] f, Map<String, SourceFile> live) {
-        if (f.length < 3) {
-            return false;
-        }
-        SourceFile st = live.get(f[1]);
+    private boolean isValidBlock(FileRow f, Map<String, SourceFile> live) {
+        SourceFile st = (f.path() == null) ? null : live.get(f.path());
         if (st == null) {
             return false;
         }
-        try {
-            if (st.size() != Long.parseLong(f[2])) {
-                return false;   // サイズ違いは中身も違う。ハッシュを取るまでもない
-            }
-        } catch (NumberFormatException ignore) {
-            return false;   // 壊れたF行 -> このブロックは破棄し、後で再解析される
+        if (st.size() != f.size()) {
+            // サイズ違いは中身も違う。ハッシュを取るまでもない。壊れた F 行（サイズが無い・数でない）もここで外れ、
+            // このブロックは破棄されて後で再解析される
+            return false;
         }
-        String recorded = CacheFormat.columnAt(f, 4);
-        return !recorded.isEmpty() && recorded.equals(hashOf(st));
+        return !f.hash().isEmpty() && f.hash().equals(hashOf(st));
     }
 
     /** 旧キャッシュを開く（無い・使わない設定なら開かない。開けなければ使わない） */
@@ -983,55 +986,55 @@ public final class CacheUpdater {
                  BufferedWriter out = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(rewritten),
                          StandardCharsets.UTF_8.newEncoder()))) {
                 writeLine(out, in.header());
-                String[] fileRow = null;          // 書き直すブロックの F 行（書き直さないなら null）
-                List<String> body = new ArrayList<>();
-                while (in.next()) {
-                    char rowType = in.rowType();
-                    if (rowType == CacheFormat.ROW_FILE || rowType == CacheFormat.ROW_END) {
-                        flushBlanked(fileRow, body, out);
-                        fileRow = null;
-                        body.clear();
-                        if (rowType == CacheFormat.ROW_FILE && paths.contains(in.filePath())) {
-                            fileRow = in.columns();
-                            continue;
+                in.forEachBlock(new CacheReader.BlockVisitor() {
+                    private FileRow rewriting;                         // 書き直すブロックの F 行（書き直さないなら null）
+                    private final List<String> body = new ArrayList<>();
+
+                    @Override
+                    public void outside(CacheReader at) throws IOException {
+                        writeLine(out, at.line());
+                    }
+
+                    @Override
+                    public void begin(CacheReader at, FileRow file) throws IOException {
+                        if (paths.contains(at.filePath())) {
+                            rewriting = file;
+                        } else {
+                            writeLine(out, at.line());
                         }
                     }
-                    if (fileRow != null) {
-                        body.add(in.line());
-                    } else {
-                        writeLine(out, in.line());
+
+                    @Override
+                    public void row(CacheReader at) throws IOException {
+                        if (rewriting != null) {
+                            body.add(at.line());
+                        } else {
+                            writeLine(out, at.line());
+                        }
                     }
-                }
-                flushBlanked(fileRow, body, out);
+
+                    @Override
+                    public void end(CacheReader at, boolean complete) throws IOException {
+                        if (rewriting != null) {
+                            // 内容ハッシュを空にした F 行と、求め直した検査値でブロックを書く
+                            writeLine(out, rewriting.withHash("").sealedWith(body).toRow());
+                            for (String line : body) {
+                                writeLine(out, line);
+                            }
+                        }
+                        rewriting = null;
+                        body.clear();
+                    }
+
+                    @Override
+                    public void trailer(CacheReader at) throws IOException {
+                        writeLine(out, at.line());
+                    }
+                });
             }
             Files.move(rewritten, tmpCache, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             TempFiles.delete(rewritten);
-        }
-    }
-
-    /** 内容ハッシュを空にした F 行と、求め直した検査値でブロックを書く（{@code fileRow} が null なら何もしない） */
-    private static void flushBlanked(String[] fileRow, List<String> body, BufferedWriter out) throws IOException {
-        if (fileRow == null) {
-            return;
-        }
-        String[] f = Arrays.copyOf(fileRow, Math.max(fileRow.length, 8));
-        for (int i = 0; i < f.length; i++) {
-            if (f[i] == null) {
-                f[i] = "";
-            }
-        }
-        f[4] = "";   // 内容ハッシュ
-        f[7] = "";   // 検査値（下で求め直す）
-        BlockChecksum checksum = new BlockChecksum();
-        checksum.addWithoutLastColumn(CacheFormat.joinRow(f));
-        for (String line : body) {
-            checksum.add(line);
-        }
-        f[7] = checksum.hex();
-        writeLine(out, CacheFormat.joinRow(f));
-        for (String line : body) {
-            writeLine(out, line);
         }
     }
 
@@ -1255,44 +1258,48 @@ public final class CacheUpdater {
                                  BufferedWriter cacheOut, StaleTypes stale, CachePhaseResult result,
                                  Set<String> taken) throws IOException {
         try (CacheReader in = CacheReader.open(partial)) {
-            List<String> block = new ArrayList<>();   // 直前の F 行から始まる、判定待ちのブロック
-            BlockChecksum checksum = new BlockChecksum();
-            String[] fileRow = null;                  // 判定待ちのブロックの F 行（引き継がないなら null）
-            while (in.next()) {
-                char rowType = in.rowType();
-                if (rowType != CacheFormat.ROW_FILE && rowType != CacheFormat.ROW_END) {
-                    if (fileRow != null) {
-                        block.add(in.line());
-                        in.addTo(checksum);
+            in.forEachBlock(new CacheReader.BlockVisitor() {
+                private final List<String> block = new ArrayList<>();   // 判定待ちのブロックの行（F 行から）
+                private final BlockChecksum checksum = new BlockChecksum();
+                private FileRow fileRow;                                // 判定待ちのブロックの F 行（引き継がないなら null）
+
+                @Override
+                public void begin(CacheReader at, FileRow f) {
+                    fileRow = null;
+                    block.clear();
+                    checksum.reset();
+                    // 同じクラスが 2 つのソースフォルダにあるファイルは引き継がない（組のもう片方と一緒に解析し直す。
+                    // 片方だけ引き継ぐと、組が別々のバッチで解析されたことになる。SameUnitFiles）
+                    if (f.path() != null && wanted.contains(f.path()) && !taken.contains(f.path())
+                            && !units.contains(f.path()) && isValidBlock(f, live)) {
+                        fileRow = f;
+                        block.add(at.line());   // F 行の中身（パス・サイズ・ハッシュ）は今と一致している
+                        at.addWithoutLastColumnTo(checksum);
                     }
-                    continue;
                 }
-                // 次のブロックが始まった、または最後まで書き終えた印に出会った。
-                // どちらでも、ここまでのブロックは書き終えている
-                if (fileRow != null) {
-                    if (checksum.hex().equals(CacheFormat.crcOf(fileRow))) {
+
+                @Override
+                public void row(CacheReader at) {
+                    if (fileRow != null) {
+                        block.add(at.line());
+                        at.addTo(checksum);
+                    }
+                }
+
+                @Override
+                public void end(CacheReader at, boolean complete) throws IOException {
+                    // 次のブロックが始まった、または最後まで書き終えた印に出会ったなら、ここまでのブロックは書き終えている。
+                    // ファイルの終わりで終わったブロック（最後の F 行から始まる）は、途中で切れている可能性があるので使わない
+                    if (fileRow == null || !complete) {
+                        return;
+                    }
+                    if (checksum.hex().equals(fileRow.crc())) {
                         flushSalvaged(fileRow, block, cacheOut, stale, result, taken);
                     } else {
                         damagedBlocks++;
                     }
                 }
-                fileRow = null;
-                block.clear();
-                checksum.reset();
-                if (rowType == CacheFormat.ROW_END) {
-                    continue;
-                }
-                String[] f = in.columns();
-                // 同じクラスが 2 つのソースフォルダにあるファイルは引き継がない（組のもう片方と一緒に解析し直す。
-                // 片方だけ引き継ぐと、組が別々のバッチで解析されたことになる。SameUnitFiles）
-                if (f.length >= 2 && wanted.contains(f[1]) && !taken.contains(f[1]) && !units.contains(f[1])
-                        && isValidBlock(f, live)) {
-                    fileRow = f;
-                    block.add(in.line());   // F 行の中身（パス・サイズ・ハッシュ）は今と一致している
-                    in.addWithoutLastColumnTo(checksum);
-                }
-            }
-            // 最後の F 行から始まるブロックは、途中で切れている可能性があるので使わない
+            });
         } catch (IOException | RuntimeException e) {
             Log.warn(Messages.format("analysis.resume.readFailedPartial", e));
         }
@@ -1303,16 +1310,16 @@ public final class CacheUpdater {
      * 数え方は解析したときと同じにする（{@link ReanalysisCascade#ALWAYS} 相当）。
      * 未解決の件数は F 行の列から取る（U 行は読まない）
      *
-     * @param fileRow ブロックの F 行の列
+     * @param fileRow ブロックの F 行
      * @param block   F 行を含むブロックの行（ファイルに書かれたまま）
      */
-    private static void flushSalvaged(String[] fileRow, List<String> block, BufferedWriter cacheOut,
+    private static void flushSalvaged(FileRow fileRow, List<String> block, BufferedWriter cacheOut,
                                       StaleTypes stale, CachePhaseResult result, Set<String> taken)
             throws IOException {
-        String rel = fileRow[1];
+        String rel = fileRow.path();
         // 引き継いだファイルも、解析したファイルと同じくエラーを数える（数えないと警告が消える）
-        result.countErrors(rel, CacheFormat.errorsOf(fileRow), CacheFormat.syntaxErrorsOf(fileRow));
-        result.unresolved += CacheFormat.unresolvedOf(fileRow);
+        result.countErrors(rel, fileRow.errors(), fileRow.syntaxErrors());
+        result.unresolved += fileRow.unresolved();
         for (String line : block) {
             writeLine(cacheOut, line);
             if (CacheFormat.rowTypeOf(line) == CacheFormat.ROW_TYPE) {
@@ -1433,82 +1440,112 @@ public final class CacheUpdater {
      */
     private OldCache scanOldCache(Map<String, SourceFile> live, Set<String> valid, StaleTypes stale, DepsIndex deps) {
         OldCache old = new OldCache();
-        int damaged = 0;   // 丸ごと捨てるときは数えないので、読み終えるまで damagedBlocks に足さない
-        int trailers = 0;
-        String lastLine = "";
+        OldCacheScan scan = new OldCacheScan(old, live, valid, stale, deps);
         // 索引への書き込みの失敗はここでは受けない（索引の側で受けて、パス3 を旧キャッシュから読む形に切り替える）。
         // 受けると「既存キャッシュを読めない」と取り違えて、読めているキャッシュを丸ごと捨ててしまう
         try (CacheReader in = CacheReader.open(oldChannel)) {   // ヘッダはパス0で検証済み
             checkOldCacheUnchanged();
-            OldBlock block = null;
-            while (in.next()) {
-                char rowType = in.rowType();
-                lastLine = in.line();
-                if (rowType == CacheFormat.ROW_FILE || rowType == CacheFormat.ROW_END) {
-                    if (old.blocksStart < 0) {
-                        old.blocksStart = in.lineStart();
-                    }
-                    if (block != null) {
-                        damaged += finishOldBlock(block, in.lineStart(), in.irregularities(), live, valid, stale,
-                                old, deps);
-                        block = null;
-                    }
-                    if (rowType == CacheFormat.ROW_FILE) {
-                        old.blocks++;
-                        String[] f = in.columns();
-                        boolean inSources = f.length >= 2 && live.containsKey(f[1]);
-                        if (!inSources && f.length >= 2) {
-                            old.deleted.add(f[1]);
-                        }
-                        block = new OldBlock(f, inSources, isValidBlock(f, live), in.lineStart(),
-                                in.irregularities());
-                        // F 行の件数（エラー数・未解決数など）も検査値で守る（crc 列だけを空にした形で足す）
-                        in.addWithoutLastColumnTo(block.checksum);
-                    } else {
-                        trailers++;
-                    }
-                    continue;
-                }
-                if (block == null) {
-                    continue;   // 最初のブロックより前（L 行・T 行）
-                }
-                if (block.firstRow) {
-                    // F 行の直後。I 行なら依存（パス3 が見る）。無ければ依存なしとみなす
-                    block.firstRow = false;
-                    if (rowType == CacheFormat.ROW_DEPENDENCIES) {
-                        String[] cols = in.columns();
-                        block.deps = CacheFormat.columnAt(cols, 1);
-                        block.declarations = CacheFormat.columnAt(cols, 2);
-                    }
-                }
-                in.addTo(block.checksum);
-                if (rowType == CacheFormat.ROW_TYPE) {
-                    block.typeRows.add(in.line());
-                } else if (!block.bindingFailed && rowType == CacheFormat.ROW_UNRESOLVED
-                        && UnresolvedCallFact.BINDING_FAILED.equals(
-                                UnresolvedCallFact.reasonColumn(in.columns()))) {
-                    // エラーとしては報告されなかったが呼び出し先が解決できなかった。何かが変われば解析し直す
-                    block.bindingFailed = true;
-                }
-            }
-            if (block != null) {
-                damaged += finishOldBlock(block, in.nextLineStart(), in.irregularities(), live, valid, stale,
-                        old, deps);
-            }
-            old.writtenAsIs = (in.irregularities() == 0 && trailers == 1);
+            in.forEachBlock(scan);
+            old.writtenAsIs = (in.irregularities() == 0 && scan.trailers == 1);
             // 読んでいるあいだに書き換えられていれば、読んだものを信用しない（丸ごと捨てて全件解析し直す）
             checkOldCacheUnchanged();
         } catch (IOException | RuntimeException e) {
             Log.warn(Messages.format("analysis.cache.unreadable", e));
             return null;
         }
-        if (!lastLine.equals(CacheFormat.trailerFor(old.blocks))) {
+        if (!scan.lastLine.equals(CacheFormat.trailerFor(old.blocks))) {
             Log.info(Messages.format("analysis.cache.truncated", old.blocks));
             return null;
         }
-        damagedBlocks += damaged;
+        // 丸ごと捨てるときは数えないので、読み終えてから足す
+        damagedBlocks += scan.damaged;
         deps.finishWriting();
         return old;
+    }
+
+    /** パス1 の読み取り（{@link #scanOldCache}）。旧キャッシュのブロックを 1 つずつ溜め、終わりで判定する */
+    private final class OldCacheScan implements CacheReader.BlockVisitor {
+        private final OldCache old;
+        private final Map<String, SourceFile> live;
+        private final Set<String> valid;
+        private final StaleTypes stale;
+        private final DepsIndex deps;
+        /** 読んでいる途中のブロック */
+        private OldBlock block;
+        /** 検査値が合わず、そのファイルを解析し直すブロックの数 */
+        int damaged;
+        /** Z 行の数（1 つでなければ、書き手の書くとおりの形ではない） */
+        int trailers;
+        /** 最後に読んだ行（Z 行のはず。ブロックの数が合うかを見る） */
+        String lastLine = "";
+
+        OldCacheScan(OldCache old, Map<String, SourceFile> live, Set<String> valid, StaleTypes stale,
+                     DepsIndex deps) {
+            this.old = old;
+            this.live = live;
+            this.valid = valid;
+            this.stale = stale;
+            this.deps = deps;
+        }
+
+        /** 最初のブロックより前（L 行・T 行） */
+        @Override
+        public void outside(CacheReader in) {
+            lastLine = in.line();
+        }
+
+        @Override
+        public void begin(CacheReader in, FileRow f) {
+            lastLine = in.line();
+            markBlocksStart(in);
+            old.blocks++;
+            boolean inSources = f.path() != null && live.containsKey(f.path());
+            if (!inSources && f.path() != null) {
+                old.deleted.add(f.path());
+            }
+            block = new OldBlock(f, inSources, isValidBlock(f, live), in.lineStart(), in.irregularities());
+            // F 行の件数（エラー数・未解決数など）も検査値で守る（crc 列だけを空にした形で足す）
+            in.addWithoutLastColumnTo(block.checksum);
+        }
+
+        @Override
+        public void row(CacheReader in) {
+            lastLine = in.line();
+            char rowType = in.rowType();
+            if (block.firstRow) {
+                // F 行の直後。I 行なら依存（パス3 が見る）。無ければ依存なしとみなす
+                block.firstRow = false;
+                if (rowType == CacheFormat.ROW_DEPENDENCIES) {
+                    DependenciesRow i = in.dependenciesRow();
+                    block.deps = i.deps();
+                    block.declarations = i.declarations();
+                }
+            }
+            in.addTo(block.checksum);
+            if (rowType == CacheFormat.ROW_TYPE) {
+                block.typeRows.add(in.line());
+            }
+        }
+
+        /** 次の F 行・Z 行でも、ファイルの終わりでも同じに判定する（切れたキャッシュは Z 行の検査で丸ごと捨てる） */
+        @Override
+        public void end(CacheReader in, boolean complete) {
+            damaged += finishOldBlock(block, in.lineStart(), in.irregularities(), live, valid, stale, old, deps);
+            block = null;
+        }
+
+        @Override
+        public void trailer(CacheReader in) {
+            lastLine = in.line();
+            markBlocksStart(in);
+            trailers++;
+        }
+
+        private void markBlocksStart(CacheReader in) {
+            if (old.blocksStart < 0) {
+                old.blocksStart = in.lineStart();
+            }
+        }
     }
 
     /**
@@ -1517,11 +1554,11 @@ public final class CacheUpdater {
      * <ul>
      *   <li>検査値が合い、サイズと内容ハッシュも一致する … 有効。書き写す候補（{@code old}）に積み、
      *       依存（I 行）を索引（{@code deps}）に書く。型解決に失敗していたブロックもここに入る
-     *       （何かが変わった実行ではパス3 で必ず解析し直す。{@link #reanalyzeDependents}）</li>
+     *       （何かが変わった実行ではパス3 で必ず解析し直す。名前で特定できた失敗のブロックは依存で当てる。
+     *       {@link #reanalyzeDependents}）</li>
      *   <li>それ以外 … 無効。宣言していた型（H 行）を「変わった型」に加える
      *       （改名・削除された型を参照していたファイルを解析し直すため）</li>
      * </ul>
-     * どちらでも、今のソースにあるファイルのブロックなら型階層の指紋を覚える（{@link #oldHierarchy}）。
      *
      * @param end              ブロックの終わり（次の F 行・Z 行の先頭）のファイル上の位置
      * @param irregularAtEnd   そのときの {@link CacheReader#irregularities}
@@ -1547,12 +1584,6 @@ public final class CacheUpdater {
                 declared.add(t);
             }
         }
-        if (block.inSources && intact && block.errors == 0 && !block.bindingFailed) {
-            // 変わったファイルも解析し直すファイルも、解析した結果の型階層をこれと比べる（BlockWriter#hierarchyChanged）。
-            // 壊れたブロックと型解決に失敗していたブロックの H 行は比べない（エラーのあるファイルの型は JDT の回復で揺れる。
-            // 同じ名前の型の組の 2 つ目など。失敗していたブロックは名前に依らず解析し直し、宣言の指紋で連鎖する）
-            oldHierarchy.put(live.get(block.rel).relativePath(), BlockWriter.hierarchyDigestOf(declared));
-        }
         if (intact && block.identical) {
             // 有効なブロックは今のソースにある（isValidBlock）。パスは今のソース一覧の文字列を使い回す
             String rel = live.get(block.rel).relativePath();
@@ -1565,7 +1596,7 @@ public final class CacheUpdater {
                 stale.declaredInValidBlock(t.typeFqn());
             }
             old.add(rel, block.start, end, block.errors, block.syntaxErrors, block.unresolved,
-                    irregularAtEnd != block.irregularAtStart, block.errors > 0 || block.bindingFailed,
+                    irregularAtEnd != block.irregularAtStart, block.resolutionFailed, block.resolutionNamed,
                     declared.isEmpty() ? null : declared.get(0).pkg());
             if (!block.deps.isEmpty()) {
                 deps.add(old.size - 1, block.deps);
@@ -1644,8 +1675,9 @@ public final class CacheUpdater {
                 first = false;
             }
             // 型解決に失敗していたブロックは、名前を照合せず必ず解析し直す（クラスの説明「型解決に失敗していたファイル」）。
+            // 名前で特定できた失敗（NAMED）のブロックはここに入れず、下の select で I 行の名前に当てる。
             // 無い型・見えない型の名前は依存（I 行の型）に残らないので、依存では見つけられない。ここに来るのは何かが
-            // 変わった実行だけ（isEmpty なら上で返している）。連鎖させるか（jarDriven）は I 行から決める（下の select）
+            // 変わった実行だけ（isEmpty なら上で返している）。連鎖させるか（jarDriven・libraryDriven）は I 行から決める（下の select）
             for (int i = old.unresolvedTypes.nextSetBit(0); i >= 0; i = old.unresolvedTypes.nextSetBit(i + 1)) {
                 if (valid.remove(old.paths[i])) {
                     (stale.hasSourceChanges() ? dependents : libraryDependents).add(old.paths[i]);
@@ -1655,9 +1687,14 @@ public final class CacheUpdater {
                 String rel = old.paths[index];
                 // jar（か中身の分からないパッケージ）に触れていたかは、ほかの理由で選ばれた（名前が当たった・ソースの変化にも
                 // 触れた・同じ名前のファイルの組として引き込まれた）ファイルでも見る。連鎖は選ばれた理由ではなくこれで決める（Q89）
-                if (stale.touchesLibrary(depsCsv, old.packages[index])
-                        || stale.touchesOpaque(depsCsv, old.packages[index])) {
+                // 変わった jar に触れていただけのファイルは、解析し直した型が変わった jar の型を継承しているときだけ連鎖させる
+                // （BlockWriter#libraryDriven）。中身の分からないパッケージに触れていたファイルと、型解決に失敗していた
+                // ファイルは、今までどおり必ず連鎖させる
+                if (stale.touchesOpaque(depsCsv, old.packages[index])) {
                     writer.jarDriven.add(rel);
+                } else if (stale.touchesLibrary(depsCsv, old.packages[index])) {
+                    (old.unresolvedTypes.get(index) || old.namedFailures.get(index)
+                            ? writer.jarDriven : writer.libraryDriven).add(rel);
                 }
                 if (!valid.contains(rel)) {
                     return;   // すでに再解析に回した
@@ -1682,9 +1719,6 @@ public final class CacheUpdater {
             analyzeInBatches(extractor, filesOf(dependents, live), writer);
             writer.countAs = ReanalysisReason.BY_LIBRARY;
             analyzeInBatches(extractor, filesOf(libraryDependents, live), writer);
-            if (analyzeAllIfHierarchyChanged(extractor, writer, live, valid)) {
-                return;   // 解析し直したファイルの型階層が変わった。残りは全件解析した
-            }
         } while (stale.mark() != mark && !valid.isEmpty());
     }
 
@@ -1706,11 +1740,10 @@ public final class CacheUpdater {
         try (CacheReader in = CacheReader.openAt(oldChannel, old.starts[0])) {
             while (in.next()) {
                 char rowType = in.rowType();
-                boolean blockStart = rowType == CacheFormat.ROW_FILE || rowType == CacheFormat.ROW_END;
                 if (pending >= 0) {
                     // F 行の直後。I 行なら依存、無ければ依存なし（パス1 と同じ見方）
-                    select.accept(pending, (!blockStart && rowType == CacheFormat.ROW_DEPENDENCIES)
-                            ? in.column(1) : "");
+                    select.accept(pending, (rowType == CacheFormat.ROW_DEPENDENCIES)
+                            ? in.dependenciesRow().deps() : "");
                     pending = -1;
                 }
                 if (k == old.size) {

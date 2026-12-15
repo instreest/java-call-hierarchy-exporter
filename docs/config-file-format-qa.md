@@ -15,6 +15,8 @@
 - 書く側（Eclipse プラグインの `EclipseProjectConfig#toFileText`、VSCode プラグインの `generatedConfigText`、
   GitHub Action の `prepare.sh`）は逃がさずにそのまま書く。往復は `test/plugin-config/run.sh` が同じ読み手で確かめる
 - 依存は増やしていない（`java.*` だけ）
+- 読めた行のうち、このツールが読まない項目名（書き間違い）は警告し、`true` / `false` の項目にそれ以外を書くとエラーにする
+  （Q11・Q12。あとから足した）
 
 ## Q&A
 
@@ -124,3 +126,39 @@ properties はこれを「値の中の `\` はエスケープ」で解いてい�
 字下げした行は `\` が無くても続きとして読む（最初の実装で書いた `exclude.packages=` + 字下げの形も読める）。
 ただし空行を挟んだ字下げの行は続きにしない（離れた行を前の項目につながない）。
 
+
+### Q11. このツールが読まない項目名（`exclude.package=` など）をどう扱うか
+
+**警告を出して読み飛ばす。エラーにはしない。** 以前は黙って読み飛ばしていたので、`exclude.package=...`（`s` が無い）と
+書いた設定は「除外したつもりで全件」のまま動き、出力を見るまで気づけなかった。「呼び出しを静かに落とさない」と
+同じ考えで、設定の効いていない行も静かに通さない。
+
+- 項目の一覧は `Config.KNOWN_KEYS` に 1 つ持つ。読み取り（`Config` の `getProperty` ほか）・ひな形
+  （`config/jche.properties`）・同梱の拡張の項目（`TypeMappingProvider` の `plugin.mapping.*`）との食い違いは
+  `test/warnings/run.sh` が検出する。**項目を足したら・消したら `KNOWN_KEYS` も直す**
+- 既知の項目に似た名前（編集距離 2 以下）には「〜の書き間違いではありませんか」と候補を添える
+- 警告は `Config#unknownKeyWarnings` が文言を作り、`Exporter` が解析の始めに `Log.warn` で出す（設定を読む時点では
+  `run.log` がまだ無い。パターンの書き間違いと同じ流れ）。`warnings.txt` には典型の項目ではなく 2 段目に載る
+
+エラーにしないのは、利用者の拡張（`TypeCandidateProvider` / `RuleProvider`）が `init(Properties, Path)` で自前の
+項目を読めるためである。同じ理由で、**拡張（`resolver.candidate.providers` / `call.rules.providers`）を指定した設定では、
+既知の項目に似た名前だけを警告する**。似ていない名前は拡張の項目かもしれず、そのたびに `warnings.txt` ができると
+「ファイルがある＝想定と違う状態」の約束が崩れる。
+
+却下した案:
+
+- **拡張に自分の項目名を宣言させる**（`jche.extension` に口を足す）: 公開 API が増え、既存の拡張は宣言を持たないので
+  結局は上の「似た名前だけ」の扱いが要る
+- **廃止した項目と同じくエラーにする**: 上の理由のほか、コメントアウトし忘れた古い項目 1 行で解析が止まるのは
+  影響調査の道具として割に合わない（廃止した項目 `output.csv` などは、出力先が黙って変わるのでエラーのままにする）
+
+### Q12. `true` / `false` の項目に別の値を書いたとき
+
+**エラーにして止める**（`Config#boolOf`。整数の項目に整数でない値を書いたときと同じ扱い）。以前は
+`Boolean.parseBoolean` に任せていたので、`cache.enabled=yes` も `spring.di.enabled=ture` も黙って `false` になり、
+「有効にしたつもりの機能が切れている」実行が正常終了していた。大文字小文字は問わず（`TRUE` も可）、空欄は既定値。
+
+以前 `yes` / `on` / `1` と書いていた設定は、これまでも `false` として動いていた（書いた意図と逆）ので、
+エラーで気づけるほうが安全側である。対象は `cache.enabled` / `dataflow.enabled` / `spring.di.enabled` /
+`branch.pruning.enabled` / `call.rules.builtin`。同梱の拡張の `plugin.mapping.applies.to.static.bound` は拡張の
+`init` が読む項目で、ここでは変えていない。

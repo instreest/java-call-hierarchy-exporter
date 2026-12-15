@@ -2,8 +2,11 @@
 package jche.cache;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -110,6 +113,18 @@ public final class FileAnalysis {
     public final List<CallSiteValues> callSiteValues = new ArrayList<>();
     public final List<FunctionalImplFact> functionalImpls = new ArrayList<>();
 
+    /**
+     * 型解決に失敗した箇所（X 行の元）。鍵は種別と名前で、同じ種別・同じ名前の箇所は 1 件にまとめる
+     * （{@link #noteFailure}）。1 件でもあれば、このファイルの解決状態は失敗（{@link #resolutionFailed}）
+     */
+    private final Map<String, ResolutionFailure> failures = new LinkedHashMap<>();
+    /**
+     * エラーと宣言する型の親型まで含めて、失敗が足りない型の名前で説明できたか（書き手が、箇所をすべて見たあとに入れる。
+     * {@code jche.analysis.FailureExplainer#allExplained}）。箇所ごとの判定（{@link ResolutionFailure#named}）と合わせて
+     * {@link #resolutionState} が決まる
+     */
+    public boolean failuresExplained;
+
     public FileAnalysis(String relativePath, long size) {
         this.relativePath = relativePath;
         this.size = size;
@@ -118,7 +133,7 @@ public final class FileAnalysis {
     /**
      * 型解決できなかった呼び出しの数。読み手がエッジにできる U 行（import から推定した候補があり、
      * 呼び出し元も分かるもの。{@link UnresolvedCallFact#hasUsableCandidate}）は除く。
-     * F 行の未解決数（{@link CacheFormat#unresolvedOf}）もこの数
+     * F 行の未解決数（{@link FileRow#unresolved}）もこの数
      */
     public int unresolvedCount() {
         int n = 0;
@@ -131,11 +146,70 @@ public final class FileAnalysis {
     }
 
     /**
-     * 型解決に失敗したか（エラーがある、または理由が BINDING_FAILED の U 行がある）。失敗したブロックは、差分更新が
-     * 何かが変わった実行で必ず解析し直す（{@code jche.analysis.CacheUpdater} の「型解決に失敗していたファイル」）
+     * 型解決に失敗した箇所を 1 つ足す（同じ種別・同じ名前の箇所は、最初の行と数だけを持つ）。
+     *
+     * @param kind  {@link ResolutionFailure} の種別
+     * @param name  ソースに書いてあった名前
+     * @param line  その箇所の行
+     * @param named その箇所の失敗を、足りない型の名前で説明できたか（{@code jche.analysis.FailureExplainer}）
+     */
+    public void noteFailure(String kind, String name, int line, boolean named) {
+        String written = (name == null) ? "" : name;
+        failures.merge(kind + '\u0000' + written + '\u0000' + named,
+                new ResolutionFailure(kind, written, line, 1, named),
+                (a, b) -> new ResolutionFailure(a.kind(), a.name(), Math.min(a.line(), b.line()),
+                        a.count() + b.count(), a.named()));
+    }
+
+    /** 型解決に失敗した箇所（X 行）。最初の行・種別・名前の順（訪問の順に依らせない） */
+    public List<ResolutionFailure> failures() {
+        List<ResolutionFailure> sorted = new ArrayList<>(failures.values());
+        sorted.sort(Comparator.comparingInt(ResolutionFailure::line).thenComparing(ResolutionFailure::kind)
+                .thenComparing(ResolutionFailure::name).thenComparing(ResolutionFailure::named));
+        return sorted;
+    }
+
+    /**
+     * F 行の解決状態（{@link CacheFormat#RESOLUTION_OK}・{@link CacheFormat#RESOLUTION_NAMED}・
+     * {@link CacheFormat#RESOLUTION_FAILED}）。失敗していて（{@link #resolutionFailed}）、失敗した箇所がどれも足りない型の
+     * 名前で説明でき、ファイル全体の決まり（{@link #failuresExplained}）も満たせば「名前で特定できた失敗」。差分更新は
+     * そのブロックを、必ず解析し直す代わりに I 行の名前で当てる（{@code jche.analysis.CacheUpdater} の
+     * 「型解決に失敗していたファイル」）
+     */
+    public String resolutionState() {
+        if (!resolutionFailed()) {
+            return CacheFormat.RESOLUTION_OK;
+        }
+        return (failuresExplained && allFailuresNamed()) ? CacheFormat.RESOLUTION_NAMED : CacheFormat.RESOLUTION_FAILED;
+    }
+
+    /** 失敗した箇所が 1 つ以上あり、どれも足りない型の名前で説明できたか（{@link ResolutionFailure#named}） */
+    public boolean allFailuresNamed() {
+        if (failures.isEmpty()) {
+            return false;
+        }
+        for (ResolutionFailure f : failures.values()) {
+            if (!f.named()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 型解決に失敗したか（F 行の解決状態）。次のどれかなら失敗。
+     * <ul>
+     *   <li>JDT がエラーを報告した（{@link #errors}）</li>
+     *   <li>バインディングが無いか、回復して作ったものだった箇所がある（{@link #noteFailure}。型の節・import・
+     *       式の中の名前・呼び出し先。エラーとして報告されないものも含む）</li>
+     *   <li>理由が BINDING_FAILED の U 行がある</li>
+     * </ul>
+     * 失敗したブロックは、差分更新が何かが変わった実行で必ず解析し直す。ただし、失敗が足りない型の名前で説明できた
+     * ブロック（{@link #resolutionState}）は、I 行の名前で当てる
+     * （{@code jche.analysis.CacheUpdater} の「型解決に失敗していたファイル」）
      */
     public boolean resolutionFailed() {
-        if (errors > 0) {
+        if (errors > 0 || !failures.isEmpty()) {
             return true;
         }
         for (CallSite site : callSites) {
