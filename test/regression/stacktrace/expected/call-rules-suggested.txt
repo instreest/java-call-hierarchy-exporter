@@ -15,6 +15,6 @@
 # 1 site(s)  e.g. at st.LambdaSites.candidatesInside(LambdaSites.java:34)
 #   candidates: st.LambdaSites.DbStore / st.LambdaSites.FileStore
 #   Note: the key passed to the factory was not determined, so this row fixes every call of that method on the type to one implementation.
-#      If the implementation differs per call site, do not paste this row (write the condition in an extension: docs/instance-analysis-plugin.md).
+#      If the implementation differs per call site, do not paste this row.
 # st.LambdaSites.Store#save => ??
 

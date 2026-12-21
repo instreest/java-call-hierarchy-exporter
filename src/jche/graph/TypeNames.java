@@ -80,6 +80,11 @@ public final class TypeNames {
         return (fqn == null) ? name : fqn;
     }
 
+    /** その名前（FQN）の型が解析対象にあるか */
+    public boolean known(String fqn) {
+        return fqn != null && hierarchy.contains(fqn);
+    }
+
     /**
      * その名前が「単純名としては複数の型に当たる」なら候補の一覧。曖昧でなければ空。
      * 書いた側に「どれのことか分からないので使わなかった」と知らせるために使う

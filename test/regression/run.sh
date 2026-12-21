@@ -23,7 +23,9 @@
 #                          廃止した plugin.folders（config-plugin-folders。置いた拡張は読まず、警告して CHA に戻る）→
 #                          種類 C のライブラリ呼び出し規則（config-call-rules。拡張を使わず表だけで絞る）→
 #                          ファクトリ＋キーのライブラリ呼び出し規則（config-call-rules-factory。拡張と同じ結果になる）→
-#                          右辺を採用できない規則（config-call-rules-miss）の順に実行し、
+#                          右辺を採用できない規則（config-call-rules-miss）→
+#                          算出の行（config-call-rules-computed。キーから型名を組み立てる。キーを並べた表と同じ結果）→
+#                          算出の行の決まり（config-call-rules-computed-miss）の順に実行し、
 #                          拡張・ライブラリ呼び出し規則ありでのみ具象クラスに絞れること、拡張もライブラリ呼び出し規則も
 #                          キャッシュを捨てさせないことを確認する
 #   cacheblocks          … キャッシュ（analysis-cache.tsv。1 ファイル）のブロックの整合。そのまま再利用できること、
@@ -645,6 +647,25 @@ plugin_case() {
     expect_csv_contains plugin "App.classKey,AbstractDao.find" \
         "6回目: Class リテラルのキーで絞れる"
     expect_same_as_mapping "6回目: 拡張と同じ結果（由来ラベルだけが違う）"
+
+    # 算出の行（キーを * で受けて右辺の印から型名を組み立てる）。キーを並べた 6 回目・同梱の拡張と同じ結果になる
+    run plugin config-call-rules-computed.properties 8 "8回目: 算出の行" || return
+    expect_reused plugin 8 "8回目: ライブラリ呼び出し規則はキャッシュを作り直さない"
+    expect_csv_contains plugin "App.factoryCall,UserDaoImpl.find" "8回目: 文字列のキーから型名を組み立てて絞る"
+    expect_csv_contains plugin "App.viaParam,App.byKey,OrderDaoImpl.find" "8回目: 経路で決まるキーでも絞れる"
+    expect_csv_contains plugin "App.classKey,AbstractDao.find" "8回目: Class リテラルから型名を組み立てて絞る"
+    expect_log_missing plugin 8 "computed row" "8回目: 採用できなかったキーは無い"
+    expect_same_as_mapping "8回目: キーを並べた表・拡張と同じ結果（由来ラベルだけが違う）"
+
+    # 算出の行の決まり。キーを明示した行が先・列挙定数・組み立てた型が無いキーは CHA に戻して挙げる
+    run plugin config-call-rules-computed-miss.properties 9 "9回目: 算出の行の決まり" || return
+    expect_csv_contains plugin "App.factoryCall,UserDaoImpl.find" "9回目: キーを明示した行が算出の行より先に当たる"
+    expect_csv_contains plugin "App.enumKey,OrderDaoImpl.find" "9回目: 列挙定数の定数名から型名を組み立てて絞る"
+    expect_log_contains plugin 9 '"ORDER_DAO" => fxp.impl.ORDER_DAOService' \
+        "9回目: 組み立てた型を採用できなかったキーを挙げる"
+    expect_log_missing plugin 9 '"USER_DAO" => fxp.impl' "9回目: キーを明示した行で絞れたキーは挙げない"
+    expect_log_contains plugin 9 "fxp.{Name}Impl" "9回目: 知らない印の行は読めない行として警告する"
+    expect_log_contains plugin 9 "fxp.DaoFactory#get(fxp.OtherKind.*)" "9回目: 当たらなかった算出の行を挙げる"
 
     # 右辺を採用できない規則は、候補を落として CHA に戻す（呼び出しを落とさない）
     run plugin config-call-rules-miss.properties 7 "7回目: 右辺を採用できない規則" || return

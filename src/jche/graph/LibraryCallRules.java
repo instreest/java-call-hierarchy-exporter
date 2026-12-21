@@ -9,8 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jche.config.Config;
-import jche.config.Plugins;
-import jche.extension.RuleProvider;
 import jche.util.Log;
 import jche.util.Messages;
 
@@ -62,13 +60,6 @@ public final class LibraryCallRules {
             int n = sort(lines, callbackLines, entryLines, typeLines, file.toString());
             Log.info(Messages.format("graph.rules.loaded", file, n));
         }
-        for (RuleProvider provider : Plugins.load(config, config.ruleProviderClasses,
-                RuleProvider.class)) {
-            List<String> lines = provider.lines();
-            int n = sort((lines == null) ? List.of() : lines, callbackLines, entryLines, typeLines,
-                    provider.getClass().getName());
-            Log.info(Messages.format("graph.rules.fromExtension", provider.getClass().getName(), n));
-        }
         TypeRules types = new TypeRules(new RuleUsage(typeLines), graph.typeNames());
         if (types.hasFactoryRows() && !dataflow.enabled()) {
             // キーはデータフローの値グラフから引くので、切られていると永久に当たらない
@@ -81,7 +72,7 @@ public final class LibraryCallRules {
     /**
      * 行を種類ごとに振り分ける。読めた行数を返す。
      *
-     * @param from この行の出所（ライブラリ呼び出し規則のパス、または拡張のクラス名）。読めない行の警告と、
+     * @param from この行の出所（ライブラリ呼び出し規則のパス）。読めない行の警告と、
      *             一度も当たらなかった行の報告（{@link RuleUsage}）に使う
      */
     private static int sort(List<String> lines, List<RuleUsage.Line> callbacks,
@@ -97,8 +88,10 @@ public final class LibraryCallRules {
                 if (TypeRules.parse(line) == null) {
                     // よくある書き間違いには助言を添える。綴りを疑って時間を使わせないため
                     Log.warn(Messages.format("graph.rules.badRow", from, line)
-                            + (TypeRules.hasArguments(line)
-                                    ? Messages.get("graph.rules.badRowHint") : ""));
+                            + (TypeRules.hasPlaceholder(line)
+                                    ? Messages.get("graph.rules.badRowPlaceholderHint")
+                                    : TypeRules.hasArguments(line)
+                                            ? Messages.get("graph.rules.badRowHint") : ""));
                     continue;
                 }
                 types.add(new RuleUsage.Line(line, from, false));

@@ -15,6 +15,6 @@
 # 3 site(s)  e.g. at vals.Keys.v5s(Keys.java:10)
 #   candidates: vals.OrderDaoImpl / vals.UserDaoImpl
 #   Note: the key passed to the factory was not determined, so this row fixes every call of that method on the type to one implementation.
-#      If the implementation differs per call site, do not paste this row (write the condition in an extension: docs/instance-analysis-plugin.md).
+#      If the implementation differs per call site, do not paste this row.
 # vals.Dao#find => ??
 

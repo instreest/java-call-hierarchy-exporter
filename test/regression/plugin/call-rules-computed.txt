@@ -1,0 +1,14 @@
+# 算出の行。ファクトリのキーを * で受けて、右辺の印から型名を組み立てる。
+# キーを 1 つずつ並べた call-rules-factory.txt と同じ結果になることを検査する
+# （以前は自前の拡張 plugins/NamingProvider.java に Java で書いていた規則）
+
+# 文字列のキー。USER_DAO -> fxp.UserDaoImpl、ORDER_DAO -> fxp.OrderDaoImpl、REPORT_DAO -> fxp.ReportDaoImpl
+DaoFactory#get("*") => fxp.{KeyCamel}Impl
+# キーが Class リテラルの場合。fxp.ReportDao -> fxp.ReportDaoImpl
+DaoFactory#get(*.class) => {package}.{SimpleName}Impl
+
+# 親（宣言元）の型で書くと、どの子クラス経由の呼び出しにも効く
+BaseDaoFactory#pick("*") => fxp.{KeyCamel}Impl
+
+# C-1。ファクトリを通らないフィールドの注入はこちらで絞る
+fxp.Service => fxp.BillingService

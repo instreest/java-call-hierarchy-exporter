@@ -72,9 +72,10 @@ FACTORY_CLASS@jp.co.xxx.dao.UserDao = jp.co.xxx.dao.UserDaoImpl
 - 空欄の `plugin.folders=`（以前のひな形の写し）は、何も言わずに読み飛ばします
 - 自前の拡張で書いていた条件のうち、**キーや宣言型を並べられるもの**は対応表（1 節）か
   [ライブラリ呼び出し規則](library-call-rules.md#c-具象クラスを1件に絞る)に書き直せます
-- **設定ファイルでは書けないもの**（キーからクラス名を算出する規則、独自形式の DI 設定ファイルを読む）は、
-  いまは対応表やライブラリ呼び出し規則の行を**ツールの外で生成して**置くことになります
-  （たとえば DI 設定ファイルから対応表を書き出すスクリプト）。これらの形への対策は別途検討します
+- **キーからクラス名を算出する規則**は、ライブラリ呼び出し規則の
+  [算出の行](library-call-rules.md#キーから型名を組み立てる算出の行)で書けます（`Factory#get("*") => jp.co.app.impl.{Key}Service`）
+- **独自形式の DI 設定ファイルを読む**ことはできません。対応表やライブラリ呼び出し規則の行を**ツールの外で生成して**
+  置きます（たとえば DI 設定ファイルから対応表を書き出すスクリプト）
 
 同梱の拡張について:
 
@@ -88,7 +89,7 @@ FACTORY_CLASS@jp.co.xxx.dao.UserDao = jp.co.xxx.dao.UserDaoImpl
 
 ## 3. 例: 文字列連結でクラス名を組み立てるファクトリ
 
-次のように、キーからクラス名を**算出**するファクトリは対応表に向く典型です。
+次のように、キーからクラス名を**算出**するファクトリは、対応表かライブラリ呼び出し規則の算出の行に向く典型です。
 文字列の連結や加工は静的解析では追えないため（[static-analysis-limits.md](static-analysis-limits.md)）、
 既定では候補が実装の数だけ並びます。
 
@@ -188,10 +189,28 @@ void helper(String k) { Factory.get(k).find(); }     // ← run から辿った�
 
 ### 3b. キーが多すぎて並べたくないとき
 
-以前は、算出規則（`"jp.co.app.impl." + capitalize(key) + "Service"`）そのものを自前の拡張に Java で書けましたが、
-自前の拡張は読み込めなくなりました（[2 節](#2-自分で書いた拡張は読み込めない)）。いまは、キーの一覧から
-対応表（`FACTORY_KEY@<キー> = <具象クラス>`）を**ツールの外で生成して**置きます。算出規則を設定ファイルで
-書けるようにするかは別途検討します。
+算出規則（`"jp.co.app.impl." + capitalize(key) + "Service"`）そのものを、ライブラリ呼び出し規則の 1 行で書けます。
+対応表（同梱の拡張）ではなく `call.rules.files` の表に書きます。
+
+```properties
+# jche.properties
+call.rules.files=call-rules.txt
+```
+
+```
+# call-rules.txt
+jp.co.app.ServiceFactory#get("*") => jp.co.app.impl.{Key}Service
+```
+
+```csv
+at jp.co.app.Main.run(Main.java:6),UserService.execute,RESOLVED:CALL_RULE,1,Main.run,UserService.execute
+at jp.co.app.Main.run(Main.java:8),OrderService.execute,RESOLVED:CALL_RULE,1,Main.run,OrderService.execute
+```
+
+書ける印と決まりごとは
+[library-call-rules.md の「キーから型名を組み立てる（算出の行）」](library-call-rules.md#キーから型名を組み立てる算出の行)にあります。
+以前はこの規則を自前の拡張に Java で書いていましたが、自前の拡張は読み込めなくなりました
+（[2 節](#2-自分で書いた拡張は読み込めない)）。
 
 ### 3c. 書くときの注意
 

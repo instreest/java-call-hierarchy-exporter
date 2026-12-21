@@ -1,0 +1,15 @@
+# 算出の行の決まりの検査
+
+# 組み立てた型（fxp.impl.USER_DAOService など）が解析対象に無い。候補を落として CHA に戻し、
+# 「採用できなかったキー」としてキーごとに実行ログに挙がる
+fxp.DaoFactory#get("*") => fxp.impl.{key}Service
+
+# キーを明示した行は、算出の行より先に当たる（書いた順に関わらず）。USER_DAO だけ絞れる
+fxp.DaoFactory#get("USER_DAO") => fxp.UserDaoImpl
+
+# 列挙定数。印に入るのは定数名（ORDER -> fxp.OrderDaoImpl）。別の列挙型の行は当たらない
+fxp.DaoFactory#get(fxp.OtherKind.*) => fxp.UserDaoImpl
+fxp.DaoFactory#get(fxp.DaoKind.*) => fxp.{KeyCamel}DaoImpl
+
+# 読めない行（知らない印）。助言つきの警告が出る
+fxp.DaoFactory#get("*") => fxp.{Name}Impl

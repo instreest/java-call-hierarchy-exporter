@@ -103,7 +103,7 @@ Eclipse / VSCode のプラグインは `jche.server.Server`（`--server`）を�
 | `jche.dataflow` | フェーズ 2b。経路に依らない値（ファクトリの戻り値の畳み込みなど）をグラフ全体から一括で確定する | `DataflowBuilder`、`DataflowFacts` |
 | `jche.report` | **出力**。CSV を 1 行ずつ書く | `StreamingTreeWalker`、`CallHierarchyCsvWriter`、`ResolvedBy`、`InventoryReport`、`UnresolvedReport`、`RuleSuggestions`、`CallConditionsReport` |
 | `jche.external` | 外部 jar のクラスファイルを読んで、自分のメソッドの被参照を出す | `ExternalUsageScanner`、`ClassFileRefs` |
-| `jche.extension` | 拡張の API。実装はツール自身のクラスパスにある同梱のもの（`jche.builtin`）だけを読む（利用者が書いた拡張を読み込む `plugin.folders` は廃止した） | `TypeCandidateProvider`、`Hint`、`RuleProvider`、`UsageReporter` |
+| `jche.extension` | 拡張の API。実装はツール自身のクラスパスにある同梱のもの（`jche.builtin`）だけを読む（利用者が書いた拡張を読み込む `plugin.folders` は廃止した） | `TypeCandidateProvider`、`Hint`、`UsageReporter` |
 | `jche.builtin` | 同梱の拡張（対応表ファイルで具象型を返す） | `TypeMappingProvider` |
 | `jche.framework` | アノテーション処理で実装が生成される型（Doma の `@Dao` など）の定義 | `GeneratedImpl` |
 | `jche.cli` | 対話モードの画面と、起動コマンドの設定（`launcher.properties`） | `App`、`ConfigCatalog`、`ConfigWizard`、`LauncherSettings`、`Terminal` |

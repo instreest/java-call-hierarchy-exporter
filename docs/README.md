@@ -139,6 +139,7 @@
 | [jbangw-readme-notice-qa.md](jbangw-readme-notice-qa.md) | #50 | 同梱した JBang ラッパーへのライセンス表記と README |
 | [method-decl-range-qa.md](method-decl-range-qa.md) | #115 | メソッドの宣言範囲（終了行）をキャッシュと `MethodTable` に持つ。カーソル位置から囲むメソッドを引く `AT`（近似をやめる判断、`methods.csv` に出さない判断） |
 | [callee-label-qa.md](callee-label-qa.md) | — | `call-hierarchy.csv` の `callee` 列を「クラス名.メソッド名」だけにし、`NO_IMPL` の注記を出さなくした |
+| [computed-call-rules-qa.md](computed-call-rules-qa.md) | — | ライブラリ呼び出し規則に、キーを `*` で受けて右辺の印から型名を組み立てる「算出の行」を足した（自前の拡張でしか書けなかった算出規則の代わり）。印を数種類に限った理由、`call.rules.providers` の廃止、DI 設定ファイルの読み取りを見送った判断 |
 | [plugin-folders-removal-qa.md](plugin-folders-removal-qa.md) | — | 利用者が書いた拡張を読み込む仕組み（`plugin.folders`。`.java` の実行時コンパイルと `.class` / `.jar` の読み込み）を廃止した。設定ファイルでは書けなくなった形の一覧 |
 | [entrypoint-package-qa.md](entrypoint-package-qa.md) | — | 入口 2 つを既定パッケージから `jche` パッケージへ移した。`//SOURCES` の glob が直下に当たらない理由 |
 

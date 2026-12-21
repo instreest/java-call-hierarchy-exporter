@@ -787,6 +787,8 @@ public final class CallResolver {
             }
         }
         if (ids.isEmpty()) {
+            // 算出の行は他のキーで効いていることがあるので、採用できなかったキーを行とは別に覚える
+            typeRules.usage().markUnadopted(rule.row(), rule.derived());
             return null;
         }
         typeRules.usage().markApplied(rule.row());

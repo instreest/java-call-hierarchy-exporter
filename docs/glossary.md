@@ -45,6 +45,7 @@
 | 継承した実装（H 行の 8 列目） | `MethodSelection#inheritedImplementationIn` | 親クラスから継承したメソッドが、型引数を置き換えた親インターフェースのメソッドを実装する組 |
 | 最も特定的（maximally-specific） | `TypeHierarchy#mostSpecific` | 親インターフェースの宣言のうち、より下位のもの。`default` の選び方（JLS 9.4.1） |
 | ライブラリ呼び出し規則 | `LibraryCallRules`、`TypeRules`（種類 C）、`CallbackRules`（種類 A）、`FrameworkEntries`（種類 B） | ソースの外（JDK・フレームワーク）との約束を書いた表。呼び戻し・入口・具象型の対応（[callback-contracts.md](callback-contracts.md)） |
+| 算出の行 | `TypeRules`（`Rule#computed`・`expand`） | 種類 C のうち、ファクトリのキーを `*` で受けて右辺の印（`{Key}` など）から型名を組み立てる行（`Factory#get("*") => p.{Key}Service`）。印は決まった数種類だけ。出力フォルダの `call-rules-suggested.txt`（貼るための**ひな形**）とは別物 |
 | 拡張（extension） | `jche.extension.TypeCandidateProvider`、`jche.builtin.TypeMappingProvider`、`jche.config.Plugins` | 具象クラスの候補を返す差し込み口。読み込むのは同梱の実装だけで、利用者が Java で書いたものは読み込まない（以前の `plugin.folders` は廃止）。**IDE のプラグイン（`eclipse-plugin/`・`vscode-plugin/`）とは別物** |
 | 証拠（hint） | `jche.extension.Hint`、`HintFact` | 拡張に渡す、呼び出し箇所の局所的な材料（ファクトリのキーなど） |
 | 起点（エントリ） | `EntryPoints`、設定の `entry.packages` | 呼び出し階層を辿り始めるメソッド。全体モードでは誰からも呼ばれていないメソッド |
